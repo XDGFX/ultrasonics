@@ -4,8 +4,18 @@ import { z } from "zod";
 /** A timeout is a network error like any other (spec #136, as Plex's in #114). */
 const timeoutMs = 30_000;
 
-/** A `429` is retried at most this often per request, and waited out at most this long per run. */
-export const rateLimit = { retriesPerRequest: 3, totalWaitMs: 120_000 } as const;
+/**
+ * A `429` is retried at most this often per request, and waited out at most this long per run. An
+ * output is allowed longer, since it may search for every song (spec #183, decision 4).
+ */
+export const rateLimit = {
+	retriesPerRequest: 3,
+	totalWaitMs: 120_000,
+	outputTotalWaitMs: 900_000,
+} as const;
+
+/** The `limit` asked of every paged list, which is the most Spotify gives. */
+export const pageSize = "50";
 
 /** Spotify sends `Retry-After` on a `429`; one second when it doesn't, or sends nonsense. */
 const defaultRetryAfterMs = 1_000;
@@ -38,9 +48,19 @@ export interface SpotifyClientOptions {
 	accessToken(): Promise<string>;
 	log: Log;
 	sleep(ms: number): Promise<void>;
+	/** The most this run waits on rate limits in all. */
+	totalWaitMs: number;
 }
 
 const Page = z.object({ items: z.array(z.unknown()), next: z.string().nullish() });
+
+interface ApiRequest {
+	method: "GET" | "POST" | "PUT";
+	url: URL;
+	/** The path as error messages and log lines name it, without its query. */
+	path: string;
+	body?: unknown;
+}
 
 /**
  * The Spotify Web API for one run. The token travels only in the `Authorization` header, so no
@@ -64,7 +84,27 @@ export class SpotifyClient {
 	): Promise<z.output<T>> {
 		const url = new URL(`${this.#base}${path}`);
 		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-		return this.#read(schema, url, path);
+		return this.#request(schema, { method: "GET", url, path });
+	}
+
+	/** Sends `body` as JSON and reads the answer as `schema`. */
+	async post<T extends z.ZodType>(schema: T, path: string, body: unknown): Promise<z.output<T>> {
+		return this.#request(schema, {
+			method: "POST",
+			url: new URL(`${this.#base}${path}`),
+			path,
+			body,
+		});
+	}
+
+	/** Sends `body` as JSON and reads the answer as `schema`. */
+	async put<T extends z.ZodType>(schema: T, path: string, body: unknown): Promise<z.output<T>> {
+		return this.#request(schema, {
+			method: "PUT",
+			url: new URL(`${this.#base}${path}`),
+			path,
+			body,
+		});
 	}
 
 	/** Every item of a paged list, page by page, following Spotify's `next`. */
@@ -77,41 +117,45 @@ export class SpotifyClient {
 			if (!page.next.startsWith(`${this.#base}/`)) {
 				throw new SpotifyError("service-error", `Spotify paged ${path} to another address`);
 			}
-			page = await this.#read(Page, new URL(page.next), path);
+			page = await this.#request(Page, { method: "GET", url: new URL(page.next), path });
 			items.push(...page.items);
 		}
 		return items;
 	}
 
-	async #read<T extends z.ZodType>(schema: T, url: URL, path: string): Promise<z.output<T>> {
-		const response = await this.#send(url, path);
+	async #request<T extends z.ZodType>(schema: T, request: ApiRequest): Promise<z.output<T>> {
+		const where = `${request.method} ${request.path}`;
+		const response = await this.#send(request, where);
 		let body: unknown;
 		try {
 			body = await response.json();
 		} catch {
 			throw new SpotifyError(
 				"service-error",
-				`Spotify answered GET ${path} with something other than JSON`,
+				`Spotify answered ${where} with something other than JSON`,
 			);
 		}
 		const parsed = schema.safeParse(body);
 		if (!parsed.success) {
-			throw new SpotifyError(
-				"service-error",
-				`Spotify answered GET ${path} in an unexpected shape`,
-			);
+			throw new SpotifyError("service-error", `Spotify answered ${where} in an unexpected shape`);
 		}
 		return parsed.data;
 	}
 
-	async #send(url: URL, path: string): Promise<Response> {
-		const where = `GET ${path}`;
+	async #send(request: ApiRequest, where: string): Promise<Response> {
+		const json = request.body === undefined ? undefined : JSON.stringify(request.body);
 		for (let retries = 0; ; retries += 1) {
 			const token = await this.#options.accessToken();
 			let response: Response;
 			try {
-				response = await fetch(url, {
-					headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+				response = await fetch(request.url, {
+					method: request.method,
+					headers: {
+						Accept: "application/json",
+						Authorization: `Bearer ${token}`,
+						...(json === undefined ? {} : { "Content-Type": "application/json" }),
+					},
+					...(json === undefined ? {} : { body: json }),
 					signal: AbortSignal.timeout(timeoutMs),
 				});
 			} catch (error) {
@@ -131,10 +175,10 @@ export class SpotifyClient {
 						429,
 					);
 				}
-				if (this.#waitedMs + waitMs > rateLimit.totalWaitMs) {
+				if (this.#waitedMs + waitMs > this.#options.totalWaitMs) {
 					throw new SpotifyError(
 						"rate-limited",
-						`Spotify asked to wait ${waitMs / 1000} s on ${where}, past this run's ${rateLimit.totalWaitMs / 1000} s allowance for rate limits`,
+						`Spotify asked to wait ${waitMs / 1000} s on ${where}, past this run's ${this.#options.totalWaitMs / 1000} s allowance for rate limits`,
 						429,
 					);
 				}

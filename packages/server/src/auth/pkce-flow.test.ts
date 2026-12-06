@@ -460,6 +460,27 @@ describe("resolve", () => {
 		expect(await h.statusOf()).toMatchObject({ kind: "failed", failure: { code: "reconnect" } });
 	});
 
+	test("a grant made before Spotify could write resolves to reconnect, naming the permission it lacks", async () => {
+		const h = await harness();
+		const read = ["playlist-read-private", "playlist-read-collaborative", "user-library-read"];
+		const modify = ["playlist-modify-private", "playlist-modify-public"];
+		h.accounts.grantScope = read.join(" ");
+		await h.connect();
+		const withOutput = defineAuth({
+			service: "spotify",
+			flow: "oauth2-pkce",
+			scopes: [...read, ...modify],
+		});
+
+		const failure = await (await h.provider()).resolve(withOutput).catch((reason) => reason);
+		// The wording spec #183 asks for, said once though two scopes are missing.
+		expect(failure).toMatchObject({
+			code: "reconnect",
+			message:
+				"ultrasonics now needs permission to change your playlists on spotify; connect again",
+		});
+	});
+
 	test("no grant is not-connected; a grant with no client is misconfigured", async () => {
 		const h = await harness();
 		await expectFailure((await h.provider()).resolve(spec), "not-connected");

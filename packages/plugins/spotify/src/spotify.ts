@@ -2,7 +2,8 @@ import { defineAuth, definePlugin, type Log, type TestResult } from "@ultrasonic
 import { z } from "zod";
 import { inputSettings } from "./input-settings.ts";
 import { readPlaylists } from "./playlist-input.ts";
-import { SpotifyClient, SpotifyError } from "./spotify-client.ts";
+import { outputSettings, writePlaylists } from "./playlist-output.ts";
+import { rateLimit, SpotifyClient, SpotifyError } from "./spotify-client.ts";
 
 export interface SpotifyPluginOptions {
 	/** The Web API base: `https://api.spotify.com/v1`, or a fake's in tests. */
@@ -11,11 +12,16 @@ export interface SpotifyPluginOptions {
 	sleep?: (ms: number) => Promise<void>;
 }
 
-/** Read access to the user's playlists and Liked Songs, and nothing else (spec #136, decision 5). */
+/**
+ * Read access to the user's playlists and Liked Songs, and leave to change their playlists, both
+ * private and public (spec #183, decision 1). One grant serves input and output applets alike.
+ */
 export const scopes = [
 	"playlist-read-private",
 	"playlist-read-collaborative",
 	"user-library-read",
+	"playlist-modify-private",
+	"playlist-modify-public",
 ] as const;
 
 const notOnUserList =
@@ -24,24 +30,33 @@ const notOnUserList =
 /** The Spotify plugin against one Web API, so tests can point it at a fake (spec #136). */
 export function createSpotifyPlugin(options: SpotifyPluginOptions) {
 	const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
-	const clientFor = (auth: { get(): Promise<{ accessToken: string }> }, log: Log) =>
+	const clientFor = (
+		auth: { get(): Promise<{ accessToken: string }> },
+		log: Log,
+		totalWaitMs: number = rateLimit.totalWaitMs,
+	) =>
 		new SpotifyClient({
 			apiBase: options.apiBase,
 			accessToken: async () => (await auth.get()).accessToken,
 			log,
 			sleep,
+			totalWaitMs,
 		});
 
 	return definePlugin({
 		name: "spotify",
-		description: "Reads playlists and liked songs from your Spotify account",
+		description: "Reads and writes playlists on your Spotify account",
 		version: "1.0.0",
 		mode: ["playlists"],
 		auth: defineAuth({ service: "spotify", flow: "oauth2-pkce", scopes }),
-		instanceSettings: { inputs: inputSettings },
+		instanceSettings: { inputs: inputSettings, outputs: outputSettings },
 		run: {
 			async inputs(ctx) {
 				return readPlaylists(clientFor(ctx.auth, ctx.log), ctx.instance, ctx.log);
+			},
+			async outputs(ctx) {
+				const client = clientFor(ctx.auth, ctx.log, rateLimit.outputTotalWaitMs);
+				return writePlaylists(client, ctx.instance, ctx.songs.playlists, ctx.log, ctx);
 			},
 		},
 		async test(ctx): Promise<TestResult> {
