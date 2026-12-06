@@ -10,5 +10,6 @@ No host name, address, token or song data goes in this file.
 | Plugin | Direction | Date | Commit | Outcome | Notes |
 |---|---|---|---|---|---|
 | `apple-music` | input | — | — | `not yet` | Built against pages saved on 2026-12-06 (spec #269). No run through the UI yet. |
+| `lastfm` | modifier | — | — | `not yet` | Needs a Last.fm key on an account with a Pro subscription, which only Cal can supply. Spec #271: run it twice over one playlist and see the second run answered from the cache, then re-record the fixtures and correct `packages/plugins/lastfm/test/fixtures/README.md`. |
 | `subsonic` | input | — | — | `not yet` | Waits on the home server's Navidrome (#242). Spec #256: connect with an API key and with a username and password, then read a playlist. |
 | `subsonic` | output | — | — | `not yet` | Waits on the home server's Navidrome (#242). Spec #256: create, append to and update a playlist, and settle the five unverified points in `packages/plugins/subsonic/README.md`. |

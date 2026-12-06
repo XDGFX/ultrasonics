@@ -23,6 +23,24 @@ runConformance(createLastfmPlugin({ apiBase: server.apiBase, sleep: async () => 
 				{ select: "weekly", username: fakeUser },
 			],
 		},
+		modifiers: {
+			valid: [
+				{},
+				{ name: "Like * but new", count: 200, seeds: 50, keepOriginals: true },
+				{ name: "Discoveries", count: 1, seeds: 1 },
+			],
+			invalid: [
+				{ name: "*" },
+				{ name: " * " },
+				{ name: "* and *" },
+				{ name: "" },
+				{ count: 0 },
+				{ count: 201 },
+				{ count: 2.5 },
+				{ seeds: 0 },
+				{ seeds: 51 },
+			],
+		},
 	},
 	credentials: { apiKey: fakeApiKey },
 });

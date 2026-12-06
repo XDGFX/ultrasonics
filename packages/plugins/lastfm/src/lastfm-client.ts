@@ -2,16 +2,17 @@ import { type Log, withMeta } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 
 /** The plugin's version, sent in every request's `User-Agent` as Last.fm's API introduction asks. */
-export const pluginVersion = "1.0.0";
+export const pluginVersion = "1.1.0";
 
 /** A timeout is a network error like any other (spec #185, as Spotify's in #136). */
 const timeoutMs = 30_000;
 
 /**
- * The least time between two requests. Last.fm warns against "several calls per second" and
- * publishes no number; four a second is below that on any reading (spec #185, "Pacing").
+ * The least time between two requests. Last.fm's API terms allow "an average of two requests per
+ * second over any rolling five-minute period" across all of a person's keys (§4.4); one a second
+ * leaves room for a second applet running at the same time (spec #271, "Pacing").
  */
-export const pacingMs = 250;
+export const pacingMs = 1_000;
 
 /** Error 29 or a `429` is waited out `waitMs` at a time, within these bounds. */
 export const rateLimit = { waitMs: 10_000, retriesPerRequest: 3, totalWaitMs: 120_000 } as const;
@@ -25,8 +26,11 @@ export const reenterKey = "Re-enter your key under Services.";
 /** Last.fm's codes for a key it refuses: invalid (10) or suspended (26). */
 const keyRefused = [10, 26];
 
-/** Last.fm's code for invalid parameters, which is what it answers for a user that doesn't exist. */
-const userNotFound = 6;
+/**
+ * Last.fm's code for invalid parameters, which is what it answers for a user that doesn't exist,
+ * and is taken to be what it answers for a track it doesn't know (spec #271).
+ */
+const invalidParameters = 6;
 
 /** The field of ADR-0013 §1's Last.fm grant. */
 export const grantFields = z.object({
@@ -39,7 +43,7 @@ export const grantFields = z.object({
 		{
 			title: "API key",
 			description:
-				"Create one at last.fm/api/account/create; any application name will do. Paste the API key, not the shared secret.",
+				"Create one at last.fm/api/account/create; any application name will do. Paste the API key, not the shared secret. Last.fm's API terms require an active Pro subscription on the account that holds the key, for anything but scrobbling.",
 			secret: true,
 		},
 	),
@@ -47,12 +51,14 @@ export const grantFields = z.object({
 export type LastfmGrant = z.output<typeof grantFields>;
 
 /**
- * Why a request failed. `user-not-found`: error 6. `key-refused`: errors 10 and 26.
- * `rate-limited`: error 29 or a `429` past the retry bounds. `unreachable`: no answer at all.
- * `service-error`: any other answer.
+ * Why a request failed. `user-not-found`: error 6 on a call that names a user. `track-not-found`:
+ * error 6 on a call that names a track. `key-refused`: errors 10 and 26. `rate-limited`: error 29
+ * or a `429` past the retry bounds. `unreachable`: no answer at all. `service-error`: any other
+ * answer.
  */
 export type LastfmErrorCode =
 	| "user-not-found"
+	| "track-not-found"
 	| "key-refused"
 	| "rate-limited"
 	| "unreachable"
@@ -89,9 +95,15 @@ export class LastfmClient {
 	readonly #options: LastfmClientOptions;
 	#waitedMs = 0;
 	#lastRequestAt: number | undefined;
+	#requests = 0;
 
 	constructor(options: LastfmClientOptions) {
 		this.#options = options;
+	}
+
+	/** How many requests this client has sent, counting each time one was asked again. */
+	get requests(): number {
+		return this.#requests;
 	}
 
 	/** One call of `method`, its answer read as `schema`. */
@@ -126,10 +138,16 @@ export class LastfmClient {
 				code === undefined
 					? `HTTP ${status}`
 					: `error ${code}: ${this.#redact(error.data?.message ?? "no message")}`;
-			if (code === userNotFound && params.user !== undefined) {
+			if (code === invalidParameters && params.user !== undefined) {
 				throw new LastfmError(
 					"user-not-found",
 					`No Last.fm user is called ${params.user} (${said})`,
+				);
+			}
+			if (code === invalidParameters && params.track !== undefined) {
+				throw new LastfmError(
+					"track-not-found",
+					`Last.fm doesn't know the track ${params.track} on ${method} (${said})`,
 				);
 			}
 			if (code !== undefined && keyRefused.includes(code)) {
@@ -189,6 +207,7 @@ export class LastfmClient {
 			if (wait > 0) await sleep(wait);
 		}
 		this.#lastRequestAt = now();
+		this.#requests += 1;
 		let response: Response;
 		try {
 			response = await fetch(url, {

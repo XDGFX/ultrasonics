@@ -131,3 +131,17 @@ test("the settings screen shows the version the server reports", async () => {
 	const { wrapper } = await mountApp("/settings", { version: "2.0.0-beta.1" });
 	expect(wrapper.get("[data-version]").text()).toBe("ultrasonics 2.0.0-beta.1");
 });
+
+test.each([
+	["on, with the setting that turns it off", true],
+	["off", false],
+])(
+	"the settings screen says the update check is %s, beneath the version",
+	async (_, updateCheck) => {
+		const { wrapper } = await mountApp("/settings", { version: "2.0.0", updateCheck });
+		const line = wrapper.get("[data-update-check]");
+		expect(line.attributes("data-update-check")).toBe(updateCheck ? "on" : "off");
+		expect(line.find("code").exists()).toBe(updateCheck);
+		expect(wrapper.get("[data-version]").element.nextElementSibling).toBe(line.element);
+	},
+);
