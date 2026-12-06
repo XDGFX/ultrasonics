@@ -197,7 +197,7 @@ type Target = { path: string } | { rivals: string[] };
 
 /**
  * The existing `.m3u`, else the existing `.m3u8`, under the name it has in the folder, else a new
- * `.m3u8`.
+ * `.m3u8`. Among files of one extension, the one named exactly as the playlist wins.
  */
 async function targetFor(
 	stem: string,
@@ -210,10 +210,10 @@ async function targetFor(
 		for (const name of existing.get(nameKey(exact)) ?? []) {
 			if (await isFile(join(dir, name))) files.push(name);
 		}
-		const [only, ...others] = files;
 		if (files.includes(exact)) return { path: join(dir, exact) };
-		if (others.length > 0) return { rivals: files };
-		if (only !== undefined) return { path: join(dir, only) };
+		if (files.length > 1) return { rivals: files };
+		const [inexact] = files;
+		if (inexact !== undefined) return { path: join(dir, inexact) };
 	}
 	return { path: join(dir, `${stem}.m3u8`) };
 }
@@ -275,7 +275,7 @@ async function writePlaylist(
 			if (await isReadOnly(target)) {
 				return failed(
 					position,
-					`Couldn't write playlist "${name}" to ${target}, a read-only file.`,
+					`Couldn't write playlist "${name}" to ${target}, a read-only file (EACCES).`,
 				);
 			}
 			await backups.copy(target);

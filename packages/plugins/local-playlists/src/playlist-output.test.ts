@@ -181,18 +181,20 @@ describe("what is written", () => {
 
 	test("rewrites an existing file whose name differs only in case or Unicode form, under the name it has", async () => {
 		const { playlists, configDir } = folders();
-		const existing = ["Rock.M3U", "Jazz.m3u8", "Café.m3u8"];
+		const rewritten = ["Rock.M3U", "Jazz.m3u8", "Café.m3u8".normalize("NFD")];
+		const existing = [...rewritten, "Rock.m3u8"];
 		for (const file of existing) writeFileSync(join(playlists, file), "/music/old.mp3\n");
 
-		await writeOutputs(songs(located("Rock"), located("jazz"), located("Café")), {
+		await writeOutputs(songs(located("Rock"), located("jazz"), located("Café".normalize("NFC"))), {
 			instance: { dir: playlists },
 			configDir,
 		});
 
 		expect(readdirSync(playlists).sort()).toEqual(existing.toSorted());
-		for (const file of existing) {
+		for (const file of rewritten) {
 			expect(readFileSync(join(playlists, file), "utf8")).toContain("/music/a.mp3");
 		}
+		expect(readFileSync(join(playlists, "Rock.m3u8"), "utf8")).toBe("/music/old.mp3\n");
 	});
 
 	test.skipIf(!caseSensitive)(
@@ -243,7 +245,7 @@ describe("what is written", () => {
 		const kept = Number(outputSettings.parse({ dir: playlists }).backups);
 		const results: OutputResult[] = [];
 		for (let run = 1; run <= kept + 1; run++) {
-			setSystemTime(new Date(`2026-11-0${run}T00:00:00.000Z`));
+			setSystemTime(new Date(Date.UTC(2026, 10, run)));
 			const { result } = await writeOutputs(songs(located("Gym")), {
 				instance: { dir: playlists },
 				configDir,
