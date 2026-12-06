@@ -114,6 +114,39 @@ export function generatedSong(n: number): Child {
 	};
 }
 
+/**
+ * `generatedSong(n)` with the fields a tagged Navidrome track carries, so a page is a realistic
+ * size. Every song has its own artist, which no real library shares so little.
+ */
+export function taggedSong(n: number): Child {
+	const song = generatedSong(n);
+	const hex = n.toString(16).padStart(12, "0");
+	return {
+		...song,
+		parent: `album-${n >> 4}`,
+		album: `Album ${n >> 4}`,
+		track: (n % 16) + 1,
+		year: 1970 + (n % 55),
+		coverArt: `mf-${song.id}_0`,
+		size: 8_000_000 + n,
+		contentType: "audio/flac",
+		suffix: "flac",
+		bitRate: 880,
+		path: `${song.artist}/Album ${n >> 4}/${(n % 16) + 1} - ${song.title}.flac`,
+		discNumber: 1,
+		created: "2026-11-01T09:00:00Z",
+		albumId: `album-${n >> 4}`,
+		artistId: `artist-${n >> 8}`,
+		type: "music",
+		isVideo: false,
+		mediaType: "song",
+		musicBrainzId: `0f6b7a52-3c1d-4e8f-9a2b-${hex}`,
+		isrc: [`QZTST${String(n).padStart(7, "0")}`],
+		artists: [{ id: `artist-${n >> 8}`, name: song.artist }],
+		displayArtist: song.artist,
+	};
+}
+
 interface Fixture {
 	endpoint: string;
 	source: "documented" | "recorded";
@@ -342,6 +375,8 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 		switch (request.endpoint) {
 			case "ping":
 				return ok({}, flavour);
+			case "getScanStatus":
+				return ok({ scanStatus: { scanning: false, count: library.size } }, flavour);
 			case "getPlaylists": {
 				// The user's own playlists and other users' public ones.
 				const visible = [...playlists.values()].filter(

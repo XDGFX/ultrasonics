@@ -37,7 +37,7 @@ import { idSpace } from "./id-space.ts";
 import subsonic from "./index.ts";
 import { batchSizes } from "./playlist-output.ts";
 import { maxLibrarySongs, pageSize } from "./song-library.ts";
-import { grantFields, SubsonicClient } from "./subsonic-client.ts";
+import { grantFields, SubsonicClient, SubsonicError } from "./subsonic-client.ts";
 
 const startFake = fakeServers();
 const configDir = configDirs();
@@ -197,6 +197,34 @@ describe("reading the library", () => {
 		expect(result).toEqual({ playlists: [{ status: "written", playlist: 0, unmatched: [] }] });
 		expect(searches(server).map((page) => page.get("songOffset"))).toEqual(["0", "2"]);
 		expect(logged(logs, "info")).toContainEqual(expect.stringMatching(/2 songs in 2 requests/));
+	});
+
+	test("a library the server reports past the ceiling is refused before the read, naming both counts", async () => {
+		const reported = maxLibrarySongs + 1;
+		const scanStatus = () => ok({ scanStatus: { scanning: false, count: reported } });
+		const server = serve({ routes: [on("getScanStatus", scanStatus)] });
+
+		const refusal = await write(passwordGrant(server.url), [
+			{ name: "Mix", songs: [stranger] },
+		]).catch((error: unknown) => error);
+
+		expect(refusal).toBeInstanceOf(SubsonicError);
+		expect((refusal as SubsonicError).message).toContain(String(reported));
+		expect((refusal as SubsonicError).message).toContain(String(maxLibrarySongs));
+		expect(searches(server)).toEqual([]);
+		expect(writes(server)).toEqual([]);
+	});
+
+	test("a server that can't report its count is still read in full", async () => {
+		const notFound = () => new Response("not found", { status: 404 });
+		const server = serve({ routes: [on("getScanStatus", notFound)] });
+		for (let n = 0; n < 600; n++) server.addSong(generatedSong(n));
+
+		const { result } = await write(passwordGrant(server.url), [
+			{ name: "Mix", songs: [own(server, generatedId(599))] },
+		]);
+
+		expect(result).toEqual({ playlists: [{ status: "written", playlist: 0, unmatched: [] }] });
 	});
 
 	test("a library past the ceiling throws, naming the count, before any playlist is touched", async () => {
@@ -1084,6 +1112,7 @@ describe("secrets", () => {
 			new Set([
 				"ping",
 				"getPlaylists",
+				"getScanStatus",
 				"search3",
 				"getPlaylist",
 				"updatePlaylist",
