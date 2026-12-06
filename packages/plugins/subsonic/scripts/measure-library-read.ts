@@ -4,7 +4,17 @@
 //
 // Under the container's limit the fake must run outside it, or its library is counted too:
 // `--serve [songs]` runs the fake alone and prints its URL, and `--server <url> [songs]` measures
-// against one already running. The README has the `docker run` lines.
+// against one already running. From the repo root, waiting for the first to print its URL:
+//
+//   docker run -d --name fake -v "$PWD":/w -w /w/packages/plugins/subsonic oven/bun:1.4.2-slim \
+//     bun scripts/measure-library-read.ts --serve 250000
+//   docker run --rm --memory 1g --network container:fake -v "$PWD":/w \
+//     -w /w/packages/plugins/subsonic oven/bun:1.4.2-slim \
+//     bun scripts/measure-library-read.ts --server "$(docker logs fake | head -1)" 250000
+//   docker rm -f fake
+//
+// The fake adds six songs of its own, so `249994` makes a library of exactly 250,000. #306 has the
+// figures measured on 2026-12-06.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

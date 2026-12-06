@@ -6,7 +6,11 @@ export function idSpace(machineIdentifier: string): string {
 	return `plex:${machineIdentifier}`;
 }
 
-/** A Plex track as a song dict entry, or `undefined` when it has no title. Plex has no ISRC to give. */
+/**
+ * A Plex track as a song dict entry, or `undefined` when it has no title. Plex has no ISRC to give,
+ * and its `mbid://` Guid is a MusicBrainz track id, not the recording id `id.musicbrainz` holds, so
+ * it is neither asked for (`includeGuids`) nor carried.
+ */
 export function toSong(track: PlexTrack, machineIdentifier: string): Song | undefined {
 	const artist = track.originalTitle ?? track.grandparentTitle;
 	const file = track.Media?.[0]?.Part?.[0]?.file;
