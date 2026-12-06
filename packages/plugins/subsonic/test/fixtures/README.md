@@ -38,6 +38,13 @@ The fake server in `../fake-subsonic.ts` is seeded from them, then keeps its own
   `getScanStatus` counts the library's songs, `createPlaylist` answers with the playlist as
   `getPlaylist` would, and `updatePlaylist` answers with nothing.
 
+The home server's Navidrome reads only the library `../../scripts/navidrome-library.ts` writes:
+thirteen FLAC tones with known tags, the six songs of `search3.json` among them. To make it, from
+`packages/plugins/subsonic/` with ffmpeg on the PATH, run `bun scripts/navidrome-library.ts <dir>`
+and point Navidrome's music folder at `<dir>`. Navidrome 0.65.0 was seen to serve the tags as
+written, and `Static` with its `SUBTITLE` as `Static (Live)`, as the fixture has it. One difference
+from the fixtures: a two-artist song's `artist` is `Ada Marsh / Tom Vale`, not `Ada Marsh • Tom Vale`.
+
 To re-record, call each endpoint above on the home server's Navidrome with `f=json`, put the body
 under `response`, and set `source` to `recorded` with the server's version and the date in
 `reference`. A recorded `getPlaylists` must list each playlist's `owner`, and "Morning" must be
