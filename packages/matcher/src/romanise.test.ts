@@ -11,6 +11,10 @@ describe("romanise", () => {
 		["ファイル", "fairu"],
 		["ヴァイオリン", "vaiorin"],
 		["ウィンター", "wintaa"],
+		["イェス", "yesu"],
+		["ヴェ", "ve"],
+		["こゝろ", "kokoro"],
+		["いすゞ", "isuzu"],
 		["ｻｸﾗ", "sakura"],
 	])("reads the kana %p by Hepburn as %p", (kana, romaji) => {
 		expect(romanise(kana)).toBe(romaji);
@@ -56,17 +60,23 @@ describe("spellingKey", () => {
 	test.each([
 		["Shōnen", "shounen"],
 		["Issho", "isshou"],
+	])("gives %p and %p, two spellings of one name, the same key", (left, right) => {
+		expect(spellingKey(left, false)).toBe(spellingKey(right, false));
+	});
+
+	test.each([
 		["Majskij", "mayskiy"],
 		["Hrustalny", "khrustalnyy"],
 		["Dozhd", "dozd"],
-	])("gives %p and %p, two spellings of one name, the same key", (left, right) => {
-		expect(spellingKey(left)).toBe(spellingKey(right));
+	])("gives %p and %p the same key when romanised from Cyrillic", (left, right) => {
+		expect(spellingKey(left, true)).toBe(spellingKey(right, true));
+		expect(spellingKey(left, false)).not.toBe(spellingKey(right, false));
 	});
 
 	test.each([
 		["sakura", "sakuma"],
 		["kimi", "kami"],
 	])("keeps %p and %p apart", (left, right) => {
-		expect(spellingKey(left)).not.toBe(spellingKey(right));
+		expect(spellingKey(left, true)).not.toBe(spellingKey(right, true));
 	});
 });

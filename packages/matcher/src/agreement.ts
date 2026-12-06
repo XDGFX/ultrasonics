@@ -45,32 +45,44 @@ function nameSimilarity(a: string, b: string): number {
 /** any-ascii spaces some scripts syllable by syllable, so folded text is compared unspaced. */
 const squash = (text: string) => text.replace(/ /g, "");
 
-/** Two folded names compared unspaced, and as keys that two romanisation systems share. */
-function romanisedSimilarity(a: string, b: string): number {
-	const [left, right] = [spellingKey(a), spellingKey(b)];
+const cyrillic = /\p{Script=Cyrillic}/u;
+
+/** Two folded names compared unspaced, and by `spellingKey`. */
+function romanisedSimilarity(a: string, b: string, fromCyrillic: boolean): number {
+	const [left, right] = [spellingKey(a, fromCyrillic), spellingKey(b, fromCyrillic)];
 	const keyed = left === "" || right === "" ? 0 : similarity(left, right);
 	return Math.max(nameSimilarity(squash(a), squash(b)), keyed);
 }
 
 const reversed = (name: string) => name.split(" ").reverse().join(" ");
 
-/** As `romanisedSimilarity`, either name read in the other order, as Japanese names put the family first. */
-const romanisedNameSimilarity = (a: string, b: string): number =>
+/** As `romanisedSimilarity`, either name also read in the other order, as Japanese names put the family first. */
+const eitherOrderSimilarity = (a: string, b: string, fromCyrillic: boolean): number =>
 	Math.max(
-		romanisedSimilarity(a, b),
-		romanisedSimilarity(reversed(a), b),
-		romanisedSimilarity(a, reversed(b)),
+		romanisedSimilarity(a, b, fromCyrillic),
+		romanisedSimilarity(reversed(a), b, fromCyrillic),
+		romanisedSimilarity(a, reversed(b), fromCyrillic),
 	);
+
+/** The best `score` over every pairing of one side's readings with the other's. */
+function bestOverReadings<T>(
+	left: readonly T[],
+	right: readonly T[],
+	score: (l: T, r: T) => number,
+): number {
+	return Math.max(...left.flatMap((l) => right.map((r) => score(l, r))));
+}
 
 // `match-index.ts` bounds this and `artistSimilarity` from above; a change here must keep its bounds sound.
 export function titleSimilarity(a: Song, b: Song): number {
 	const [left, right] = [coreTitle(a.title), coreTitle(b.title)];
 	const plain = Math.max(nameSimilarity(left, right), opens(left, right) ? partScore : 0);
 	if (!nonLatin.test(a.title) && !nonLatin.test(b.title)) return plain;
-	const romanised = readings(left).flatMap((l) =>
-		readings(right).map((r) => Math.max(romanisedSimilarity(l, r), opens(l, r) ? partScore : 0)),
+	const fromCyrillic = cyrillic.test(`${a.title} ${b.title}`);
+	const romanised = bestOverReadings(readings(left), readings(right), (l, r) =>
+		Math.max(romanisedSimilarity(l, r, fromCyrillic), opens(l, r) ? partScore : 0),
 	);
-	return Math.max(plain, ...romanised);
+	return Math.max(plain, romanised);
 }
 
 /** How well the shorter list is found in the longer, so a guest on one side only costs nothing. */
@@ -88,11 +100,13 @@ function listSimilarity(
 
 export function artistSimilarity(a: Song, b: Song): number {
 	const plain = listSimilarity(artistNames(a.artists), artistNames(b.artists));
-	if (!nonLatin.test(`${a.artists.join(" ")} ${b.artists.join(" ")}`)) return plain;
-	const romanised = romanisedArtists(a).flatMap((left) =>
-		romanisedArtists(b).map((right) => listSimilarity(left, right, romanisedNameSimilarity)),
+	const joined = `${a.artists.join(" ")} ${b.artists.join(" ")}`;
+	if (!nonLatin.test(joined)) return plain;
+	const fromCyrillic = cyrillic.test(joined);
+	const romanised = bestOverReadings(romanisedArtists(a), romanisedArtists(b), (left, right) =>
+		listSimilarity(left, right, (x, y) => eitherOrderSimilarity(x, y, fromCyrillic)),
 	);
-	return Math.max(plain, ...romanised);
+	return Math.max(plain, romanised);
 }
 
 /** The song's artist names in Latin letters, once for each common romanisation. */

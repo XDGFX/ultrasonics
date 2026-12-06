@@ -24,17 +24,14 @@ export function romanisations(text: string): string[] {
 
 /**
  * A romanised name with the spellings that romanisation systems differ on made one, so that
- * `Majskij` and `Mayskiy`, or `Shōnen` and `Shounen`, are the same key: long and doubled letters
- * are written once, and Cyrillic's j, kh and zh are read y, h and z.
+ * `Shōnen` and `Shounen` are the same key: long and doubled letters are written once. For a name
+ * romanised from Cyrillic, j, kh and zh are also read y, h and z, so `Majskij` is `Mayskiy`; in
+ * pinyin or Revised Romanisation those letters tell names apart.
  */
-export function spellingKey(text: string): string {
-	return normalise(text)
-		.replace(/ /g, "")
-		.replace(/kh/g, "h")
-		.replace(/zh/g, "z")
-		.replace(/j/g, "y")
-		.replace(/ou/g, "o")
-		.replace(/(.)\1+/g, "$1");
+export function spellingKey(text: string, fromCyrillic: boolean): string {
+	const key = normalise(text).replace(/ /g, "");
+	const read = fromCyrillic ? key.replace(/kh/g, "h").replace(/zh/g, "z").replace(/j/g, "y") : key;
+	return read.replace(/ou/g, "o").replace(/(.)\1+/g, "$1");
 }
 
 /** Each katakana's Hepburn reading; hiragana are read by their katakana. */
@@ -55,7 +52,20 @@ const kana: Readonly<Record<string, string>> = {
 	...syllables("ラリルレロ", ["ra", "ri", "ru", "re", "ro"]),
 	...syllables("ワヰヱヲ", ["wa", "i", "e", "o"]),
 	...syllables("ンヴヵヶヮ", ["n", "vu", "ka", "ke", "wa"]),
+	...syllables("ヷヸヹヺ", ["va", "vi", "ve", "vo"]),
 };
+
+/** Marks that repeat the syllable before them, the second voiced: いすゞ is isuzu. */
+const repeatMarks = new Set(["ゝ", "ヽ"]);
+const voicedRepeatMarks = new Set(["ゞ", "ヾ"]);
+
+const voicedOnset: Readonly<Record<string, string>> = { k: "g", s: "z", t: "d", h: "b", f: "b" };
+
+const voiced = (reading: string): string =>
+	reading
+		.replace(/^(?:sh|ch)/, "j")
+		.replace(/^ts/, "z")
+		.replace(/^[ksthf]/, (onset) => voicedOnset[onset] ?? onset);
 
 function syllables(letters: string, readings: readonly string[]): Record<string, string> {
 	return Object.fromEntries([...letters].map((letter, i) => [letter, readings[i] ?? ""]));
@@ -84,21 +94,25 @@ const toKatakana = (letter: string): string => {
 function hepburn(run: string): string {
 	let out = "";
 	let previous = "";
+	let previousReading = "";
 	/** After a small tsu, which doubles the consonant that follows: マッチ is matchi. */
 	let doubling = false;
 	for (const letter of [...run].map(toKatakana)) {
 		const contracted = smallY[letter];
 		const vowel = smallVowel[letter];
+		const glide = previous === "ウ" ? "w" : previous === "イ" ? "y" : "";
 		if (letter === "ッ") doubling = true;
 		else if (letter === "ー") out += /[aeiou]$/.exec(out)?.[0] ?? "";
 		else if (contracted !== undefined)
 			out = /(?:sh|ch|j)i$/.test(out)
 				? `${out.slice(0, -1)}${contracted}`
 				: `${out.slice(0, -1)}y${contracted}`;
-		else if (vowel !== undefined)
-			out = previous === "ウ" ? `${out.slice(0, -1)}w${vowel}` : `${out.slice(0, -1)}${vowel}`;
+		else if (vowel !== undefined) out = `${out.slice(0, -1)}${glide}${vowel}`;
+		else if (repeatMarks.has(letter)) out += previousReading;
+		else if (voicedRepeatMarks.has(letter)) out += voiced(previousReading);
 		else {
 			const reading = kana[letter] ?? "";
+			previousReading = reading;
 			const doubled = reading.startsWith("ch") ? "t" : (reading[0] ?? "");
 			out += doubling && /^[^aeiou]/.test(reading) ? `${doubled}${reading}` : reading;
 			doubling = false;
