@@ -1,6 +1,7 @@
 // An in-process Spotify accounts service: `/authorize` and `/api/token`, enough of PKCE to check
-// what the provider sends, recording every token request. Its answers follow Spotify's
-// "Authorization Code with PKCE" and "Refreshing tokens" tutorials.
+// what the provider sends, recording every token request, and the Web API's `/v1/me`, which a
+// plugin's `test()` asks. Its answers follow Spotify's "Authorization Code with PKCE" and
+// "Refreshing tokens" tutorials.
 import { createHash } from "node:crypto";
 import type { OAuthEndpoints } from "../src/auth/pkce-flow.ts";
 
@@ -23,6 +24,13 @@ export interface FakeAccounts {
 	refreshAnswers: RefreshAnswer[];
 	/** What the next code exchange grants; Spotify's own answer echoes the requested scope. */
 	grantScope?: string;
+	/** The Web API's base, where `/me` answers. */
+	apiBase: string;
+	/**
+	 * How `/me` answers an access token it issued: `unlisted` is development mode's `403` for an
+	 * account not on the app's user list, and `silent` never answers. Any other token is a `401`.
+	 */
+	me: "listed" | "unlisted" | "silent";
 	/** Holds the next refresh unanswered until the returned release is called. */
 	holdNextRefresh(): () => void;
 	/** Follows a `begin` URL as the browser would after consent: the return's query. */
@@ -44,6 +52,8 @@ export function startFakeAccounts(): FakeAccounts {
 		tokenRequests: [],
 		issued: [],
 		refreshAnswers: [],
+		apiBase: "",
+		me: "listed",
 		holdNextRefresh() {
 			const { promise, resolve } = Promise.withResolvers<void>();
 			held = promise;
@@ -152,6 +162,16 @@ export function startFakeAccounts(): FakeAccounts {
 				}
 				return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
 			}
+			if (request.method === "GET" && url.pathname === "/v1/me") {
+				const bearer = request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
+				if (!bearer.startsWith("access-") || !fake.issued.includes(bearer)) {
+					return Response.json({ error: { status: 401 } }, { status: 401 });
+				}
+				if (fake.me === "silent") return new Promise<Response>(() => {});
+				if (fake.me === "unlisted")
+					return Response.json({ error: { status: 403 } }, { status: 403 });
+				return Response.json({ id: "listener" });
+			}
 			return new Response("Not Found", { status: 404 });
 		},
 	});
@@ -161,5 +181,6 @@ export function startFakeAccounts(): FakeAccounts {
 			tokenUrl: `${server.url.origin}/api/token`,
 		},
 	};
+	fake.apiBase = `${server.url.origin}/v1`;
 	return fake;
 }

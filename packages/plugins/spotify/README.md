@@ -55,7 +55,8 @@ for organisations with at least 250,000 monthly users. Development mode means:
 - **The app's owner needs Spotify Premium.**
 - **At most five Spotify accounts** can use the app, and each must be added by hand under **User
   Management** in the app's settings on the dashboard. Your own account counts as one. An account
-  that isn't on the list is refused with "This Spotify account isn't on your app's user list".
+  that isn't on the list is refused when it connects, with "This Spotify account isn't on your
+  app's user list".
 - **Only playlists you own or collaborate on can be read.** A playlist you only follow can't, and
   neither can Spotify's own playlists, such as Discover Weekly.
 

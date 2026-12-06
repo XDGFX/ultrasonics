@@ -58,6 +58,8 @@ export interface AppDeps {
 	executor: PluginExecutor;
 	/** The server's one PKCE flow; the real services' when absent, a fake's in tests. */
 	pkce?: PkceFlow;
+	/** How long the test after an OAuth connect may take; a short one in tests. */
+	connectTestTimeoutMs?: number;
 	/** Where and when the update check asks; GitHub's release list, daily, when absent. */
 	updateCheck?: UpdateCheckOptions;
 	/**
@@ -159,7 +161,16 @@ export async function createApp(deps: AppDeps) {
 		.route("/settings", settingsRoutes({ db, catalogue, dataDir: configuration.dataDir, logger }))
 		.route(
 			"/services",
-			serviceRoutes({ db, catalogue, dataDir: configuration.dataDir, logger, pkce }),
+			serviceRoutes({
+				db,
+				catalogue,
+				dataDir: configuration.dataDir,
+				logger,
+				pkce,
+				...(deps.connectTestTimeoutMs === undefined
+					? {}
+					: { connectTestTimeoutMs: deps.connectTestTimeoutMs }),
+			}),
 		);
 
 	const app = new Hono<AppEnv>()
