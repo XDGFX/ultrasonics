@@ -5,8 +5,91 @@
   </picture>
 </p>
 
-<h3 align="center">ultrasonics 2.0 is coming.</h3>
+ultrasonics syncs music playlists between services by chaining plugins into an applet, which runs on
+a schedule, on an inbound webhook or as a manual run.
 
-<p align="center">
-  Take control of your music library and playlists, across every service you use.
-</p>
+```yaml
+services:
+  ultrasonics:
+    image: ghcr.io/xdgfx/ultrasonics:2
+    restart: unless-stopped
+    mem_limit: 1g
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./config:/config
+    environment:
+      ENCRYPTION_KEY: auto
+      AUTH_SOURCE: bootstrapped
+```
+
+Save that as `compose.yaml`, run `docker compose up -d`, and open `http://<your server>:5000`.
+With `AUTH_SOURCE: bootstrapped` there is no login, so keep port 5000 on a network you trust.
+Everything else is in the docs: **https://xdgfx.github.io/ultrasonics/**
+
+> [!IMPORTANT]
+> **Running v1?** `latest` is now 2.0. Read [upgrading from v1](https://xdgfx.github.io/ultrasonics/v1/upgrading)
+> before you pull. Changing the tag alone is not enough, because 2.0 exits at start until you add
+> `ENCRYPTION_KEY` and `AUTH_SOURCE`. To stay on v1, pin `ghcr.io/xdgfx/ultrasonics:1`. v1's code is
+> on the [`v1` branch](https://github.com/XDGFX/ultrasonics/tree/v1) and gets no further fixes,
+> security fixes included.
+
+## How it works
+
+An **applet** is a saved sync. It has one or more **inputs**, which read playlists from a service; zero
+or more **modifiers**, which change those playlists on the way through; and one or more **outputs**,
+which write them to a service. Each part is a plugin, and every plugin passes playlists to the
+next as a song dict, the one shape every plugin reads and writes.
+
+An applet's **triggers** decide when it runs: a schedule (every N hours, days or weeks), an
+inbound webhook with its own secret, or both. You can also start a manual run. Each run has a view
+that shows every stage, what each output wrote, its unmatched songs, and the log.
+
+![The run view of a fake run: a Spotify input, a playlist-merger modifier and a Plex output, with each playlist's matched and unmatched songs](docs/assets/run-view.png)
+
+## Plugins
+
+| Plugin | Input reads | Modifier changes | Output writes |
+|---|---|---|---|
+| [apple-music](https://xdgfx.github.io/ultrasonics/plugins/apple-music) | Shared Apple Music playlists, by link | | |
+| [custom-file](https://xdgfx.github.io/ultrasonics/plugins/custom-file) | | | Text files, one line per song in a pattern you set |
+| [deezer](https://xdgfx.github.io/ultrasonics/plugins/deezer) | Public Deezer playlists, by link | | |
+| [lastfm](https://xdgfx.github.io/ultrasonics/plugins/lastfm) | Loved, top or recent tracks from a Last.fm profile | Adds songs similar to each playlist's | |
+| [local-music-database](https://xdgfx.github.io/ultrasonics/plugins/local-music-database) | | Finds each song's file in your music folder | |
+| [local-playlists](https://xdgfx.github.io/ultrasonics/plugins/local-playlists) | `.m3u` and `.m3u8` files in a folder | | `.m3u` and `.m3u8` files in a folder |
+| [log-tracks](https://xdgfx.github.io/ultrasonics/plugins/log-tracks) | | | Nothing. It logs each playlist's songs, for a dry run |
+| [playlist-merger](https://xdgfx.github.io/ultrasonics/plugins/playlist-merger) | | Combines playlists that share a name | |
+| [plex](https://xdgfx.github.io/ultrasonics/plugins/plex) | Playlists on a Plex Media Server | | Playlists on a Plex Media Server |
+| [spotify](https://xdgfx.github.io/ultrasonics/plugins/spotify) | Your playlists, playlists you link, or your Liked Songs | | Playlists on your account |
+| [subsonic](https://xdgfx.github.io/ultrasonics/plugins/subsonic) | Playlists on a Subsonic-compatible server, such as Navidrome | | Playlists on that server |
+
+## Upgrading from v1
+
+Keep your v1 `/config` volume and add the two settings above. On first start 2.0 imports your
+applets once, disabled, and never changes v1's database, so going back to `:1` is a tag change.
+Spotify now needs your own Spotify app, and Last.fm your own API key.
+The [migration guide](https://xdgfx.github.io/ultrasonics/v1/upgrading) has every step.
+
+## Getting help
+
+Open an [issue](https://github.com/XDGFX/ultrasonics/issues/new). Say which version you run, as the
+settings screen shows it, which plugins the applet uses, what you expected and what happened, and
+paste the log from the run view. Read what you paste first, and never paste a token, an API key,
+a webhook address or your server's address.
+
+## Development
+
+ultrasonics is TypeScript on [Bun](https://bun.sh), with a Vue front end. With Bun installed:
+
+```sh
+bun install
+bun run test
+bun run check
+```
+
+Read [`AGENTS.md`](AGENTS.md) for the rules every change follows, and [`docs/`](docs/) for the
+decisions and plans behind them.
+
+## Licence
+
+GPL-3.0. See [`LICENSE`](LICENSE).
