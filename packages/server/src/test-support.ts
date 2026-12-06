@@ -3,7 +3,7 @@ import { afterEach, expect } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRunQueue, InProcessExecutor, RunEvent } from "@ultrasonics/core";
+import { createRunQueue, InProcessExecutor, RunEvent, type RunQueue } from "@ultrasonics/core";
 import { type OpenDatabase, openDatabase, resolveEncryptionKey } from "@ultrasonics/db";
 import type { PluginRegistry } from "@ultrasonics/plugin-sdk";
 import type { z } from "zod";
@@ -87,6 +87,15 @@ export interface TestApp {
 	updateChecker: UpdateChecker | undefined;
 	/** The run starter every trigger shares, which a test drains as shutdown does. */
 	runs: RunStarter;
+	/** The app's run queue, where a test can hold an applet's place with a run of its own. */
+	queue: RunQueue;
+	/**
+	 * A second app on the same database, clock and logger, with everything a process holds in memory
+	 * fresh, as a restarted server has.
+	 */
+	restart(): Promise<
+		Pick<TestApp, "app" | "scheduler" | "updateChecker" | "runs" | "queue" | "call">
+	>;
 	/** Runs `use` on a raw connection to the database file, bypassing every module. */
 	raw<T>(use: (sqlite: Sqlite) => T): T;
 	/**
@@ -144,39 +153,63 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 		if (!catalogue.ok) throw new Error(catalogue.problems.join("\n"));
 		const logger = recordingLogger();
 		const clock = { now: Date.now() };
-		const { app, scheduler, runs, updateChecker } = await createApp({
-			configuration: {
-				authSource: options.authSource ?? "bootstrapped",
-				trustedProxies: (options.trustedProxies ?? []).flatMap((text) => parseIpRange(text) ?? []),
-				proxyUserHeader: "Remote-User",
-				dataDir,
-				updateCheck: options.updateCheckSetting ?? true,
-			},
-			db,
-			registry,
-			catalogue: catalogue.catalogue,
-			version: options.version ?? DEV_VERSION,
-			updateCheck: options.updateCheck ?? NO_GITHUB,
-			queue: createRunQueue(),
-			// The fixtures' paths are made up, and the held ones wait on this thread.
-			executor: new InProcessExecutor(),
-			clientAddress: (c) => c.req.header(CLIENT_ADDRESS_HEADER),
-			logger,
-			webRoot: options.webRoot ?? join(dataDir, "no-web-root"),
-			...(options.pkce ? { pkce: options.pkce } : {}),
-			now: () => clock.now,
-		});
+		const build: TestApp["restart"] = async () => {
+			const queue = createRunQueue();
+			const { app, scheduler, runs, updateChecker } = await createApp({
+				configuration: {
+					authSource: options.authSource ?? "bootstrapped",
+					trustedProxies: (options.trustedProxies ?? []).flatMap(
+						(text) => parseIpRange(text) ?? [],
+					),
+					proxyUserHeader: "Remote-User",
+					dataDir,
+					updateCheck: options.updateCheckSetting ?? true,
+				},
+				db,
+				registry,
+				catalogue: catalogue.catalogue,
+				version: options.version ?? DEV_VERSION,
+				updateCheck: options.updateCheck ?? NO_GITHUB,
+				queue,
+				// The fixtures' paths are made up, and the held ones wait on this thread.
+				executor: new InProcessExecutor(),
+				clientAddress: (c) => c.req.header(CLIENT_ADDRESS_HEADER),
+				logger,
+				webRoot: options.webRoot ?? join(dataDir, "no-web-root"),
+				...(options.pkce ? { pkce: options.pkce } : {}),
+				now: () => clock.now,
+			});
+			return {
+				app,
+				scheduler,
+				updateChecker,
+				runs,
+				queue,
+				call: async (method, path, body, headers = {}) =>
+					app.request(path, {
+						method,
+						headers: {
+							[CLIENT_ADDRESS_HEADER]: "192.168.1.20",
+							...(body === undefined && method === "GET"
+								? {}
+								: { "Content-Type": "application/json" }),
+							...headers,
+						},
+						...(body === undefined ? {} : { body: JSON.stringify(body) }),
+					}),
+			};
+		};
+		const built = await build();
+		const { app } = built;
 		return {
-			app,
+			...built,
+			restart: build,
 			db,
 			dataDir,
 			mine,
 			theirs,
 			logger,
 			clock,
-			scheduler,
-			updateChecker,
-			runs,
 			raw,
 			listen: () => {
 				const server = Bun.serve({ port: 0, fetch: app.fetch });
@@ -186,18 +219,6 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 						headers: { [CLIENT_ADDRESS_HEADER]: "192.168.1.20", ...headers },
 					});
 			},
-			call: async (method, path, body, headers = {}) =>
-				app.request(path, {
-					method,
-					headers: {
-						[CLIENT_ADDRESS_HEADER]: "192.168.1.20",
-						...(body === undefined && method === "GET"
-							? {}
-							: { "Content-Type": "application/json" }),
-						...headers,
-					},
-					...(body === undefined ? {} : { body: JSON.stringify(body) }),
-				}),
 		};
 	};
 }

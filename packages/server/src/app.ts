@@ -88,6 +88,7 @@ export async function createApp(deps: AppDeps) {
 		dataDir: configuration.dataDir,
 		logger,
 		executor: deps.executor,
+		now,
 	});
 	const operator = operatorSettings(db);
 	const session = await sessionMiddleware({

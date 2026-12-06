@@ -177,7 +177,12 @@ describe("WorkerExecutor: through runApplet", () => {
 		{
 			outputs = ["write"],
 			deadlineInMs = RUN_DEADLINE_MS,
-		}: { outputs?: ("write" | "hang")[]; deadlineInMs?: number } = {},
+			retryAfter,
+		}: {
+			outputs?: ("write" | "hang")[];
+			deadlineInMs?: number;
+			retryAfter?: () => number | undefined;
+		} = {},
 	) {
 		const events: RunEvent[] = [];
 		const unused = () => Promise.reject(new Error("not used by the runner"));
@@ -209,6 +214,7 @@ describe("WorkerExecutor: through runApplet", () => {
 				configDir: (plugin) => `/config/${plugin}`,
 			},
 			events: { emit: (event) => events.push(event) },
+			...(retryAfter ? { retryAfter } : {}),
 		});
 		return { status, events };
 	}
@@ -255,6 +261,20 @@ describe("WorkerExecutor: through runApplet", () => {
 				(event) => event.type === "log" && event.source === "runner" && event.level === "warn",
 			),
 		).toEqual([]);
+	});
+
+	test("a run that timed out does not ask its caller for a retry", async () => {
+		let asked = 0;
+		const retryAfter = () => {
+			asked += 1;
+			return 60_000;
+		};
+
+		const { status, events } = await runProbe("hang", signedIn, { deadlineInMs: 200, retryAfter });
+
+		expect(status).toBe("failed");
+		expect(finished(events).map((event) => event.error)).toEqual([timedOut]);
+		expect(asked).toBe(0);
 	});
 
 	test("an output after a timed-out stage times out at once", async () => {

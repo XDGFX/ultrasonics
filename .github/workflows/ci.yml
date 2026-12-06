@@ -1,11 +1,11 @@
 name: CI
 
-# The v1 workflows beside this one trigger only on master; this one gates the revival.
+# Gates the trunk, whichever of the two it is: `revival` now, `master` once `revival` is merged.
 on:
   pull_request:
-    branches: [revival]
+    branches: [revival, master]
   push:
-    branches: [revival]
+    branches: [revival, master]
 
 permissions:
   contents: read
@@ -15,10 +15,10 @@ jobs:
     name: Gate
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Reads `packageManager` from package.json, the single Bun pin local runs also use.
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
 

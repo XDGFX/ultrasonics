@@ -6,6 +6,8 @@
 ADR-0017 §4 (the importer maps `time trigger` to a schedule)
 **Amends:** ADR-0009 §5. `applets` gains `schedule`, `next_run_at` and `webhook_token_hash`, and
 `runs` gains `trigger` and an `interrupted` status.
+**Amended by:** [ADR-0037](0037-a-failed-run-is-retried-once.md) — §4's "No automatic retries" is
+lifted: a failed scheduled or webhook run that may pass is retried once
 **Ticket:** [Scheduler architecture](https://github.com/XDGFX/ultrasonics/issues/85)
 
 ## Context

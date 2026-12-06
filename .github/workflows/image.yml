@@ -1,0 +1,219 @@
+name: Image
+
+# Builds the image for amd64 and arm64 and smoke tests each; only a published GitHub release pushes
+# it, under the tags `scripts/image-tags.ts` allows (spec #276, ADR-0033).
+on:
+  pull_request:
+    branches: [revival, master]
+  push:
+    branches: [revival, master]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+# A release waits for the one before it, so two cannot race for a tag.
+concurrency:
+  group: image-${{ github.event_name == 'release' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/xdgfx/ultrasonics
+
+jobs:
+  build:
+    name: Build and smoke test (${{ matrix.arch }})
+    if: github.event_name != 'release'
+    strategy: &architectures
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            machine: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &setup-bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      # The smoke test imports the registry and the server's API schemas.
+      - &install
+        name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      # Under emulation the smoke test would test the emulator.
+      - &native-runner
+        name: Check the runner is a native ${{ matrix.arch }} machine
+        run: |
+          echo "This runner is $(uname -m)."
+          test "$(uname -m)" = "$MACHINE"
+
+      - &builder
+        name: Create a builder
+        run: docker buildx create --name image --driver docker-container --use
+
+      - name: Build
+        run: |
+          docker buildx build \
+            --file packages/server/Dockerfile \
+            --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --provenance false \
+            --tag ultrasonics:ci \
+            --load \
+            .
+
+      - name: Smoke test
+        run: bun scripts/image-smoke.ts ultrasonics:ci 0.0.0-dev
+
+  plan:
+    name: Decide the release's tags
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.tags.outputs.version }}
+      tags: ${{ steps.tags.outputs.tags }}
+    steps:
+      # The whole history: the rules ask which branches contain the tagged commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - *setup-bun
+
+      - *install
+
+      # Fails the run, naming the rule, when the release is not one to publish.
+      - name: Decide the tags
+        id: tags
+        run: bun scripts/image-tags.ts
+
+  release-build:
+    name: Push by digest and smoke test (${{ matrix.arch }})
+    if: github.event_name == 'release'
+    needs: plan
+    permissions:
+      contents: read
+      packages: write
+    strategy: *architectures
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    # Each matrix job sets only its own architecture's output, and only once its smoke test passed.
+    outputs:
+      amd64: ${{ steps.tested.outputs.amd64 }}
+      arm64: ${{ steps.tested.outputs.arm64 }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - *checkout
+
+      - *setup-bun
+
+      - *install
+
+      - *native-runner
+
+      - &login
+        name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+
+      - *builder
+
+      # Pushed with no tag, so nobody can pull it by name until `publish` tags it.
+      - name: Build and push by digest
+        id: push
+        run: |
+          docker buildx build \
+            --file packages/server/Dockerfile \
+            --platform "linux/$ARCH" \
+            --build-arg "VERSION=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --provenance mode=max \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file "$RUNNER_TEMP/image.json" \
+            .
+          digest="$(jq --raw-output '."containerimage.digest"' "$RUNNER_TEMP/image.json")"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      # Pulled back from the registry, so what is tested is what the tags will point at.
+      - name: Smoke test the pushed image
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          docker pull "$IMAGE@$DIGEST"
+          bun scripts/image-smoke.ts "$IMAGE@$DIGEST" "$VERSION"
+
+      - name: Hand the tested digest to `publish`
+        id: tested
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: echo "$ARCH=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Tag the release
+    if: github.event_name == 'release'
+    needs: [plan, release-build]
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAGS: ${{ needs.plan.outputs.tags }}
+      AMD64: ${{ needs.release-build.outputs.amd64 }}
+      ARM64: ${{ needs.release-build.outputs.arm64 }}
+      # ghcr.io reads a multi-architecture image's description from its index, not from a label.
+      DESCRIPTION: Sync music playlists between services.
+    steps:
+      - *login
+
+      - name: Join the two images under the release's tags
+        run: |
+          for digest in "$AMD64" "$ARM64"; do
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::An architecture handed over no tested digest, so nothing is tagged."
+              exit 1
+            fi
+          done
+          tags=()
+          for tag in $TAGS; do tags+=(--tag "$IMAGE:$tag"); done
+          if [[ "${#tags[@]}" -eq 0 ]]; then
+            echo "::error::\`plan\` named no tags, so nothing is tagged."
+            exit 1
+          fi
+          docker buildx imagetools create \
+            --annotation "index:org.opencontainers.image.description=$DESCRIPTION" \
+            "${tags[@]}" \
+            "$IMAGE@$AMD64" "$IMAGE@$ARM64"
+
+      - name: Show what was published
+        run: docker buildx imagetools inspect "$IMAGE:$VERSION"
