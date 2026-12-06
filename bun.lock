@@ -35,10 +35,15 @@
     "packages/docs-site": {
       "name": "@ultrasonics/docs-site",
       "version": "0.0.0",
+      "dependencies": {
+        "@ultrasonics/plugin-sdk": "workspace:*",
+        "@ultrasonics/registry": "workspace:*",
+      },
       "devDependencies": {
         "@fontsource/roboto-mono": "5.3.0",
         "vitepress": "1.6.4",
         "vue": "3.5.44",
+        "zod": "4.6.7",
       },
     },
     "packages/matcher": {

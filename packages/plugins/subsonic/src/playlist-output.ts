@@ -8,7 +8,7 @@ import {
 import { z } from "zod";
 import type { LinksLocation } from "./playlist-links.ts";
 import { Targets } from "./playlist-target.ts";
-import { SongLibrary } from "./song-library.ts";
+import { maxLibrarySongs, SongLibrary } from "./song-library.ts";
 import { SubsonicClient, SubsonicError, type SubsonicGrant } from "./subsonic-client.ts";
 
 /**
@@ -18,13 +18,18 @@ import { SubsonicClient, SubsonicError, type SubsonicGrant } from "./subsonic-cl
 export const batchSizes = { formPost: 10_000, get: 100 };
 
 /** The output's instance settings. There is no match threshold: the matcher owns that (#104). */
-export const outputSettings = z.object({
-	existing: withMeta(z.enum(["append", "update"]).default("append"), {
-		title: "existing playlists",
-		description: "Append adds the tracks a playlist doesn't hold yet. Update mirrors the source.",
-		warning: "Update removes tracks from the server's playlist that aren't in the source.",
+export const outputSettings = withMeta(
+	z.object({
+		existing: withMeta(z.enum(["append", "update"]).default("append"), {
+			title: "existing playlists",
+			description: "Append adds the tracks a playlist doesn't hold yet. Update mirrors the source.",
+			warning: "Update removes tracks from the server's playlist that aren't in the source.",
+		}),
 	}),
-});
+	{
+		description: `Each run reads the server's whole library to match songs against, so it writes to a library of at most ${maxLibrarySongs.toLocaleString("en-GB")} songs. A larger one is refused, and nothing is written.`,
+	},
+);
 export type OutputSettings = z.output<typeof outputSettings>;
 
 /** Everything one call of the output shares across its playlists. */
