@@ -95,7 +95,11 @@ function checkSchema(
 	const parsed = schema?.safeParse(value);
 	if (!parsed || parsed.success) return;
 	for (const issue of issuesOf(parsed.error)) {
-		report.schemaFailures.push({ where, path: issue.path.join("."), message: issue.message });
+		const failure = { where, path: issue.path.join("."), message: issue.message };
+		// Two checks on one field can give the same message, which the report says once.
+		if (!report.schemaFailures.some((reported) => Bun.deepEquals(reported, failure))) {
+			report.schemaFailures.push(failure);
+		}
 	}
 }
 

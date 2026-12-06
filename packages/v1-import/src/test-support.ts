@@ -96,6 +96,14 @@ export function buildV1Database(path: string, fixture = "v1-install.sql"): void 
 	}
 }
 
+/** The `## heading` section of a report's Markdown, up to the next; empty when it has none. */
+export function section(markdown: string, heading: string): string {
+	const start = markdown.indexOf(`\n## ${heading}\n`);
+	if (start === -1) return "";
+	const end = markdown.indexOf("\n## ", start + 1);
+	return markdown.slice(start, end === -1 ? undefined : end);
+}
+
 export function recordingLogger() {
 	const lines: { level: "info" | "warn" | "error"; message: string }[] = [];
 	return {
