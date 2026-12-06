@@ -1,0 +1,49 @@
+{
+	"kind": "youtube#playlistListResponse",
+	"etag": "b4c0kVYq8vV2bq8wD9rWv7Qm1QE",
+	"pageInfo": { "totalResults": 3, "resultsPerPage": 50 },
+	"items": [
+		{
+			"kind": "youtube#playlist",
+			"etag": "Xb3dJmM2r1KJq0n2cDfmmo7w6AA",
+			"id": "PLa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+			"snippet": {
+				"publishedAt": "2025-02-10T09:30:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"title": "Focus",
+				"description": "  Songs for deep work & nothing else\n",
+				"thumbnails": {},
+				"channelTitle": "Cal",
+				"localized": { "title": "Focus", "description": "Songs for deep work & nothing else" }
+			}
+		},
+		{
+			"kind": "youtube#playlist",
+			"etag": "pM9qM6aG2T9kz1Qm1n2X1PpU9AA",
+			"id": "PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+			"snippet": {
+				"publishedAt": "2025-05-01T18:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"title": "Road trip",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "Cal",
+				"localized": { "title": "Road trip", "description": "" }
+			}
+		},
+		{
+			"kind": "youtube#playlist",
+			"etag": "y8Ww1Zt4k6s9Xv0bL2c3d4e5f6A",
+			"id": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+			"snippet": {
+				"publishedAt": "2026-01-15T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"title": "Gym",
+				"description": "Whatever ended up here",
+				"thumbnails": {},
+				"channelTitle": "Cal",
+				"localized": { "title": "Gym", "description": "Whatever ended up here" }
+			}
+		}
+	]
+}

@@ -167,6 +167,14 @@
         "zod": "4.6.7",
       },
     },
+    "packages/plugins/youtube": {
+      "name": "@ultrasonics/plugin-youtube",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ultrasonics/plugin-sdk": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "packages/registry": {
       "name": "@ultrasonics/registry",
       "version": "0.0.0",
@@ -184,6 +192,7 @@
         "@ultrasonics/plugin-spotify": "workspace:*",
         "@ultrasonics/plugin-subsonic": "workspace:*",
         "@ultrasonics/plugin-tidal": "workspace:*",
+        "@ultrasonics/plugin-youtube": "workspace:*",
       },
     },
     "packages/server": {
@@ -598,6 +607,8 @@
     "@ultrasonics/plugin-subsonic": ["@ultrasonics/plugin-subsonic@workspace:packages/plugins/subsonic"],
 
     "@ultrasonics/plugin-tidal": ["@ultrasonics/plugin-tidal@workspace:packages/plugins/tidal"],
+
+    "@ultrasonics/plugin-youtube": ["@ultrasonics/plugin-youtube@workspace:packages/plugins/youtube"],
 
     "@ultrasonics/registry": ["@ultrasonics/registry@workspace:packages/registry"],
 

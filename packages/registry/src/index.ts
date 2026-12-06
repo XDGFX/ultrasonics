@@ -52,4 +52,8 @@ export const officialPlugins = {
 		path: import.meta.resolve("@ultrasonics/plugin-tidal"),
 		load: () => import("@ultrasonics/plugin-tidal"),
 	},
+	youtube: {
+		path: import.meta.resolve("@ultrasonics/plugin-youtube"),
+		load: () => import("@ultrasonics/plugin-youtube"),
+	},
 } as const satisfies PluginRegistry;

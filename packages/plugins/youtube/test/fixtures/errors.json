@@ -1,0 +1,126 @@
+{
+	"authError": {
+		"error": {
+			"code": 401,
+			"message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential.",
+			"errors": [
+				{
+					"message": "Invalid Credentials",
+					"domain": "global",
+					"reason": "authError",
+					"location": "Authorization",
+					"locationType": "header"
+				}
+			],
+			"status": "UNAUTHENTICATED"
+		}
+	},
+	"quotaExceeded": {
+		"error": {
+			"code": 403,
+			"message": "The request cannot be completed because you have exceeded your quota.",
+			"errors": [
+				{
+					"message": "The request cannot be completed because you have exceeded your quota.",
+					"domain": "youtube.quota",
+					"reason": "quotaExceeded"
+				}
+			]
+		}
+	},
+	"rateLimitExceeded": {
+		"error": {
+			"code": 403,
+			"message": "Rate Limit Exceeded",
+			"errors": [
+				{
+					"message": "Rate Limit Exceeded",
+					"domain": "usageLimits",
+					"reason": "rateLimitExceeded"
+				}
+			]
+		}
+	},
+	"tooManyRequests": {
+		"error": {
+			"code": 429,
+			"message": "Resource has been exhausted (e.g. check quota).",
+			"status": "RESOURCE_EXHAUSTED"
+		}
+	},
+	"accessNotConfigured": {
+		"error": {
+			"code": 403,
+			"message": "YouTube Data API v3 has not been used in project 123456789012 before or it is disabled. Enable it by visiting the Google Cloud console, then retry.",
+			"errors": [
+				{
+					"message": "YouTube Data API v3 has not been used in project 123456789012 before or it is disabled.",
+					"domain": "usageLimits",
+					"reason": "accessNotConfigured",
+					"extendedHelp": "https://console.developers.google.com"
+				}
+			],
+			"status": "PERMISSION_DENIED"
+		}
+	},
+	"playlistItemsNotAccessible": {
+		"error": {
+			"code": 403,
+			"message": "The request is not properly authorized to retrieve the specified playlist.",
+			"errors": [
+				{
+					"message": "The request is not properly authorized to retrieve the specified playlist.",
+					"domain": "youtube.playlistItem",
+					"reason": "playlistItemsNotAccessible",
+					"location": "playlistId",
+					"locationType": "parameter"
+				}
+			]
+		}
+	},
+	"playlistNotFound": {
+		"error": {
+			"code": 404,
+			"message": "The playlist identified with the request's playlistId parameter cannot be found.",
+			"errors": [
+				{
+					"message": "The playlist identified with the request's playlistId parameter cannot be found.",
+					"domain": "youtube.playlistItem",
+					"reason": "playlistNotFound",
+					"location": "playlistId",
+					"locationType": "parameter"
+				}
+			]
+		}
+	},
+	"channelNotFound": {
+		"error": {
+			"code": 404,
+			"message": "The channel identified with the request's mine parameter cannot be found.",
+			"errors": [
+				{
+					"message": "Channel not found.",
+					"domain": "youtube.channel",
+					"reason": "channelNotFound",
+					"location": "mine",
+					"locationType": "parameter"
+				}
+			]
+		}
+	},
+	"tooManyIds": {
+		"error": {
+			"code": 400,
+			"message": "The request specifies an invalid filter parameter.",
+			"errors": [
+				{
+					"message": "The request specifies an invalid filter parameter.",
+					"domain": "youtube.parameter",
+					"reason": "invalidFilters",
+					"location": "parameters.",
+					"locationType": "other"
+				}
+			]
+		}
+	}
+}
