@@ -12,6 +12,7 @@ import {
 	playlistIdOf,
 	videoChoices,
 } from "./input-settings.ts";
+import { plural } from "./plural.ts";
 import { isMusic, songOfVideo, Video } from "./video-song.ts";
 import { maxResults, type YouTubeClient, YouTubeError } from "./youtube-client.ts";
 
@@ -257,8 +258,6 @@ async function songsOf(
 	reading.log.info(`Read "${playlist}": ${plural(songs.length, "song", "songs")}`);
 	return songs;
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** The videos `ids` name that YouTube returns, fetched `maxResults` distinct ids at a time. */
 async function videosById(

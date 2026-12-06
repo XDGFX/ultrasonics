@@ -1,6 +1,7 @@
 // An in-process YouTube Data API v3 that replays `fixtures/` and records every request it receives.
 // Code, so it lives outside `test/fixtures`, where the type-check would not see it.
 import { join } from "node:path";
+import { z } from "zod";
 
 const fixtures = join(import.meta.dir, "fixtures");
 
@@ -33,6 +34,9 @@ export const bulkSize = 120;
 /** The most results one page or one `videos.list` call gives, as Google documents for each. */
 export const maxResults = 50;
 
+/** A well-formed video id `playlistItems.insert` answers `404 videoNotFound` for. */
+export const goneVideoId = "GoneVideo01";
+
 export interface RecordedRequest {
 	method: string;
 	/** The path and query string, exactly as received. */
@@ -40,6 +44,17 @@ export interface RecordedRequest {
 	path: string;
 	query: URLSearchParams;
 	headers: Headers;
+	/** The JSON body of a write, when it had one. */
+	body?: unknown;
+}
+
+/**
+ * What the fake's project has left of the day: `units` for every call but search, at Google's
+ * costs. A call that would pass it answers `403 quotaExceeded` and spends nothing. A test raises
+ * it again to start the next Pacific day.
+ */
+export interface FakeQuota {
+	units: number;
 }
 
 /** Answers one request, or `undefined` to fall through to the fixtures. */
@@ -49,6 +64,15 @@ export interface FakeYouTube {
 	/** The API base, as `createYouTubePlugin({ apiBase })` takes it. */
 	apiBase: string;
 	requests: RecordedRequest[];
+	quota: FakeQuota;
+	/** The ids of the playlists `playlists.insert` made, in order. */
+	inserted: string[];
+	/** The video ids a playlist holds, in order, or `undefined` when there is no such playlist. */
+	videosIn(playlistId: string): string[] | undefined;
+	/** Adds a playlist the user owns, holding `videoIds`, and answers its id. */
+	addPlaylist(title: string, videoIds?: string[]): string;
+	/** Deletes a playlist, as the user might on YouTube between runs. */
+	deletePlaylist(playlistId: string): void;
 	stop(): Promise<void>;
 }
 
@@ -66,7 +90,12 @@ type ErrorName =
 	| "playlistItemsNotAccessible"
 	| "playlistNotFound"
 	| "channelNotFound"
-	| "tooManyIds";
+	| "tooManyIds"
+	| "videoNotFound"
+	| "videoAlreadyInPlaylist"
+	| "playlistContainsMaximumNumberOfVideos"
+	| "playlistItemNotFound"
+	| "backendError";
 
 /** Google's error answer from `errors.json`, with its documented status. */
 export function googleError(name: ErrorName, headers: Record<string, string> = {}): Response {
@@ -132,18 +161,93 @@ function bulk() {
 	return { items, videos };
 }
 
+/** Google's cost of a call that isn't a search: 50 for a write, 1 for a read. */
+const unitsFor = (request: RecordedRequest) => (request.method === "GET" ? 1 : 50);
+
+interface Item {
+	id: string;
+	contentDetails: { videoId: string };
+}
+
+const PlaylistInsert = z.object({
+	snippet: z.object({ title: z.string().min(1), description: z.string().optional() }),
+	status: z.object({ privacyStatus: z.enum(["private", "unlisted", "public"]) }),
+});
+const ItemInsert = z.object({
+	snippet: z.object({
+		playlistId: z.string(),
+		resourceId: z.object({ kind: z.literal("youtube#video"), videoId: z.string() }),
+	}),
+});
+
 function library(pageSize: number) {
 	const channels = seed<{ items: unknown[] }>("channels-mine.json");
 	const mine = seed<{ items: Resource[] }>("playlists-mine.json").items;
 	const others = seed<{ items: Resource[] }>("playlists-others.json").items;
-	const items = seed<Record<string, unknown[]>>("playlist-items.json");
+	const items = seed<Record<string, Item[]>>("playlist-items.json");
 	const generated = bulk();
 	items[playlistIds.bulk] = generated.items;
 	const videos = [...seed<{ items: Resource[] }>("videos.json").items, ...generated.videos];
+	let created = 0;
+	const inserted: string[] = [];
 
-	return (request: RecordedRequest): Response => {
+	const addPlaylist = (snippet: { title: string; description?: string }, held: string[]) => {
+		created += 1;
+		const id = `PLnew${String(created).padStart(29, "0")}`;
+		mine.push({
+			kind: "youtube#playlist",
+			etag: "fakeEtag",
+			id,
+			snippet: { channelId: "UCq1w2e3r4t5y6u7i8o9p0aZ", channelTitle: "Cal", ...snippet },
+		} as Resource);
+		items[id] = [];
+		for (const videoId of held) insertItem(id, videoId);
+		return id;
+	};
+	const insertItem = (playlistId: string, videoId: string): Item => {
+		created += 1;
+		const item = { id: `UExitem${created}`, contentDetails: { videoId } };
+		items[playlistId]?.push(item);
+		return item;
+	};
+
+	/** The three writes the output makes, as Google documents their answers. */
+	const write = (request: RecordedRequest): Response => {
 		const { path, query } = request;
-		if (request.method !== "GET") return googleError("playlistNotFound");
+		if (request.method === "POST" && path === "/playlists") {
+			if (query.get("part") !== "snippet,status") return googleError("tooManyIds");
+			const body = PlaylistInsert.safeParse(request.body);
+			if (!body.success) return googleError("tooManyIds");
+			const id = addPlaylist(body.data.snippet, []);
+			inserted.push(id);
+			return Response.json({ kind: "youtube#playlist", id, snippet: body.data.snippet });
+		}
+		if (request.method === "POST" && path === "/playlistItems") {
+			const body = ItemInsert.safeParse(request.body);
+			if (query.get("part") !== "snippet" || !body.success) return googleError("tooManyIds");
+			const { playlistId, resourceId } = body.data.snippet;
+			if (items[playlistId] === undefined) return googleError("playlistNotFound");
+			if (resourceId.videoId === goneVideoId) return googleError("videoNotFound");
+			const item = insertItem(playlistId, resourceId.videoId);
+			return Response.json({ kind: "youtube#playlistItem", ...item });
+		}
+		if (request.method === "DELETE" && path === "/playlistItems") {
+			const id = query.get("id");
+			for (const held of Object.values(items)) {
+				const at = held.findIndex((item) => item.id === id);
+				if (at >= 0) {
+					held.splice(at, 1);
+					return new Response(null, { status: 204 });
+				}
+			}
+			return googleError("playlistItemNotFound");
+		}
+		return googleError("playlistNotFound");
+	};
+
+	const answer = (request: RecordedRequest): Response => {
+		const { path, query } = request;
+		if (request.method !== "GET") return write(request);
 		if (path === "/channels" && query.get("mine") === "true") {
 			return Response.json({ kind: "youtube#channelListResponse", ...channels });
 		}
@@ -177,26 +281,42 @@ function library(pageSize: number) {
 		}
 		return googleError("playlistNotFound");
 	};
+
+	return {
+		answer,
+		inserted,
+		videosIn: (playlistId: string) => items[playlistId]?.map((item) => item.contentDetails.videoId),
+		addPlaylist: (title: string, videoIds: string[] = []) => addPlaylist({ title }, videoIds),
+		deletePlaylist(playlistId: string) {
+			delete items[playlistId];
+			const at = mine.findIndex((playlist) => playlist.id === playlistId);
+			if (at >= 0) mine.splice(at, 1);
+		},
+	};
 }
 
 /**
  * Starts the fake on a free local port. `routes` are tried in order before the fixtures. Lists page
- * at most `pageSize` at a time, and never more than Google's 50.
+ * at most `pageSize` at a time, and never more than Google's 50. The quota is unlimited until a
+ * test lowers it.
  */
 export function startFakeYouTube(routes: Route[] = [], pageSize = maxResults): FakeYouTube {
 	const requests: RecordedRequest[] = [];
-	const answer = library(pageSize);
+	const quota: FakeQuota = { units: Number.POSITIVE_INFINITY };
+	const { answer, ...state } = library(pageSize);
 	const server = Bun.serve({
 		port: 0,
 		hostname: "127.0.0.1",
-		fetch(raw) {
+		async fetch(raw) {
 			const url = new URL(raw.url);
+			const text = raw.method === "GET" ? "" : await raw.text();
 			const request: RecordedRequest = {
 				method: raw.method,
 				url: `${url.pathname}${url.search}`,
 				path: url.pathname.replace(/^\/youtube\/v3/, ""),
 				query: url.searchParams,
 				headers: raw.headers,
+				...(text === "" ? {} : { body: JSON.parse(text) }),
 			};
 			requests.push(request);
 			for (const route of routes) {
@@ -206,12 +326,17 @@ export function startFakeYouTube(routes: Route[] = [], pageSize = maxResults): F
 			if (raw.headers.get("Authorization") !== `Bearer ${fakeToken}`) {
 				return googleError("authError");
 			}
+			const cost = unitsFor(request);
+			if (cost > quota.units) return googleError("quotaExceeded");
+			quota.units -= cost;
 			return answer(request);
 		},
 	});
 	return {
 		apiBase: `${server.url.origin}/youtube/v3`,
 		requests,
+		quota,
+		...state,
 		stop: () => server.stop(true),
 	};
 }

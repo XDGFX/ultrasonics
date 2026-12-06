@@ -40,12 +40,20 @@ export type YouTubeErrorCode =
 	| "rate-limited"
 	| "service-error";
 
+/**
+ * Which daily allowance a request draws on: `search` for `search.list`, which has its own 100 calls
+ * a day, and `units` for every other call (spec #262, "The client").
+ */
+export type QuotaBucket = "search" | "units";
+
 export class YouTubeError extends Error {
 	constructor(
 		readonly code: YouTubeErrorCode,
 		message: string,
 		readonly status?: number,
 		readonly reason?: string,
+		/** Set on a `quota` error only. */
+		readonly bucket?: QuotaBucket,
 	) {
 		super(message);
 		this.name = "YouTubeError";
@@ -91,10 +99,34 @@ export class YouTubeClient {
 		path: string,
 		query: Record<string, string>,
 	): Promise<z.output<T>> {
-		const url = new URL(`${this.#base}${path}`);
-		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-		const where = `GET ${path}`;
-		const response = await this.#send(url, where);
+		return this.#json(schema, "GET", path, query);
+	}
+
+	/** Sends `body` as JSON, and reads the answer as `schema`. */
+	async post<T extends z.ZodType>(
+		schema: T,
+		path: string,
+		query: Record<string, string>,
+		body: unknown,
+	): Promise<z.output<T>> {
+		return this.#json(schema, "POST", path, query, body);
+	}
+
+	/** Deletes, expecting no body back. */
+	async delete(path: string, query: Record<string, string>): Promise<void> {
+		const response = await this.#send("DELETE", path, query);
+		await response.body?.cancel();
+	}
+
+	async #json<T extends z.ZodType>(
+		schema: T,
+		method: "GET" | "POST",
+		path: string,
+		query: Record<string, string>,
+		payload?: unknown,
+	): Promise<z.output<T>> {
+		const where = `${method} ${path}`;
+		const response = await this.#send(method, path, query, payload);
 		let body: unknown;
 		try {
 			body = await response.json();
@@ -139,13 +171,25 @@ export class YouTubeClient {
 		return items;
 	}
 
-	async #send(url: URL, where: string): Promise<Response> {
+	async #send(
+		method: "GET" | "POST" | "DELETE",
+		path: string,
+		query: Record<string, string>,
+		payload?: unknown,
+	): Promise<Response> {
+		const url = new URL(`${this.#base}${path}`);
+		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+		const where = `${method} ${path}`;
+		const bodyHeaders: Record<string, string> =
+			payload === undefined ? {} : { "Content-Type": "application/json" };
 		for (let retries = 0; ; retries += 1) {
 			const token = await this.#options.accessToken();
 			let response: Response;
 			try {
 				response = await fetch(url, {
-					headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+					method,
+					headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...bodyHeaders },
+					...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
 					signal: AbortSignal.timeout(timeoutMs),
 				});
 			} catch (error) {
@@ -166,7 +210,8 @@ export class YouTubeClient {
 				);
 			}
 			if (response.status === 403 && reason?.toLowerCase().includes("quota")) {
-				throw new YouTubeError("quota", quotaMessage, 403, reason);
+				const bucket = path === "/search" ? "search" : "units";
+				throw new YouTubeError("quota", quotaMessage, 403, reason, bucket);
 			}
 			if (response.status === 429 || (response.status === 403 && rateLimitReasons.has(reason))) {
 				await this.#waitOut(response, retries, where);

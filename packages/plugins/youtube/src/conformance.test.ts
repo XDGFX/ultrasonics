@@ -40,6 +40,10 @@ runConformance(createYouTubePlugin({ apiBase: server.apiBase }), {
 				{ source: "liked", name: "" },
 			],
 		},
+		outputs: {
+			valid: [{}, { existing: "update" }, { visibility: "unlisted" }, { visibility: "public" }],
+			invalid: [{ existing: "replace" }, { visibility: "friends" }],
+		},
 	},
 	credentials: { accessToken: fakeToken },
 });

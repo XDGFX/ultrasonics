@@ -144,6 +144,9 @@ const scopePermissions: Partial<Record<Service, Record<string, string>>> = {
 		"playlist-modify-private": "change your playlists",
 		"playlist-modify-public": "change your playlists",
 	},
+	youtube: {
+		"https://www.googleapis.com/auth/youtube": "change your playlists",
+	},
 };
 
 function reconnectReason(spec: AuthSpec, grant: PkceGrant, clientId: string): string | undefined {

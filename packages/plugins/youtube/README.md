@@ -1,9 +1,9 @@
 # YouTube
 
-Reads playlists and your Liked videos from your YouTube account, including playlists you made in
-YouTube Music: YouTube Music playlists are YouTube playlists.
+Reads playlists and your Liked videos from your YouTube account, and writes playlists to it,
+including playlists you made in YouTube Music: YouTube Music playlists are YouTube playlists.
 
-ultrasonics reads YouTube only through Google's official YouTube Data API, with a Google Cloud
+ultrasonics reaches YouTube only through Google's official YouTube Data API, with a Google Cloud
 project of your own. Nobody else holds a key to your account.
 
 ## Connecting
@@ -28,8 +28,9 @@ privacy policy is at [policies.google.com/privacy](https://policies.google.com/p
 
 ### Connect
 
-Press **connect** in the wizard, sign in to Google if asked, and allow ultrasonics to see your
-YouTube account. It asks to read and nothing more.
+Press **connect** in the wizard, sign in to Google if asked, and allow ultrasonics to manage your
+YouTube account. The output needs that to change your playlists; ultrasonics asks for nothing
+beyond YouTube.
 
 Google returns you to `127.0.0.1` on the machine you're using. If you opened ultrasonics at
 `http://127.0.0.1`, you land back in the wizard, connected. From any other address, such as
@@ -46,6 +47,9 @@ A run fails with a reconnect action when Google ends the connection: every seven
 in Testing, after six months unused, or when you remove ultrasonics' access from your Google
 account. **test** also tells you when the API isn't enabled in your project, or when your Google
 account has no YouTube channel yet.
+
+If you connected before ultrasonics could write to YouTube, you were asked only to read, and runs
+ask you once to connect again so you can allow it to change your playlists.
 
 ## Input
 
@@ -81,10 +85,55 @@ video.
 in the log; and, within a playlist, deleted and private videos, videos that aren't music, and
 videos left with no title, summed up once per playlist.
 
+## Output
+
+The output writes each playlist it receives to a playlist on your YouTube account.
+
+**Which YouTube playlist.** Only playlists you own are ever written to, never Liked videos. For
+each source playlist, the first of these that exists:
+
+1. its own YouTube playlist, when it was read from YouTube: it is written back to itself, whatever
+   it is called now;
+2. the YouTube playlist this applet wrote it to before, so renaming either one keeps writing to the
+   same playlist;
+3. your playlist with exactly its name, spaces at either end aside. Two or more with that name and
+   the playlist is skipped, since the output can't tell which is meant;
+4. a new playlist with its name and description, private, unlisted or public as **new playlists**
+   says. Private is the default, and YouTube limits how many public playlists a channel can create
+   in a day.
+
+Two source playlists with the same name, neither written before, get one YouTube playlist each,
+and the log warns that two playlists now share the name.
+
+**Existing playlists:**
+
+- **append**, the default, adds the videos the playlist doesn't already hold, at the end, in the
+  source's order.
+- **update** also removes the videos the source doesn't have, once no song of the playlist is
+  waiting for quota. It doesn't reorder the playlist: moving a video costs as much quota as adding
+  one.
+
+A playlist's description and visibility are set only when the output creates it.
+
+**Which songs.** A song read from YouTube is written as the same video, and a video two songs of
+one playlist both name is written once. Songs from other services aren't written yet: they are
+listed as unmatched in the run.
+
+**A day at a time.** Each video added or removed, and each playlist created, costs 50 of your
+project's 10,000 daily units, so the output adds at most 180 videos a day and leaves the rest of
+the quota for reading. When the day's quota runs out, the run still succeeds: a playlist shows how
+many of its songs are in it so far, with the songs still to add listed as unmatched, a playlist
+with none in it yet is skipped until a later run, and the log says the quota resets at midnight
+Pacific time. The next run carries on from what the playlist holds, so
+an applet that runs once a day finishes a long playlist over several days without your doing
+anything.
+
+A playlist with nothing to write is skipped, and nothing is created for it.
+
 ## Limits
 
 - Your Google Cloud project gets 10,000 units of quota a day, shared by everything that uses it.
   Reading costs a unit per 50 videos, plus one per playlist, so reading alone won't use it up. If
-  the quota is used up, the run fails rather than read half a playlist; it resets at midnight
-  Pacific time.
+  the quota is used up, the input's run fails rather than read half a playlist, while the output
+  ends normally and carries on the next day; it resets at midnight Pacific time.
 - When YouTube slows requests down, the input waits up to two minutes in a run before it gives up.
