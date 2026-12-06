@@ -209,7 +209,8 @@ async function writeOne(call: OutputCall, targets: Targets, playlist: Playlist):
 
 	try {
 		resolved = await resolve(call, playlist.songs, misses);
-		if (playlistId !== undefined) {
+		// A search may have spent the day's last units, after which nothing more is sent.
+		if (playlistId !== undefined && !ledger.unitsExhausted()) {
 			for (const raw of await client.all("/playlistItems", {
 				part: "contentDetails",
 				playlistId,

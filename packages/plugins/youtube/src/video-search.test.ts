@@ -272,6 +272,23 @@ describe("the day's searches", () => {
 		expect(next.result.playlists).toEqual([{ playlist: 0, status: "written", unmatched: [] }]);
 	});
 
+	test("Google refusing a search's videos.list for want of units sends nothing more that day", async () => {
+		const server = serve(
+			on(
+				"/videos",
+				() => googleError("quotaExceeded"),
+				(request) => request.query.get("part") === "snippet,contentDetails",
+			),
+		);
+		const { result } = await runOutput(
+			server,
+			dict(playlist("Road trip", [digitalLove, oneMoreTime])),
+		);
+		expect(searches(server)).toHaveLength(1);
+		expect(server.requests.filter((request) => request.path === "/playlistItems")).toEqual([]);
+		expect(result.playlists[0]).toMatchObject({ status: "skipped", code: "quota-exhausted" });
+	});
+
 	test("update removes nothing while a song waits for a search", async () => {
 		const server = serve();
 		server.quota.searches = 0;
@@ -389,6 +406,20 @@ describe("the 30-day rule", () => {
 		expect(refreshes(server)).toHaveLength(1);
 		expect(searches(server)).toHaveLength(sent);
 		expect(result.playlists[0]).toMatchObject({ status: "skipped", code: "quota-exhausted" });
+	});
+
+	test("a check vouches only for rows still under 30 days, never one past it", async () => {
+		const server = serve();
+		const first: SongInput = { ...digitalLove, isrc: "FRZ110000004" };
+		const second: SongInput = { ...digitalLove, isrc: "FRZ110000005" };
+		await runOutput(server, dict(playlist("Road trip", [first])));
+		clock.now += 6 * day;
+		await runOutput(server, dict(playlist("Road trip", [second])));
+		// The second song's match is due a check; the first's is past 30 days.
+		clock.now += after(cacheAges.refreshMs);
+		await runOutput(server, dict(playlist("Road trip", [second, first])));
+		expect(refreshes(server)).toHaveLength(1);
+		expect(searches(server)).toHaveLength(3);
 	});
 
 	test("a recorded non-match is searched for again after 30 days", async () => {

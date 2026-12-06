@@ -107,10 +107,10 @@ export class MatchCache {
 			this.#db.transaction(() => {
 				for (const video of batch) {
 					if (present.has(video)) {
-						this.#db.run("UPDATE matches SET checked_at = ? WHERE video_id = ?", [
-							this.#now(),
-							video,
-						]);
+						this.#db.run(
+							"UPDATE matches SET checked_at = ? WHERE video_id = ? AND checked_at > ?",
+							[this.#now(), video, this.#now() - cacheAges.keepMs],
+						);
 					} else {
 						this.#db.run("DELETE FROM matches WHERE video_id = ?", [video]);
 					}
