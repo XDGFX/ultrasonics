@@ -126,11 +126,13 @@ jobs:
       - name: Lay the build out under its base path
         run: mkdir -p "$RUNNER_TEMP/site" && cp -R packages/docs-site/.vitepress/dist "$RUNNER_TEMP/site/ultrasonics"
 
+      # Last.fm answers lychee with 406 while the page opens in a browser, so its key page is skipped.
       - name: Check outbound links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
           args: >-
             --scheme https --scheme http --no-progress
+            --exclude '^https://www\.last\.fm/api/account/create'
             --root-dir "$RUNNER_TEMP/site"
             "$RUNNER_TEMP/site/ultrasonics"
