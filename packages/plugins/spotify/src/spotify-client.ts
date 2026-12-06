@@ -6,7 +6,7 @@ const timeoutMs = 30_000;
 
 /**
  * A `429` is retried at most this often per request, and waited out at most this long per run. An
- * output is allowed longer, since it searches once or more per song (spec #183, decision 4).
+ * output is allowed longer, since it may search for every song (spec #183, decision 4).
  */
 export const rateLimit = {
 	retriesPerRequest: 3,
@@ -84,17 +84,27 @@ export class SpotifyClient {
 	): Promise<z.output<T>> {
 		const url = new URL(`${this.#base}${path}`);
 		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-		return this.#read(schema, { method: "GET", url, path });
+		return this.#request(schema, { method: "GET", url, path });
 	}
 
 	/** Sends `body` as JSON and reads the answer as `schema`. */
 	async post<T extends z.ZodType>(schema: T, path: string, body: unknown): Promise<z.output<T>> {
-		return this.#read(schema, { method: "POST", url: new URL(`${this.#base}${path}`), path, body });
+		return this.#request(schema, {
+			method: "POST",
+			url: new URL(`${this.#base}${path}`),
+			path,
+			body,
+		});
 	}
 
 	/** Sends `body` as JSON and reads the answer as `schema`. */
 	async put<T extends z.ZodType>(schema: T, path: string, body: unknown): Promise<z.output<T>> {
-		return this.#read(schema, { method: "PUT", url: new URL(`${this.#base}${path}`), path, body });
+		return this.#request(schema, {
+			method: "PUT",
+			url: new URL(`${this.#base}${path}`),
+			path,
+			body,
+		});
 	}
 
 	/** Every item of a paged list, page by page, following Spotify's `next`. */
@@ -107,13 +117,13 @@ export class SpotifyClient {
 			if (!page.next.startsWith(`${this.#base}/`)) {
 				throw new SpotifyError("service-error", `Spotify paged ${path} to another address`);
 			}
-			page = await this.#read(Page, { method: "GET", url: new URL(page.next), path });
+			page = await this.#request(Page, { method: "GET", url: new URL(page.next), path });
 			items.push(...page.items);
 		}
 		return items;
 	}
 
-	async #read<T extends z.ZodType>(schema: T, request: ApiRequest): Promise<z.output<T>> {
+	async #request<T extends z.ZodType>(schema: T, request: ApiRequest): Promise<z.output<T>> {
 		const where = `${request.method} ${request.path}`;
 		const response = await this.#send(request, where);
 		let body: unknown;

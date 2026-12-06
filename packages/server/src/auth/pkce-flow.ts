@@ -109,7 +109,7 @@ export function checkGrant(
  * What a scope lets ultrasonics do, so a grant made without it can say why it must be made again
  * (spec #183). Server-side data, like the endpoints.
  */
-export const scopePermissions: Partial<Record<Service, Record<string, string>>> = {
+const scopePermissions: Partial<Record<Service, Record<string, string>>> = {
 	spotify: {
 		"playlist-modify-private": "change your playlists",
 		"playlist-modify-public": "change your playlists",

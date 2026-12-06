@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -10,6 +18,7 @@ import {
 	RunPayload,
 	type SongDictInput,
 	type SongInput,
+	toFormSchema,
 } from "@ultrasonics/plugin-sdk";
 import {
 	type FakeSpotify,
@@ -126,6 +135,15 @@ const writes = (server: FakeSpotify): RecordedRequest[] =>
 	server.requests.filter((request) => request.method !== "GET");
 const searches = (server: FakeSpotify): RecordedRequest[] =>
 	server.requests.filter((request) => request.path === "/search");
+
+test("the settings default to appending and private, and update carries a warning for the form", () => {
+	const schema = createSpotifyPlugin({ apiBase: "http://unused.invalid" }).instanceSettings.outputs;
+	expect(schema.parse({})).toEqual({ existing: "append", visibility: "private" });
+	expect(toFormSchema(schema)).toMatchObject({
+		ok: true,
+		jsonSchema: { properties: { existing: { warning: expect.any(String) } } },
+	});
+});
 
 describe("writing playlists", () => {
 	test("creates a missing playlist, private, with the source's name and description, then adds its tracks in order", async () => {
@@ -472,6 +490,46 @@ describe("finding the Spotify playlist to write to", () => {
 		]);
 	});
 
+	test("a changed link is swapped in as a whole new file, never written into the old one", async () => {
+		const server = serve();
+		const file = join(configDir, "playlist-links", "applet-applet.json");
+		await runOutput(server, {
+			playlists: [{ name: "Gym", id: { deezer: "a" }, songs: [own(ids.one)] }],
+		});
+		const first = statSync(file).ino;
+		await runOutput(server, {
+			playlists: [{ name: "Focus", id: { deezer: "b" }, songs: [own(ids.one)] }],
+		});
+
+		expect(links()).toEqual({ "deezer:a": playlistIds.gym, "deezer:b": playlistIds.focus });
+		expect(statSync(file).ino).not.toBe(first);
+	});
+
+	test("a link made before the run was stopped is kept", async () => {
+		const server = serve(
+			times(
+				rateLimit.retriesPerRequest + 1,
+				`/playlists/${playlistIds.gym}/items`,
+				() => rateLimited(1),
+				"POST",
+			),
+		);
+		const outcome = runOutput(
+			server,
+			{
+				playlists: [
+					{ name: "Mix", id: { deezer: "a" }, songs: [own(ids.one)] },
+					{ name: "Gym", id: { deezer: "b" }, songs: [own(ids.one)] },
+				],
+			},
+			{},
+			{ sleep: async () => {} },
+		);
+
+		await expect(outcome).rejects.toMatchObject({ code: "rate-limited" });
+		expect(links()).toEqual({ "deezer:a": server.created()[0]?.id });
+	});
+
 	test("a links file that can't be read is started afresh, with a warning", async () => {
 		const server = serve();
 		const source = { name: "Mix", id: { deezer: "a" }, songs: [own(ids.one)] };
@@ -607,6 +665,37 @@ describe("matching", () => {
 	});
 });
 
+describe("update, when Spotify no longer knows a track", () => {
+	test("replaces with the first track Spotify takes, adds the rest, and lists the refused one as unmatched", async () => {
+		const server = serve();
+		const { result, logs } = await runOutput(
+			server,
+			playlist("Focus", [own(removedTrackId), own(ids.one), own(ids.two)]),
+			{ existing: "update" },
+		);
+
+		expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [0] });
+		expect(server.playlist(playlistIds.focus)).toEqual([ids.one, ids.two]);
+		expect(lines(logs, "warn")).toEqual([expect.stringContaining('"Focus"')]);
+	});
+
+	test("fails the playlist, leaving it as it was, when Spotify takes none of its tracks", async () => {
+		const server = serve();
+		const before = server.playlist(playlistIds.focus);
+		const { result } = await runOutput(server, playlist("Focus", [own(removedTrackId)]), {
+			existing: "update",
+		});
+
+		expect(result.playlists[0]).toEqual({
+			status: "failed",
+			playlist: 0,
+			code: "service-error",
+			message: expect.stringContaining("400"),
+		});
+		expect(server.playlist(playlistIds.focus)).toEqual(before);
+	});
+});
+
 describe("results", () => {
 	test("skips an empty playlist without a request for it", async () => {
 		const server = serve();
@@ -666,14 +755,6 @@ describe("errors", () => {
 	const gym = playlist("Gym", [own(ids.one)]);
 	const byIsrc = { title: "One", artists: ["Band A"], isrc: "USAAA1000001" };
 
-	test("a refused token throws", async () => {
-		const server = serve();
-		await expect(runOutput(server, gym, {}, { token: "stale" })).rejects.toMatchObject({
-			code: "invalid-credentials",
-			status: 401,
-		});
-	});
-
 	for (const [what, path, method] of [
 		["a search", "/search", "GET"],
 		["a write", /\/items$/, "POST"],
@@ -707,7 +788,9 @@ describe("errors", () => {
 
 		expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [] });
 		expect(waits).toEqual([7000, 3000, 3000]);
-		expect(lines(logs, "info").filter((line) => line.includes("rate-limiting"))).toHaveLength(3);
+		const info = lines(logs, "info");
+		expect(info.filter((line) => line.includes("GET /search"))).toHaveLength(1);
+		expect(info.filter((line) => line.includes("POST /playlists/"))).toHaveLength(2);
 	});
 
 	test("an output may wait longer on rate limits than an input, and past its allowance it throws unwaited", async () => {

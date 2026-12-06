@@ -22,7 +22,6 @@ import {
 	PENDING_CONNECT_MS,
 	PkceFlow,
 	REFRESH_MARGIN_MS,
-	scopePermissions,
 } from "./pkce-flow.ts";
 
 const testApp = useTestApp();
@@ -474,12 +473,12 @@ describe("resolve", () => {
 		});
 
 		const failure = await (await h.provider()).resolve(withOutput).catch((reason) => reason);
-		expect(failure).toMatchObject({ code: "reconnect" });
-		for (const scope of modify) {
-			const permission = scopePermissions.spotify?.[scope];
-			expect(permission).toBeString();
-			expect(failure.message).toContain(`needs permission to ${permission}`);
-		}
+		// The wording spec #183 asks for, said once though two scopes are missing.
+		expect(failure).toMatchObject({
+			code: "reconnect",
+			message:
+				"ultrasonics now needs permission to change your playlists on spotify; connect again",
+		});
 	});
 
 	test("no grant is not-connected; a grant with no client is misconfigured", async () => {

@@ -33,8 +33,8 @@ const Created = z.object({ id: z.string() });
 /** A write answers with a snapshot id, which nothing here needs. */
 const Snapshot = z.unknown();
 
-/** Everything one output call shares across its playlists. */
-interface Run {
+/** Everything one call of the output shares across its playlists. */
+interface OutputCall {
 	client: SpotifyClient;
 	settings: OutputSettings;
 	targets: Targets;
@@ -62,17 +62,17 @@ export async function writePlaylists(
 	linksLocation: LinksLocation,
 ): Promise<OutputResult> {
 	const targets = await Targets.load(client, linksLocation, log);
-	const run: Run = { client, settings, log, targets };
+	const call: OutputCall = { client, settings, log, targets };
 	const results: PlaylistResult[] = [];
 	for (const [position, playlist] of playlists.entries()) {
-		const outcome = await writeOne(run, playlist);
+		const outcome = await writeOne(call, playlist);
 		results.push({ ...outcome, playlist: position } as PlaylistResult);
 	}
 	return { playlists: results };
 }
 
-async function writeOne(run: Run, playlist: Playlist): Promise<Outcome> {
-	const { client, log, targets } = run;
+async function writeOne(call: OutputCall, playlist: Playlist): Promise<Outcome> {
+	const { client, log, targets } = call;
 	if (playlist.songs.length === 0) {
 		return { status: "skipped", code: "empty", message: `"${playlist.name}" has no songs` };
 	}
@@ -101,22 +101,19 @@ async function writeOne(run: Run, playlist: Playlist): Promise<Outcome> {
 			return { status: "skipped", code: "no-matches", message };
 		}
 
+		const playlistId = target.kind === "create" ? await create(call, playlist) : target.id;
+		const add = (batch: Match[]) => () => addBatch(client, playlistId, batch);
 		let verb: string;
-		let playlistId: string;
 		/** Each answers the positions of the songs Spotify refused. */
 		let steps: (() => Promise<number[]>)[];
-		const add = (batch: Match[]) => () => addBatch(client, playlistId, batch);
 		if (target.kind === "create") {
-			playlistId = await create(run, playlist);
 			steps = batches(matches).map(add);
 			verb = "Created";
-		} else if (run.settings.existing === "append") {
-			playlistId = target.id;
+		} else if (call.settings.existing === "append") {
 			const held = await heldBy(client, playlistId);
 			steps = batches(matches.filter((match) => !held.has(match.trackId))).map(add);
 			verb = "Appended to";
 		} else {
-			playlistId = target.id;
 			const [first = [], ...rest] = batches(matches);
 			// One request replaces everything, so a failure here leaves the playlist as it was.
 			steps = [() => replace(client, playlistId, first), ...rest.map(add)];
@@ -172,13 +169,13 @@ function batches(matches: Match[]): Match[][] {
  * Creates the user's own playlist for `playlist`, holding nothing yet, and answers its id. It is
  * linked at once, so a failed add still leaves the new playlist known to the next run.
  */
-async function create(run: Run, playlist: Playlist): Promise<string> {
-	const created = await run.client.post(Created, "/me/playlists", {
+async function create(call: OutputCall, playlist: Playlist): Promise<string> {
+	const created = await call.client.post(Created, "/me/playlists", {
 		name: playlist.name,
-		public: run.settings.visibility === "public",
+		public: call.settings.visibility === "public",
 		...(playlist.description === undefined ? {} : { description: playlist.description }),
 	});
-	await run.targets.created(playlist, created.id);
+	await call.targets.created(playlist, created.id);
 	return created.id;
 }
 
@@ -191,16 +188,45 @@ async function heldBy(client: SpotifyClient, playlistId: string): Promise<Set<st
 	return new Set(entries.flatMap((raw) => Entry.safeParse(raw).data?.item?.id ?? []));
 }
 
+const isBadRequest = (error: unknown) => error instanceof SpotifyError && error.status === 400;
+
+/**
+ * Replaces what the playlist holds with `batch`, and answers the positions of the songs Spotify
+ * refused. A 400 is read as an add's is: the replace is retried with one track at a time until
+ * Spotify takes one, and the rest are added after it, so the playlist is never left empty. When
+ * Spotify takes none, the playlist is as it was and the 400 stands.
+ */
 async function replace(
 	client: SpotifyClient,
 	playlistId: string,
 	batch: Match[],
 ): Promise<number[]> {
-	await client.put(Snapshot, `/playlists/${playlistId}/items`, { uris: batch.map(trackUri) });
-	return [];
+	const put = (matches: Match[]) =>
+		client.put(Snapshot, `/playlists/${playlistId}/items`, { uris: matches.map(trackUri) });
+	let refusal: unknown;
+	try {
+		await put(batch);
+		return [];
+	} catch (error) {
+		if (!isBadRequest(error)) throw error;
+		refusal = error;
+	}
+	const refused: number[] = [];
+	for (const [index, match] of batch.entries()) {
+		try {
+			await put([match]);
+		} catch (error) {
+			if (!isBadRequest(error)) throw error;
+			refused.push(match.position);
+			continue;
+		}
+		const rest = batch.slice(index + 1);
+		return rest.length === 0
+			? refused
+			: [...refused, ...(await addBatch(client, playlistId, rest))];
+	}
+	throw refusal;
 }
-
-const isBadRequest = (error: unknown) => error instanceof SpotifyError && error.status === 400;
 
 /**
  * Adds `batch` at the end of the playlist, and answers the positions of the songs Spotify refused.
