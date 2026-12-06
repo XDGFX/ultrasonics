@@ -20,6 +20,7 @@ import { type Applet, type AppletListing, type RunNowResult, RunSummary } from "
 import { type BootResult, boot, LISTENING } from "./boot.ts";
 import { DATABASE_FILE, HOSTED_LOGIN_REFUSAL, V1_DATABASE_FILE } from "./configuration.ts";
 import { eventually, installAccountOf, recordingLogger, runStreamOf } from "./test-support.ts";
+import { DEV_VERSION } from "./version.ts";
 
 const KEY = "ab".repeat(32);
 let dataDir: string;
@@ -91,6 +92,12 @@ describe("configuration", () => {
 	test("every unset required setting is explained before boot exits", async () => {
 		const result = await bootWith({});
 		expect(settingsOf(result)).toEqual(["ENCRYPTION_KEY", "AUTH_SOURCE"]);
+	});
+
+	test("a refusal on an empty data directory is not an upgrade from v1", async () => {
+		const result = await bootWith({});
+		if (result.ok) throw new Error("booted without its required settings");
+		expect(result.upgradingFromV1).toBe(false);
 	});
 
 	test("an unset ENCRYPTION_KEY prints a fresh key that resolves", async () => {
@@ -385,6 +392,39 @@ describe("boot", () => {
 			expect(imported).toBeLessThan(listening);
 		});
 
+		/** Boots on the current data directory as v1's compose file would: neither required setting. */
+		async function refusedAsV1Starts() {
+			booted = await boot({
+				env: { DATA_DIR: dataDir, PORT: "0" },
+				registry: fixtureRegistry,
+				logger: recordingLogger(),
+			});
+			if (booted.ok) throw new Error("booted without its required settings");
+			return booted;
+		}
+
+		test("a refusal for configuration on a v1 volume says it is an upgrade, and changes nothing", async () => {
+			const v1 = withV1Database(V1_DATABASE_FILE);
+			const refused = await refusedAsV1Starts();
+
+			expect(refused.upgradingFromV1).toBe(true);
+			expect(settingsOf(refused)).toEqual(["ENCRYPTION_KEY", "AUTH_SOURCE"]);
+			expect(readFileSync(v1.path)).toEqual(v1.before);
+			expect(existsSync(join(dataDir, DATABASE_FILE))).toBe(false);
+		});
+
+		test("a refusal once v2's database exists is not an upgrade", async () => {
+			const v1 = withV1Database(V1_DATABASE_FILE);
+			booted = await boot({
+				env: v1.overrides,
+				registry: fixtureRegistry,
+				logger: recordingLogger(),
+			});
+			if (booted.ok) await booted.stop();
+
+			expect((await refusedAsV1Starts()).upgradingFromV1).toBe(false);
+		});
+
 		test("a v1 database where v2's belongs refuses boot, naming the file", async () => {
 			const { overrides, path } = withV1Database(DATABASE_FILE);
 			booted = await boot({ env: overrides, registry: fixtureRegistry, logger: recordingLogger() });
@@ -396,10 +436,22 @@ describe("boot", () => {
 		});
 	});
 
-	test("a configured boot listens and serves the API", async () => {
-		const result = await bootWith({ ENCRYPTION_KEY: KEY, AUTH_SOURCE: "bootstrapped" });
+	test("a configured boot listens and serves the API, saying which version it is", async () => {
+		const logger = recordingLogger();
+		const result = await bootWith(
+			{ ENCRYPTION_KEY: KEY, AUTH_SOURCE: "bootstrapped", ULTRASONICS_VERSION: "2.0.0-beta.1" },
+			fixtureRegistry,
+			logger,
+		);
 		if (!result.ok) throw new Error(JSON.stringify(result.problems));
 		const response = await fetch(new URL("/api/instance", result.server.url));
-		expect(await response.json()).toEqual({ exposure: null });
+		expect(await response.json()).toEqual({ exposure: null, version: "2.0.0-beta.1" });
+		expect(logger.lines[0]).toBe("info: ultrasonics 2.0.0-beta.1");
+	});
+
+	test("a boot that refuses still says which version it is", async () => {
+		const logger = recordingLogger();
+		await bootWith({}, fixtureRegistry, logger);
+		expect(logger.lines).toEqual([`info: ultrasonics ${DEV_VERSION}`]);
 	});
 });

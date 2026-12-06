@@ -129,8 +129,10 @@ latter is in `docs/agents/issue-tracker.md`.
 ## Upgrading Bun
 
 Plugins run in Bun `Worker`s (ADR-0031), and Bun still calls worker termination experimental. So
-before any change to the `packageManager` pin in `package.json` (which CI and the `oven/bun` tag in
-`packages/server/Dockerfile` follow), re-run the pre-flight soak on the new version:
+before any change to the `packageManager` pin in `package.json`, re-run the pre-flight soak on the
+new version. CI reads the pin. `ARG BUN_VERSION` in `packages/server/Dockerfile`, which tags both of
+its `oven/bun` stages, is changed with it: `scripts/image-smoke.ts` fails an image whose Bun is not
+the pin's.
 
 1. Check out `research/worker-executor-preflight` in a worktree, and set its `packageManager` pin
    to the new version.
