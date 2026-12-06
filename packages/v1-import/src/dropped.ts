@@ -15,7 +15,7 @@ export const DROPPED_PLUGINS: ReadonlyMap<string, string> = new Map([
 	],
 	[
 		"system command",
-		"Arbitrary shell commands have no place in a product many accounts share. Use v2's webhook trigger or the CLI runner instead.",
+		"Arbitrary shell commands have no place in a product many accounts share. Use v2's webhook trigger instead: a script on your own machine can call it when it needs an applet to run.",
 	],
 	["rickroll", SAMPLE],
 	["skeleton", SAMPLE],
