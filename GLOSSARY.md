@@ -277,6 +277,17 @@ engine.
 **Kill-switch** — A per-service feature flag in the hosted tier that disables a service without a
 redeploy. Insurance for reactive gating if a platform objects to a service's API use (ADR-0002).
 
+**Update check** — The request a **self-host** install makes for itself, at most once a day, to
+GitHub's public list of ultrasonics releases, to learn whether a newer one exists. It is the only
+request the server makes that nobody asked for, and it sends nothing about the install (ADR-0038).
+`UPDATE_CHECK=off` stops it; a build with no release version and the **hosted tier** never run it.
+See `docs/reference/update-check.md`.
+
+**Update notice** — What the UI shows when the **update check** has found a newer release: the new
+version, the running one and a link to the release notes. Dismissed per version, so a later release
+shows again. A beta install is told of any newer release, a stable install only of stable ones
+(ADR-0033).
+
 ## Storage
 
 **Applet store / Plugin store** — The persisted applets and per-plugin persistent settings. In

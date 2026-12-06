@@ -248,7 +248,13 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 	};
 
 	return {
-		instance: async () => ({ exposure: exposure ?? null, version: seed.version ?? "0.0.0-dev" }),
+		instance: async () => ({
+			exposure: exposure ?? null,
+			version: seed.version ?? "0.0.0-dev",
+			// As a build nobody stamped answers: it never checks for updates.
+			updateCheck: false,
+			update: null,
+		}),
 		dismissExposure: async () => {
 			exposure = undefined;
 		},

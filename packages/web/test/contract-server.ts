@@ -113,7 +113,7 @@ function registryOf(...plugins: Plugin[]): PluginRegistry {
 	);
 }
 
-const silent = { info() {}, warn() {}, error() {} };
+const silent = { debug() {}, info() {}, warn() {}, error() {} };
 
 /**
  * Boots the server for each test that asks, on a fresh data directory, and stops it afterwards, with

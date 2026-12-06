@@ -17,6 +17,7 @@ import { parseIpRange } from "./ip-range.ts";
 import type { Logger } from "./logger.ts";
 import type { RunStarter } from "./run-starter.ts";
 import type { Scheduler } from "./scheduler.ts";
+import type { UpdateChecker, UpdateCheckOptions } from "./update-check.ts";
 import { DEV_VERSION } from "./version.ts";
 
 /** A logger that keeps every line, prefixed with its level, for a test to read. */
@@ -24,6 +25,7 @@ export function recordingLogger(): Logger & { lines: string[] } {
 	const lines: string[] = [];
 	return {
 		lines,
+		debug: (message) => lines.push(`debug: ${message}`),
 		info: (message) => lines.push(`info: ${message}`),
 		warn: (message) => lines.push(`warn: ${message}`),
 		error: (message) => lines.push(`error: ${message}`),
@@ -43,6 +45,12 @@ export function installAccountOf(path: string): string {
 	}
 }
 
+/**
+ * Where a test's update check asks unless the test passes a fake: a local port nothing listens on,
+ * so no test can reach GitHub.
+ */
+export const NO_GITHUB: UpdateCheckOptions = { releasesUrl: "http://127.0.0.1:1/releases" };
+
 /** The header a test sets to say which address its request comes from. */
 export const CLIENT_ADDRESS_HEADER = "x-test-client-address";
 
@@ -54,6 +62,12 @@ export interface TestAppOptions {
 	registry?: PluginRegistry;
 	webRoot?: string;
 	pkce?: PkceFlow;
+	/** The stamped version; a build nobody stamped when absent, which never checks for updates. */
+	version?: string;
+	/** `UPDATE_CHECK`; on when absent. */
+	updateCheckSetting?: boolean;
+	/** Where the update check asks: a test's fake, never GitHub. */
+	updateCheck?: UpdateCheckOptions;
 }
 
 export interface TestApp {
@@ -69,6 +83,8 @@ export interface TestApp {
 	clock: { now: number };
 	/** The app's scheduler, never started: a test ticks it. */
 	scheduler: Scheduler;
+	/** The app's update checker, never started: a test asks it to check. Absent when none exists. */
+	updateChecker: UpdateChecker | undefined;
 	/** The run starter every trigger shares, which a test drains as shutdown does. */
 	runs: RunStarter;
 	/** The app's run queue, where a test can hold an applet's place with a run of its own. */
@@ -77,7 +93,9 @@ export interface TestApp {
 	 * A second app on the same database, clock and logger, with everything a process holds in memory
 	 * fresh, as a restarted server has.
 	 */
-	restart(): Promise<Pick<TestApp, "app" | "scheduler" | "runs" | "queue" | "call">>;
+	restart(): Promise<
+		Pick<TestApp, "app" | "scheduler" | "updateChecker" | "runs" | "queue" | "call">
+	>;
 	/** Runs `use` on a raw connection to the database file, bypassing every module. */
 	raw<T>(use: (sqlite: Sqlite) => T): T;
 	/**
@@ -137,7 +155,7 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 		const clock = { now: Date.now() };
 		const build: TestApp["restart"] = async () => {
 			const queue = createRunQueue();
-			const { app, scheduler, runs } = await createApp({
+			const { app, scheduler, runs, updateChecker } = await createApp({
 				configuration: {
 					authSource: options.authSource ?? "bootstrapped",
 					trustedProxies: (options.trustedProxies ?? []).flatMap(
@@ -145,11 +163,13 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 					),
 					proxyUserHeader: "Remote-User",
 					dataDir,
+					updateCheck: options.updateCheckSetting ?? true,
 				},
 				db,
 				registry,
 				catalogue: catalogue.catalogue,
-				version: DEV_VERSION,
+				version: options.version ?? DEV_VERSION,
+				updateCheck: options.updateCheck ?? NO_GITHUB,
 				queue,
 				// The fixtures' paths are made up, and the held ones wait on this thread.
 				executor: new InProcessExecutor(),
@@ -162,6 +182,7 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 			return {
 				app,
 				scheduler,
+				updateChecker,
 				runs,
 				queue,
 				call: async (method, path, body, headers = {}) =>
