@@ -166,8 +166,12 @@ the parity matrix is marked complete. The Last.fm input and modifier and the Spo
 output are `not yet`, for want of credentials only Cal can supply, and do not hold the gate.
 
 ## Phase 3 — Beyond v1 (requested services + AI seams)
-**Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 4. Specs on the
-[Phase 3 specs](https://github.com/XDGFX/ultrasonics/issues/239) map · **Owner mix:** agents build;
+**Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 4. All seven specs on the
+[Phase 3 specs](https://github.com/XDGFX/ultrasonics/issues/239) map built by 2026-12-07: Subsonic,
+YouTube (input and output), Tidal, the Apple Music shared-playlist input, the Last.fm similar-songs
+modifier and the automatic retry. Every new service's live check is still `not yet`, except
+Subsonic and Apple Music (`docs/reference/live-checks.md`). The gate needs a release to "ship" a
+service, so it closes with 2.0 or a 2.x · **Owner mix:** agents build;
 Cal prioritises from the issue backlog
 
 Ship what people keep asking for and v1 never delivered. What each service allows was researched on
