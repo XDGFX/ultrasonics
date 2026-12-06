@@ -88,6 +88,9 @@ const SubsonicPlaylist = z.object({
 	id: z.string(),
 	name: z.string(),
 	comment: z.string().optional(),
+	owner: z.string().optional(),
+	/** OpenSubsonic's flag for a playlist the user can't write, which Gonic doesn't send. */
+	readonly: z.boolean().optional(),
 });
 export type SubsonicPlaylist = z.output<typeof SubsonicPlaylist>;
 
@@ -118,6 +121,26 @@ const PlaylistEntries = z
 	.object({ playlist: z.object({ entry: z.array(Child).optional() }) })
 	.transform((body) => body.playlist.entry ?? []);
 
+/** Navidrome leaves `song` out of an empty result rather than sending `[]`. */
+const SearchedSongs = z
+	.object({ searchResult3: z.object({ song: z.array(Child).optional() }) })
+	.transform((body) => body.searchResult3.song ?? []);
+
+/** `createPlaylist` has answered with the playlist since API 1.14.0; one that names none can't be followed. */
+const CreatedPlaylist = z
+	.object({ playlist: z.object({ id: z.string() }) })
+	.transform((body) => body.playlist.id);
+
+const TokenInfo = z
+	.object({ tokenInfo: z.object({ username: z.string() }) })
+	.transform((body) => body.tokenInfo.username);
+
+/** A write whose answer holds nothing this plugin reads. */
+const Anything = z.unknown();
+
+/** A request's own parameters. A list is sent once per entry, in order, as `songId` is. */
+type RequestParameters = Record<string, string | readonly string[]>;
+
 /** The sign-in parameters of one request. */
 type Credentials = { apiKey: string } | { u: string; t: string; s: string };
 
@@ -132,6 +155,7 @@ export class SubsonicClient {
 	readonly #username: string | undefined;
 	/** Whether signed-in requests travel as form `POST`s, which keeps credentials out of URLs. */
 	#formPost = false;
+	#openSubsonic = false;
 	/** The ID space of this server's song and playlist ids. */
 	readonly idSpace: string;
 
@@ -168,14 +192,39 @@ export class SubsonicClient {
 		}
 		client.#formPost = extensions.has("formPost");
 		const server = await client.#request(Ping, "ping");
+		client.#openSubsonic = server.openSubsonic === true;
 		// The server's own words, so cut short: what answers is untrusted (#168).
 		const name = [server.type, server.serverVersion]
 			.flatMap((part) => (part ? [part.slice(0, 64)] : []))
 			.join(" ");
 		log.debug(
-			`Connected to ${name || "a Subsonic server"} at ${client.#base.origin}, ${server.openSubsonic === true ? "with" : "without"} OpenSubsonic`,
+			`Connected to ${name || "a Subsonic server"} at ${client.#base.origin}, ${client.#openSubsonic ? "with" : "without"} OpenSubsonic`,
 		);
 		return client;
+	}
+
+	/** Whether the server answered `ping` as an OpenSubsonic server. */
+	get openSubsonic(): boolean {
+		return this.#openSubsonic;
+	}
+
+	/** Whether signed-in requests travel as form `POST`s, which have no URL length to keep under. */
+	get formPost(): boolean {
+		return this.#formPost;
+	}
+
+	/**
+	 * The user signed in as: the grant's, or with an API key the one `tokenInfo` names. `undefined`
+	 * when the server can't say. A refused key still throws.
+	 */
+	async username(): Promise<string | undefined> {
+		if (this.#username !== undefined) return this.#username;
+		try {
+			return await this.#request(TokenInfo, "tokenInfo");
+		} catch (error) {
+			if (error instanceof SubsonicError && error.code !== "invalid-credentials") return undefined;
+			throw error;
+		}
 	}
 
 	/** Every playlist the server lists for the user: their own and other users' public ones. */
@@ -186,6 +235,43 @@ export class SubsonicClient {
 	/** One playlist's songs, in order. The API has no paging here. */
 	async playlistEntries(id: string): Promise<Child[]> {
 		return this.#request(PlaylistEntries, "getPlaylist", { id });
+	}
+
+	/**
+	 * One page of every song in the library, from `offset`. The query is the two-character `""`,
+	 * which Navidrome and Gonic both read as "everything"; `search3` can look nothing up by ISRC.
+	 */
+	async librarySongs(offset: number, count: number): Promise<Child[]> {
+		return this.#request(SearchedSongs, "search3", {
+			query: '""',
+			artistCount: "0",
+			albumCount: "0",
+			songCount: String(count),
+			songOffset: String(offset),
+		});
+	}
+
+	/** Creates a playlist holding `songIds` in order, and answers its id. */
+	async createPlaylist(name: string, songIds: readonly string[]): Promise<string> {
+		return this.#request(CreatedPlaylist, "createPlaylist", { name, songId: songIds });
+	}
+
+	/** Adds `songIds` at the end of a playlist, in order. */
+	async addToPlaylist(playlistId: string, songIds: readonly string[]): Promise<void> {
+		await this.#request(Anything, "updatePlaylist", { playlistId, songIdToAdd: songIds });
+	}
+
+	async setPlaylistComment(playlistId: string, comment: string): Promise<void> {
+		await this.#request(Anything, "updatePlaylist", { playlistId, comment });
+	}
+
+	/**
+	 * Replaces every song a playlist holds with `songIds`, in one request. It sends neither an
+	 * empty list nor a `name`, which Navidrome and Gonic each treat in opposite ways.
+	 */
+	async replacePlaylistSongs(playlistId: string, songIds: readonly string[]): Promise<void> {
+		if (songIds.length === 0) throw new Error("A playlist is never replaced with no songs");
+		await this.#request(Anything, "createPlaylist", { playlistId, songId: songIds });
 	}
 
 	/**
@@ -216,7 +302,7 @@ export class SubsonicClient {
 	async #request<T extends z.ZodType>(
 		schema: T,
 		endpoint: string,
-		parameters: Record<string, string> = {},
+		parameters: RequestParameters = {},
 		signedIn = true,
 	): Promise<z.output<T>> {
 		const credentials = signedIn ? this.#credentials() : undefined;
@@ -235,18 +321,16 @@ export class SubsonicClient {
 
 	async #send(
 		endpoint: string,
-		parameters: Record<string, string>,
+		parameters: RequestParameters,
 		credentials: Credentials | undefined,
 	): Promise<unknown> {
 		const url = new URL(`rest/${endpoint}.view`, this.#base);
-		const fields = new URLSearchParams({
-			v: "1.16.1",
-			// No version here: Navidrome ties a player's settings to the username, `c` and the user agent.
-			c: "ultrasonics",
-			f: "json",
-			...parameters,
-			...credentials,
-		});
+		// No version in `c`: Navidrome ties a player's settings to the username, `c` and the user agent.
+		const fields = new URLSearchParams({ v: "1.16.1", c: "ultrasonics", f: "json" });
+		for (const [name, value] of Object.entries(parameters)) {
+			for (const one of typeof value === "string" ? [value] : value) fields.append(name, one);
+		}
+		for (const [name, value] of Object.entries(credentials ?? {})) fields.set(name, value);
 		const asForm = credentials !== undefined && this.#formPost;
 		if (!asForm) url.search = fields.toString();
 		let response: Response;
