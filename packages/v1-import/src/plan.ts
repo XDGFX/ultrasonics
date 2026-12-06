@@ -111,6 +111,10 @@ export function planImport(v1: V1Database, context: PlanContext, report: Report)
 	const { mappings, plugins } = context;
 	const plan: ImportPlan = { applets: [], pluginSettings: [], grants: [] };
 	const persistent = readPersistent(v1, report);
+	const everLoaded = (name: string, version?: string) =>
+		v1.plugins.some(
+			(row) => row.plugin === name && (version === undefined || row.version === version),
+		);
 	const mappingFor = (name: string, version: string) =>
 		DROPPED_PLUGINS.has(name)
 			? undefined
@@ -150,6 +154,7 @@ export function planImport(v1: V1Database, context: PlanContext, report: Report)
 						component,
 						v1Component.data,
 						persistent.get(key(v1Component.plugin, v1Component.version))?.settings,
+						{ name: v1Component.plugin, version: v1Component.version, everLoaded },
 					);
 				} catch (error) {
 					throw new Skip(
