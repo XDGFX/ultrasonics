@@ -233,6 +233,48 @@ describe("locating songs", () => {
 		});
 		expect(locationsOf(songs)).toEqual([toFileUri(file)]);
 	});
+
+	/** Two digits, so thirty folders sort in number order. */
+	const numbered = (n: number) => String(n).padStart(2, "0");
+
+	test("finds a song's file among thirty that share its title, wherever its folder sorts", async () => {
+		const { music, configDir } = seed();
+		for (let n = 1; n <= 30; n++) {
+			addFile(music, `Band ${numbered(n)}/Intro.mp3`, {
+				title: "Intro",
+				artist: `Band ${numbered(n)}`,
+			});
+		}
+		const { songs } = await locate(
+			[
+				{ title: "Intro", artists: ["Band 30"], id: {} },
+				{ title: "Intro", artists: ["Band 01"], id: {} },
+			],
+			{ music, configDir },
+		);
+		expect(locationsOf(songs)).toEqual([
+			toFileUri(join(music, "Band 30/Intro.mp3")),
+			toFileUri(join(music, "Band 01/Intro.mp3")),
+		]);
+	});
+
+	test("lets the matcher choose by album among thirty files of one title and artist", async () => {
+		const { music, configDir } = seed();
+		for (let n = 1; n <= 30; n++) {
+			addFile(music, `Ada Lovelace/Volume ${numbered(n)}/Intro.mp3`, {
+				title: "Intro",
+				artist: "Ada Lovelace",
+				album: `Volume ${numbered(n)}`,
+			});
+		}
+		const { songs } = await locate(
+			[{ title: "Intro", artists: ["Ada Lovelace"], album: "Volume 30", id: {} }],
+			{ music, configDir },
+		);
+		expect(locationsOf(songs)).toEqual([
+			toFileUri(join(music, "Ada Lovelace/Volume 30/Intro.mp3")),
+		]);
+	});
 });
 
 /** The counts from a run's scan summary line. */

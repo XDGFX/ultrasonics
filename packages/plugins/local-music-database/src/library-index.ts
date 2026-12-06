@@ -10,8 +10,12 @@ export const INDEX_FILE = "library.db";
 /** Bumped whenever the tables change: the index is a cache, rebuilt rather than migrated. */
 const SCHEMA_VERSION = "2";
 
-/** Each candidate query's cap, so a common title can't flood the matcher. */
-const CANDIDATE_LIMIT = 25;
+/**
+ * The cap on the files one ISRC or MusicBrainz id finds. They are one recording, so which of them
+ * the cap keeps doesn't decide whether the song is found. A title has no cap: the files that share
+ * one are different recordings, and only the matcher can choose among them (#249).
+ */
+const ID_CANDIDATE_LIMIT = 25;
 
 /** How long a run waits for another run's write before failing (ADR-0011 §5). */
 const BUSY_TIMEOUT_MS = 30_000;
@@ -210,17 +214,17 @@ export class LibraryIndex {
 					.query<FileRow, [string, number]>(
 						`SELECT * FROM files WHERE ${column} = ? ORDER BY path LIMIT ?`,
 					)
-					.all(value, CANDIDATE_LIMIT),
+					.all(value, ID_CANDIDATE_LIMIT),
 			);
 		};
 		const titled = (title: string) => {
 			// An empty key is NULL, which equals nothing, so it never finds every file without one.
 			keep(
 				this.db
-					.query<FileRow, [string | null, string | null, number]>(
-						"SELECT * FROM files WHERE title_key = ?1 OR core_title = ?2 ORDER BY path LIMIT ?3",
+					.query<FileRow, [string | null, string | null]>(
+						"SELECT * FROM files WHERE title_key = ?1 OR core_title = ?2 ORDER BY path",
 					)
-					.all(titleKey(title) || null, coreTitle(title) || null, CANDIDATE_LIMIT),
+					.all(titleKey(title) || null, coreTitle(title) || null),
 			);
 		};
 		withId("isrc", song.isrc);
