@@ -20,19 +20,19 @@ stay on the home server.
 
 | Plugin | Direction | Date | Commit | Outcome | Notes |
 |---|---|---|---|---|---|
-| `apple-music` | input | — | — | `not yet` | Built against pages saved on 2026-12-06 (spec #269). No run through the UI yet. |
-| `custom-file` | output | — | — | `not yet` | Needs a playlist folder mounted into the install, which it doesn't have yet. |
-| `deezer` | input | 2026-12-06 | `59dbab8` | `live-checked` | Phase 1's gate check (#243): a 43-song public playlist read in full through the UI, the same on both runs. |
+| `apple-music` | input | 2026-12-06 | `59dbab8` | `live-checked` | A public editorial playlist read through its shared link: 100 songs, each with title, artists, album and its Apple Music id, and no ISRC, as the spec says. |
+| `custom-file` | output | 2026-12-06 | `59dbab8` | `live-checked` | Wrote one file per playlist into a mounted folder, one line per song in the chosen pattern, `{location}` included. |
+| `deezer` | input | 2026-12-06 | `59dbab8` | `live-checked` | Read a public playlist by link: 100 songs, each with an ISRC and its Deezer id. Phase 1's gate check (#243) read a 43-song public playlist in full through the UI, the same on both runs. |
 | `lastfm` | input | — | — | `not yet` | Needs a Last.fm key on an account with a Pro subscription, which only Cal can supply. |
 | `lastfm` | modifier | — | — | `not yet` | Needs a Last.fm key on an account with a Pro subscription, which only Cal can supply. Spec #271: run it twice over one playlist and see the second run answered from the cache, then re-record the fixtures and correct `packages/plugins/lastfm/test/fixtures/README.md`. |
-| `local-music-database` | modifier | — | — | `not yet` | Needs a music folder mounted into the install, which it doesn't have yet. |
-| `local-playlists` | input | — | — | `not yet` | Needs a playlist folder mounted into the install, which it doesn't have yet. |
-| `local-playlists` | output | — | — | `not yet` | Needs a playlist folder mounted into the install, which it doesn't have yet. |
-| `log-tracks` | output | — | — | `not yet` | No service: any applet run through the UI checks it. |
-| `playlist-merger` | modifier | — | — | `not yet` | No service: an applet with two inputs run through the UI checks it. |
-| `plex` | input | — | — | `not yet` | Waits on Cal connecting the home Plex through the UI (#242). |
-| `plex` | output | 2026-12-06 | `59dbab8` | `live-checked` | Phase 1's gate check (#243): the first run created the playlist with the 3 of 43 songs the library holds, and the second appended to it and added nothing. The result reads the same both times, so it can't tell "added none" from "added three". |
+| `local-music-database` | modifier | 2026-12-06 | `59dbab8` | `live-checked` | Over a folder of generated FLAC files: located every song read from Subsonic, and a second run rescanned none of the 13 unchanged files. |
+| `local-playlists` | input | 2026-12-06 | `59dbab8` | `live-checked` | Read `.m3u8` files with subfolders on and a name filter: every song carried its tags and file location. |
+| `local-playlists` | output | 2026-12-06 | `59dbab8` | `live-checked` | Wrote an `.m3u8` with `#EXTINF` lines into a mounted folder; a second run that changed nothing took no backup, as the code intends. |
+| `log-tracks` | output | 2026-12-06 | `59dbab8` | `live-checked` | Logged each playlist's name and count, then one line per song, in every applet above. |
+| `playlist-merger` | modifier | 2026-12-06 | `59dbab8` | `live-checked` | Two same-named playlists of 4 and 5 songs, one shared, became one of 8: the first one's songs in order, then the second's new ones. |
+| `plex` | input | 2026-12-06 | `59dbab8` | `live-checked` | **all my playlists** read every audio playlist on the server. **playlists i choose** read back a test playlist the output wrote: 4 songs, each with its Plex id. |
+| `plex` | output | 2026-12-06 | `59dbab8` | `live-checked` | Created a test playlist from 5 of the library's own files: 4 matched; the miss's Plex album and artist differ from its file tags, so the matcher rightly refused it. Phase 1's gate check (#243), Deezer → Plex: the first run created the playlist with the 3 of 43 songs the library holds, and the second appended to it and added nothing. The result reads the same both times, so it can't tell "added none" from "added three". |
 | `spotify` | input | — | — | `not yet` | One ticket, done when Spotify allows (#241, decision 8). |
 | `spotify` | output | — | — | `not yet` | One ticket, done when Spotify allows (#241, decision 8): the create-and-add check of spec #183, decision 10. |
-| `subsonic` | input | — | — | `not yet` | The home server's Navidrome is up (#242). Spec #256: connect with an API key and with a username and password, then read a playlist. |
-| `subsonic` | output | — | — | `not yet` | The home server's Navidrome is up (#242). Spec #256: create, append to and update a playlist, and settle the five unverified points in `packages/plugins/subsonic/README.md`. |
+| `subsonic` | input | 2026-12-06 | `59dbab8` | `live-checked` | Connected to Navidrome 0.65.0 with a username and password, then with an API key; read a chosen playlist with each song's Subsonic id, ISRC and MusicBrainz id. |
+| `subsonic` | output | 2026-12-06 | `59dbab8` | `live-checked` | Created a playlist (5 of 5 matched), appended again without duplicates, then **update** mirrored a 3-song source in its order. `getScanStatus` counts songs only: 13, beside 10 folders. |

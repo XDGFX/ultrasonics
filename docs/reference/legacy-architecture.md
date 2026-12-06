@@ -211,23 +211,23 @@ Writes a file with a per-song `pattern` supporting `{title}`, `{artist}`, `{albu
 
 | Plugin | Types | Mode | External dep | Needs proxy? | Port complexity | v2 (Phase 2) |
 |---|---|---|---|---|---|---|
-| spotify | inputs, outputs | playlists (+saved) | spotipy, SQLite, bz2 cache | **yes** | hard | Input built in Phase 1 (#136). Output: #183 |
+| spotify | inputs, outputs | playlists (+saved) | spotipy, SQLite, bz2 cache | **yes** | hard | **Built**: input in Phase 1 (#136), output #183 |
 | spotify mixer | modifiers | playlists, songs | spotipy (recommendations) | **yes** | hard | **Dropped** (roadmap, Dropped) |
-| deezer | inputs, outputs | playlists | Deezer API (requests) | auth only | moderate–hard | Public-playlist input only: #184. Output and private input **dropped** |
-| lastfm | inputs | songs | Last.fm API via proxy | **yes** | moderate | Input: #185 |
-| plex | inputs, outputs | playlists | Plex XML API + mutagen | no | hard | Output built in Phase 1 (#114). Input: #182 |
-| plex beta | inputs, outputs | playlists | PlexAPI + fuzzymatch | no | moderate | Merged into v2 `plex` (ADR-0017 §4) |
-| local playlists | inputs, outputs | playlists | filesystem + mutagen | no | moderate | Input and output: #178 |
-| local music database | modifiers | playlists | SQLite + mutagen + fuzzymatch | no | moderate | Modifier: #179 |
-| playlist merger | modifiers | playlists | fuzzymatch | no | trivial–moderate | Modifier: #186 |
-| custom file | outputs | songs, playlists | filesystem | no | trivial | Output: #180 |
-| log tracks | outputs | playlists | none | no | trivial | Output: #181 |
-| rickroll | modifiers | playlists | none | no | trivial | Sample, not ported |
+| deezer | inputs, outputs | playlists | Deezer API (requests) | auth only | moderate–hard | **Built**: public-playlist input only (#184). Output and private input **dropped** |
+| lastfm | inputs | songs | Last.fm API via proxy | **yes** | moderate | **Built**: input #185 |
+| plex | inputs, outputs | playlists | Plex XML API + mutagen | no | hard | **Built**: output in Phase 1 (#114), input #182 |
+| plex beta | inputs, outputs | playlists | PlexAPI + fuzzymatch | no | moderate | **Built**: merged into v2 `plex` (ADR-0017 §4) |
+| local playlists | inputs, outputs | playlists | filesystem + mutagen | no | moderate | **Built**: input and output #178 |
+| local music database | modifiers | playlists | SQLite + mutagen + fuzzymatch | no | moderate | **Built**: modifier #179 |
+| playlist merger | modifiers | playlists | fuzzymatch | no | trivial–moderate | **Built**: modifier #186 |
+| custom file | outputs | songs, playlists | filesystem | no | trivial | **Built**: output #180 |
+| log tracks | outputs | playlists | none | no | trivial | **Built**: output #181 |
+| rickroll | modifiers | playlists | none | no | trivial | **Dropped**: a sample, not a feature |
 | ~~system command~~ | outputs | songs, playlists | OS shell | no | **dropped — not ported** | **Dropped** |
-| webhook | triggers | playlists, songs | Flask/Werkzeug | no | moderate | Server capability, built in Phase 1 (ADR-0011) |
-| time trigger | triggers | playlists, songs | SQLite; blocking sleep | no | moderate | Server capability, built in Phase 1 (ADR-0011, ADR-0018) |
+| webhook | triggers | playlists, songs | Flask/Werkzeug | no | moderate | **Built** as a server capability in Phase 1 (ADR-0011) |
+| time trigger | triggers | playlists, songs | SQLite; blocking sleep | no | moderate | **Built** as a server capability in Phase 1 (ADR-0011, ADR-0018) |
 
-The v2 column links each plugin's spec on the [Phase 2 specs](https://github.com/XDGFX/ultrasonics/issues/176) map. The v1 importer is [#177](https://github.com/XDGFX/ultrasonics/issues/177). Mark a row complete when its spec's tickets close.
+The v2 column links each plugin's spec on the [Phase 2 specs](https://github.com/XDGFX/ultrasonics/issues/176) map. The v1 importer is [#177](https://github.com/XDGFX/ultrasonics/issues/177). Every row is built or dropped: the matrix was marked complete on 2026-12-06, when each built plugin had run on the home-server install or was recorded `not yet` there (`live-checks.md`, #244).
 
 ## Shared tools → dependents
 
