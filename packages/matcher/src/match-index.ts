@@ -3,7 +3,7 @@ import { lengthGapMs, lengthLevel, nonLatin, partScore, similarityLevels } from 
 import { heaviestWeight } from "./fellegi-sunter.ts";
 import { fitted } from "./fitted-weights.ts";
 import { match } from "./match.ts";
-import { artistNames, normalise, parseTitle } from "./normalise.ts";
+import { artistNames, coreTitle, normalise } from "./normalise.ts";
 import { byLength, containsWords, opens } from "./similarity.ts";
 import { versionMarkersIn } from "./version-marker.ts";
 
@@ -115,7 +115,7 @@ function entryOf(song: Song, order: number): Entry {
 		song,
 		order,
 		markers: [...versionMarkersIn(song.title)].sort().join(),
-		title: nameOf(parseTitle(song.title).core),
+		title: nameOf(coreTitle(song.title)),
 		titleIsLatin: !nonLatin.test(song.title),
 		artists: artistNames(song.artists).map(nameOf),
 		artistsAreLatin: !nonLatin.test(song.artists.join(" ")),

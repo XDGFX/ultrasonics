@@ -140,6 +140,10 @@ alike. The matcher's accuracy is measured on it (ADR-0022).
 finds exactly what comparing every pair finds. Record linkage calls this **blocking**; the
 **length window** is the widest length gap at which a weighed pair can still match (ADR-0032).
 
+**Core title** — A title as the matcher compares it: folded, and without the decorations and
+credits of one release, so `Heroes - 2017 Remaster` and `Heroes` share one. A plugin that keeps
+its candidates in a store keys them by it (ADR-0034).
+
 **Matcher strategy** — A proposed choice between matching approaches, such as `"fuzzy"` or
 `"llm"`. v2 has none: there is one matcher, and any future alternative replaces or sits behind
 its interface.

@@ -13,7 +13,10 @@ image, in the local playlists fixtures' way. No recorded audio, so no licence ap
 | `Ada Lovelace/Live at the Hall/Quiet Room.mp3` | title, artist, album `Live at the Hall`, date `2023-05-01` | The live version, which sorts first |
 | `Ada Lovelace/Silence Sessions/Quiet Room.mp3` | the same title and artist, album `Silence Sessions`, date `2021-03-04`, ISRC `GB-AAA-21-00001` | The studio version, which the matcher prefers; the ISRC case |
 | `Grace Hopper/Still Air.flac` | Vorbis comments: title, artist, album, date `2019-11`, `MUSICBRAINZ_TRACKID` | The MusicBrainz id case |
-| `Grace Hopper/Night Drive.m4a` | AAC in MP4: title, artist, album, date `2020` | The cut-title fallback |
+| `Grace Hopper/Night Drive.m4a` | AAC in MP4: title, artist, album, date `2020`; the tag reader gives its length as 328 ms | The cut-title fallback, which needs a song of that length |
+
+The MP3s carry no length. Tests that need other tags write them at run time: `addFile` in the test
+file puts a fresh ID3v2.4 tag on the first MP3's audio, so no fixture is added per case.
 
 ```sh
 docker run --rm -v "$PWD/music:/out" --entrypoint sh linuxserver/ffmpeg -c '

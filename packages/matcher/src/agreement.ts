@@ -1,6 +1,6 @@
 import type { Song } from "@ultrasonics/plugin-sdk";
 import anyAscii from "any-ascii";
-import { artistNames, normalise, normaliseName, parseTitle } from "./normalise.ts";
+import { artistNames, coreTitle, normalise, normaliseName, parseTitle } from "./normalise.ts";
 import { byLength, containsWords, opens, similarity } from "./similarity.ts";
 
 /**
@@ -44,7 +44,7 @@ const squash = (text: string) => text.replace(/ /g, "");
 
 // `match-index.ts` bounds this and `artistSimilarity` from above; a change here must keep its bounds sound.
 export function titleSimilarity(a: Song, b: Song): number {
-	const [left, right] = [parseTitle(a.title).core, parseTitle(b.title).core];
+	const [left, right] = [coreTitle(a.title), coreTitle(b.title)];
 	const plain = Math.max(nameSimilarity(left, right), opens(left, right) ? partScore : 0);
 	if (!nonLatin.test(a.title) && !nonLatin.test(b.title)) return plain;
 	const [l, r] = [fold(left), fold(right)];
