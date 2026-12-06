@@ -349,14 +349,14 @@ describe("failures", () => {
 		expect(readdirSync(folder).sort()).toEqual(["Locked.txt", "Open.txt", "Taken.txt"]);
 	});
 
-	// Root passes every permission check, so the stub answers as root's `access` does. The append
-	// row can only fail where the process really is root: anyone else's append is refused anyway.
+	// The stubs answer as they would for root, which passes every permission check.
 	test.each(["overwrite", "append"] as const)(
 		"%s leaves a file with no write bit alone, even where the process may write any file",
 		async (existing) => {
 			const folder = scratch();
 			writeFileSync(join(folder, "Locked.txt"), "kept\n", { mode: 0o444 });
 			const access = spyOn(fs, "access").mockResolvedValue(undefined);
+			const appendFile = spyOn(fs, "appendFile").mockResolvedValue(undefined);
 			try {
 				const { result } = await write({ dir: folder, pattern: "{title}", existing }, [
 					{ name: "Locked", songs: [{ title: "x", artists: [] }] },
@@ -367,8 +367,10 @@ describe("failures", () => {
 				]);
 				expect(read("Locked.txt")).toBe("kept\n");
 				expect(readdirSync(folder)).toEqual(["Locked.txt"]);
+				expect(appendFile).not.toHaveBeenCalled();
 			} finally {
 				access.mockRestore();
+				appendFile.mockRestore();
 			}
 		},
 	);

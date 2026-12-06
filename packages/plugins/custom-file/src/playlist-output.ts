@@ -50,11 +50,7 @@ function unlessMissing(error: NodeJS.ErrnoException): undefined {
 	if (error.code !== "ENOENT") throw error;
 }
 
-/**
- * Throws when a file is at `path` that this process may not write, or that has no write bit set.
- * The mode is tested too because root passes any `access` check, and both are tested here because
- * the rename that replaces a file needs no permission on it.
- */
+/** Throws when a file at `path` has no write bit or may not be written; root passes any `access`. */
 async function assertWritable(path: string): Promise<void> {
 	const mode = (await fs.stat(path).catch(unlessMissing))?.mode;
 	if (mode !== undefined && (mode & 0o222) === 0) throw new Error("it is a read-only file");
