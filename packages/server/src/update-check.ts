@@ -164,7 +164,7 @@ export function updateNotice(
 ): UpdateNotice | null {
 	const latest = ownRecord(record, running)?.latest;
 	if (!latest || !isNewer(latest.version, running)) return null;
-	if (dismissed !== undefined && !isNewer(latest.version, dismissed)) return null;
+	if (!replacesDismissal(latest.version, dismissed)) return null;
 	return {
 		version: latest.version,
 		url: releaseNotesUrl(latest.tag),
@@ -172,10 +172,7 @@ export function updateNotice(
 	};
 }
 
-/**
- * Whether dismissing `version` is to be stored over `dismissed`. An older one is not: a tab left
- * open on an older notice would bring a dismissed newer one back.
- */
+/** Whether `version` is past the dismissed one, so its notice shows and a dismissal of it is kept. */
 export const replacesDismissal = (version: string, dismissed: string | undefined) =>
 	dismissed === undefined || isNewer(version, dismissed);
 

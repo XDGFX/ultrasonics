@@ -287,6 +287,16 @@ describe("the update check", () => {
 		expect((await instance()).update).toBeNull();
 	});
 
+	test("an older dismissal sent alongside a newer one changes nothing", async () => {
+		const { checker, instance, dismiss } = await checkingInstall("2.0.0");
+		fake.releases = [release("v2.0.2"), release("v2.0.1")];
+		await checker.check();
+
+		await Promise.all([dismiss({ version: "2.0.2" }), dismiss({ version: "2.0.1" })]);
+
+		expect((await instance()).update).toBeNull();
+	});
+
 	test("checks asked for together are one attempt", async () => {
 		const { checker } = await checkingInstall("2.0.0");
 		await Promise.all([checker.check(), checker.check()]);

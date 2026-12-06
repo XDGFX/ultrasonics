@@ -27,7 +27,6 @@ import { settingsRoutes } from "./settings-routes.ts";
 import { triggerRoutes } from "./trigger-routes.ts";
 import {
 	createUpdateChecker,
-	replacesDismissal,
 	type UpdateCheckOptions,
 	updateCheckState,
 	updateNotice,
@@ -135,10 +134,7 @@ export async function createApp(deps: AppDeps) {
 			(_, next) => (checksForUpdates ? next() : notFound("The update check")),
 			jsonBody(UpdateDismissal),
 			async (c) => {
-				const { version } = c.req.valid("json");
-				if (replacesDismissal(version, await operator.dismissedUpdate())) {
-					await operator.dismissUpdate(version);
-				}
+				await operator.dismissUpdate(c.req.valid("json").version);
 				return c.body(null, 204);
 			},
 		)
