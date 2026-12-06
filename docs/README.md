@@ -4,6 +4,8 @@ The project's shared memory. In-repo so it's versioned with the code and every a
 default. Higher-level session logs and cross-project decisions may also live in Cal's Notion; the
 in-repo docs are the source of truth for anything an agent needs to build correctly.
 
+User documentation lives in `packages/docs-site`, not in `docs/`: nothing here is published.
+
 | Folder | What it holds | Written by | Mutable? |
 |---|---|---|---|
 | `adr/` | Architecture Decision Records — the immutable "why" | Cal, at decisions | Append-only; supersede, never edit |

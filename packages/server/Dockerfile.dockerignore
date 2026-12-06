@@ -12,3 +12,5 @@
 **/test-support.ts
 **/__snapshots__
 packages/*/scripts
+# The docs site is published to GitHub Pages; a frozen install skips a workspace missing from disk.
+packages/docs-site

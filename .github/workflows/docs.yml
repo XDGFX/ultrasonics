@@ -1,0 +1,135 @@
+name: Docs
+
+# The docs site's own workflow, so that no deploy and no other site's outage can fail ci.yml's gate.
+# `master` is listed so the deploy carries on unchanged once `revival` is merged into it.
+on:
+  pull_request:
+    branches: [revival, master]
+  push:
+    branches: [revival, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # Read-only, for the "is Pages on" step below.
+      pages: read
+    outputs:
+      pages-build-type: ${{ steps.pages.outputs.build-type }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Reads `packageManager` from package.json, the single Bun pin local runs also use.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      # Runs `generate` first. VitePress itself fails the build on a link to a page that isn't there.
+      - name: Build
+        run: bun run --cwd packages/docs-site build
+
+      # lychee resolves a root-relative link against a directory, so it is given one that holds the
+      # build under the site's base path, `/ultrasonics/`.
+      - name: Lay the build out under its base path
+        run: mkdir -p "$RUNNER_TEMP/site" && cp -R packages/docs-site/.vitepress/dist "$RUNNER_TEMP/site/ultrasonics"
+
+      # VitePress doesn't check anchors, and misses a link written as HTML.
+      - name: Check links and anchors
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --offline --include-fragments --no-progress
+            --root-dir "$RUNNER_TEMP/site" --fallback-extensions html --index-files index.html
+            "$RUNNER_TEMP/site/ultrasonics"
+
+      - name: Upload the Pages artefact
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: packages/docs-site/.vitepress/dist
+
+      # Until the repository's owner sets Pages to build from GitHub Actions, `deploy` is skipped:
+      # run, it would fail every push to the trunk and create the `github-pages` environment unasked.
+      - name: See whether Pages takes a deploy from a workflow
+        id: pages
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(curl --silent --show-error --output pages.json --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages")
+          case "$status" in
+            200) build_type=$(jq --raw-output .build_type pages.json) ;;
+            404) build_type=off ;;
+            *)
+              echo "::error::Asking whether Pages is on answered HTTP $status."
+              exit 1
+              ;;
+          esac
+          echo "build-type=$build_type" >> "$GITHUB_OUTPUT"
+          if [ "$build_type" != workflow ]; then
+            echo "::notice::Not deployed: GitHub Pages is not set to build from GitHub Actions (it is '$build_type'). Set Settings → Pages → Source to 'GitHub Actions', then let Settings → Environments → github-pages deploy from 'revival' and 'master'."
+          fi
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: github.event_name == 'push' && needs.build.outputs.pages-build-type == 'workflow'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # A deploy under way is finished, never cancelled by the next push.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Another site's outage must not block a merge or a deploy, so this job can't fail the workflow.
+  external-links:
+    name: External links
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        run: bun run --cwd packages/docs-site build
+
+      # lychee resolves a root-relative link against a directory, so it is given one that holds the
+      # build under the site's base path, `/ultrasonics/`.
+      - name: Lay the build out under its base path
+        run: mkdir -p "$RUNNER_TEMP/site" && cp -R packages/docs-site/.vitepress/dist "$RUNNER_TEMP/site/ultrasonics"
+
+      - name: Check outbound links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --scheme https --scheme http --no-progress
+            --root-dir "$RUNNER_TEMP/site"
+            "$RUNNER_TEMP/site/ultrasonics"
