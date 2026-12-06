@@ -83,6 +83,14 @@ async function holds(file: string, text: string): Promise<boolean> {
 	}
 }
 
+/**
+ * Whether `file` has no write bit set. The mode is the test because the rename that replaces a
+ * file needs no permission on it, and root passes any `access` check.
+ */
+async function isReadOnly(file: string): Promise<boolean> {
+	return ((await fs.stat(file)).mode & 0o222) === 0;
+}
+
 /** Writes `text` beside `target` under a hidden name, then renames it over `target`. */
 async function writeAtomically(dir: string, target: string, text: string): Promise<void> {
 	const temporary = join(dir, `.ultrasonics-${randomUUID()}.tmp`);
@@ -226,6 +234,12 @@ async function writePlaylist(
 		if (await isFile(target)) {
 			// Each backup taken pushes an older one out, so a run that changes nothing takes none.
 			if (await holds(target, text)) return written;
+			if (await isReadOnly(target)) {
+				return failed(
+					position,
+					`Couldn't write playlist "${name}" to ${target}, a read-only file.`,
+				);
+			}
 			await backups.copy(target);
 		}
 		await writeAtomically(run.instance.dir, target, text);

@@ -218,11 +218,12 @@ describe("what is written", () => {
 });
 
 describe("when writing fails", () => {
-	test("reports a playlist it can't write as failed, and writes the next", async () => {
+	test("reports a read-only playlist file as failed and leaves it alone, and writes the next", async () => {
 		const { playlists, configDir } = folders();
-		mkdirSync(join(playlists, "Blocked.m3u8", "inside"), { recursive: true });
+		const locked = join(playlists, "Locked.m3u8");
+		writeFileSync(locked, "/music/kept-by-hand.mp3\n", { mode: 0o444 });
 
-		const { result } = await writeOutputs(songs(located("Blocked"), located("Fine")), {
+		const { result } = await writeOutputs(songs(located("Locked"), located("Fine")), {
 			instance: { dir: playlists },
 			configDir,
 		});
@@ -231,6 +232,8 @@ describe("when writing fails", () => {
 			{ status: "failed", playlist: 0, code: "write-error", message: expect.any(String) },
 			{ status: "written", playlist: 1, unmatched: [] },
 		]);
+		expect(readFileSync(locked, "utf8")).toBe("/music/kept-by-hand.mp3\n");
+		expect(readdirSync(configDir)).toEqual([]);
 	});
 
 	test("an interrupted write leaves the old file and no temporary one", async () => {
