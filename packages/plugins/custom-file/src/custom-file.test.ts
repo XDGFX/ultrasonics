@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
 	chmodSync,
 	mkdirSync,
@@ -8,6 +8,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
+import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -347,6 +348,30 @@ describe("failures", () => {
 		expect(read("Open.txt")).toBe("x\n");
 		expect(readdirSync(folder).sort()).toEqual(["Locked.txt", "Open.txt", "Taken.txt"]);
 	});
+
+	// Root passes every permission check, so the stub answers as root's `access` does. The append
+	// row can only fail where the process really is root: anyone else's append is refused anyway.
+	test.each(["overwrite", "append"] as const)(
+		"%s leaves a file with no write bit alone, even where the process may write any file",
+		async (existing) => {
+			const folder = scratch();
+			writeFileSync(join(folder, "Locked.txt"), "kept\n", { mode: 0o444 });
+			const access = spyOn(fs, "access").mockResolvedValue(undefined);
+			try {
+				const { result } = await write({ dir: folder, pattern: "{title}", existing }, [
+					{ name: "Locked", songs: [{ title: "x", artists: [] }] },
+				]);
+
+				expect(result.playlists).toMatchObject([
+					{ status: "failed", playlist: 0, code: "write-error" },
+				]);
+				expect(read("Locked.txt")).toBe("kept\n");
+				expect(readdirSync(folder)).toEqual(["Locked.txt"]);
+			} finally {
+				access.mockRestore();
+			}
+		},
+	);
 
 	test("a missing folder throws before anything is written", async () => {
 		const folder = scratch();
