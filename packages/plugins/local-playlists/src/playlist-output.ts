@@ -62,17 +62,20 @@ function codeOf(error: unknown): string {
 	return code ?? (error instanceof Error ? error.message : String(error));
 }
 
-/** Throws unless `dir` is a folder, before any file is touched (ADR-0020 §3). */
-async function checkFolder(dir: string): Promise<void> {
-	let isFolder: boolean;
+/** The names in `dir`, throwing unless it is a folder, before any file is touched (ADR-0020 §3). */
+async function listFolder(dir: string): Promise<string[]> {
 	try {
-		isFolder = (await fs.stat(dir)).isDirectory();
+		return await fs.readdir(dir);
 	} catch (error) {
-		if (codeOf(error) === "ENOENT") throw new Error(`The playlists folder ${dir} doesn't exist.`);
-		throw new Error(`Couldn't open the playlists folder ${dir} (${codeOf(error)}).`);
+		const code = codeOf(error);
+		if (code === "ENOENT") throw new Error(`The playlists folder ${dir} doesn't exist.`);
+		if (code === "ENOTDIR") throw new Error(`The playlists folder ${dir} isn't a folder.`);
+		throw new Error(`Couldn't open the playlists folder ${dir} (${code}).`);
 	}
-	if (!isFolder) throw new Error(`The playlists folder ${dir} isn't a folder.`);
 }
+
+/** A file name with case and Unicode form set aside: names sharing a key are one playlist. */
+const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
 
 /** Whether `file` already holds exactly `text`; a file that can't be read is taken not to. */
 async function holds(file: string, text: string): Promise<boolean> {
@@ -143,7 +146,9 @@ class Backups {
 interface Writing {
 	run: OutputRun;
 	backups: Backups;
-	/** Lower-cased, so names differing only in case never share a file where case doesn't count. */
+	/** What was in the folder when the run began, by `nameKey`. */
+	existing: Map<string, string[]>;
+	/** By `nameKey`, so names differing only in case never share a file where case doesn't count. */
 	claimed: Set<string>;
 }
 
@@ -163,9 +168,9 @@ const failed = (playlist: number, message: string): PlaylistResult => ({
 
 /** Writes every playlist it receives as a file in `dir` (spec #178, "Writing"). */
 export async function writePlaylists(run: OutputRun): Promise<OutputResult> {
-	await checkFolder(run.instance.dir);
 	const writing: Writing = {
 		run,
+		existing: Map.groupBy(await listFolder(run.instance.dir), nameKey),
 		backups: new Backups(
 			join(run.configDir, "backups", run.appletId),
 			Number(run.instance.backups),
@@ -187,10 +192,36 @@ export async function writePlaylists(run: OutputRun): Promise<OutputResult> {
 	return { playlists };
 }
 
+/** The file a playlist is written to, or the existing files it can't choose between. */
+type Target = { path: string } | { rivals: string[] };
+
+/**
+ * The existing `.m3u`, else the existing `.m3u8`, under the name it has in the folder, else a new
+ * `.m3u8`.
+ */
+async function targetFor(
+	stem: string,
+	dir: string,
+	existing: Map<string, string[]>,
+): Promise<Target> {
+	for (const extension of [".m3u", ".m3u8"]) {
+		const exact = `${stem}${extension}`;
+		const files: string[] = [];
+		for (const name of existing.get(nameKey(exact)) ?? []) {
+			if (await isFile(join(dir, name))) files.push(name);
+		}
+		const [only, ...others] = files;
+		if (files.includes(exact)) return { path: join(dir, exact) };
+		if (others.length > 0) return { rivals: files };
+		if (only !== undefined) return { path: join(dir, only) };
+	}
+	return { path: join(dir, `${stem}.m3u8`) };
+}
+
 async function writePlaylist(
 	playlist: Playlist,
 	position: number,
-	{ run, backups, claimed }: Writing,
+	{ run, backups, existing, claimed }: Writing,
 ): Promise<PlaylistResult> {
 	const { name } = playlist;
 	if (playlist.songs.length === 0)
@@ -204,7 +235,7 @@ async function writePlaylist(
 			`Playlist "${name}" has no characters a file name can hold.`,
 		);
 	}
-	const key = stem.normalize("NFC").toLowerCase();
+	const key = nameKey(stem);
 	if (claimed.has(key)) {
 		return skipped(
 			position,
@@ -226,8 +257,15 @@ async function writePlaylist(
 		return skipped(position, "no-locations", `Playlist "${name}" has no song with a file.`);
 	}
 
-	const legacy = join(run.instance.dir, `${stem}.m3u`);
-	const target = (await isFile(legacy)) ? legacy : join(run.instance.dir, `${stem}.m3u8`);
+	const chosen = await targetFor(stem, run.instance.dir, existing);
+	if ("rivals" in chosen) {
+		return skipped(
+			position,
+			"ambiguous-target",
+			`Playlist "${name}" could replace any of ${chosen.rivals.join(", ")}, so none was written.`,
+		);
+	}
+	const target = chosen.path;
 	const text = `${lines.join("\n")}\n`;
 	const written: PlaylistResult = { status: "written", playlist: position, unmatched };
 	try {

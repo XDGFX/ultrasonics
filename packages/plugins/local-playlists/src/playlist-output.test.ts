@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import {
 	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -31,6 +32,17 @@ function folders(): { playlists: string; configDir: string } {
 	mkdirSync(configDir);
 	return { playlists, configDir };
 }
+
+/** Whether the temporary folder tells `a` from `A`, as Linux does and macOS by default doesn't. */
+const caseSensitive = (() => {
+	const probe = mkdtempSync(join(tmpdir(), "ultrasonics-case-"));
+	try {
+		writeFileSync(join(probe, "a"), "");
+		return !existsSync(join(probe, "A"));
+	} finally {
+		rmSync(probe, { recursive: true, force: true });
+	}
+})();
 
 const songs = (...playlists: SongDictInput["playlists"]): SongDictInput => ({
 	version: 1,
@@ -166,6 +178,64 @@ describe("what is written", () => {
 		expect(readdirSync(run)).toEqual(["Evening.m3u"]);
 		expect(readFileSync(join(run, "Evening.m3u"), "utf8")).toBe("/music/old.mp3\n");
 	});
+
+	test("rewrites an existing file whose name differs only in case or Unicode form, under the name it has", async () => {
+		const { playlists, configDir } = folders();
+		const existing = ["Rock.M3U", "Jazz.m3u8", "Café.m3u8"];
+		for (const file of existing) writeFileSync(join(playlists, file), "/music/old.mp3\n");
+
+		await writeOutputs(songs(located("Rock"), located("jazz"), located("Café")), {
+			instance: { dir: playlists },
+			configDir,
+		});
+
+		expect(readdirSync(playlists).sort()).toEqual(existing.toSorted());
+		for (const file of existing) {
+			expect(readFileSync(join(playlists, file), "utf8")).toContain("/music/a.mp3");
+		}
+	});
+
+	test.skipIf(!caseSensitive)(
+		"skips a playlist that two existing files could be, and writes neither nor a third",
+		async () => {
+			const { playlists, configDir } = folders();
+			const existing = ["ROCK.m3u8", "rock.m3u8"];
+			for (const file of existing) writeFileSync(join(playlists, file), "/music/old.mp3\n");
+
+			const { result } = await writeOutputs(songs(located("Rock")), {
+				instance: { dir: playlists },
+				configDir,
+			});
+
+			expect(result.playlists).toEqual([
+				{ status: "skipped", playlist: 0, code: "ambiguous-target", message: expect.any(String) },
+			]);
+			expect(readdirSync(playlists).sort()).toEqual(existing);
+			for (const file of existing) {
+				expect(readFileSync(join(playlists, file), "utf8")).toBe("/music/old.mp3\n");
+			}
+		},
+	);
+
+	test.skipIf(!caseSensitive)(
+		"writes the file named exactly as the playlist, whatever else differs from it only in case",
+		async () => {
+			const { playlists, configDir } = folders();
+			const existing = ["ROCK.m3u8", "Rock.m3u8", "rock.m3u8"];
+			for (const file of existing) writeFileSync(join(playlists, file), "/music/old.mp3\n");
+
+			const { result } = await writeOutputs(songs(located("Rock")), {
+				instance: { dir: playlists },
+				configDir,
+			});
+
+			expect(result.playlists).toEqual([{ status: "written", playlist: 0, unmatched: [] }]);
+			expect(readFileSync(join(playlists, "Rock.m3u8"), "utf8")).toContain("/music/a.mp3");
+			for (const file of ["ROCK.m3u8", "rock.m3u8"]) {
+				expect(readFileSync(join(playlists, file), "utf8")).toBe("/music/old.mp3\n");
+			}
+		},
+	);
 
 	test("leaves a file that already holds the playlist alone, so the backup of what it replaced outlives identical runs", async () => {
 		const { playlists, configDir } = folders();
