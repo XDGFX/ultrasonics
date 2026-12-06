@@ -114,13 +114,14 @@ A playlist with no matched songs is skipped, and nothing is created for it.
   address's host, port or path changes, playlists are found by name again and songs are matched
   afresh. A URL with no port counts as port 80 for `http` and 443 for `https`, so moving from
   `http://` to `https://` without writing a port is such a change.
+- **Seen against Navidrome 0.65.0** on 2026-12-06: it ignores a song ID it doesn't know and
+  still answers `ok`, and the song count it reports counts songs only, not folders or albums.
 - **Not yet seen against a real server.** Until it is, these are unknown:
-  - what Navidrome does with a song ID it doesn't know. The read-back reports the truth either way;
   - whether Navidrome overwrites a change ultrasonics made to a playlist it imported from an `.m3u`
     file, at its next scan;
   - whether Gonic gives a playlist a new ID when it is renamed. If it does, the playlist is found by
     name instead;
   - how long an address a server without OpenSubsonic's form posts accepts. Each request carries
     up to 100 song IDs, about 4 kB;
-  - whether the song count Navidrome and Gonic report counts only songs. If it counts more, a
-    library a little under 250,000 songs may be refused.
+  - whether the song count Gonic reports counts only songs. If it counts more, a library a little
+    under 250,000 songs may be refused.
