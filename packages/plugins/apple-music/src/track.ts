@@ -2,14 +2,14 @@ import type { SongInput } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 
 const Link = z.object({ title: z.string().nullish().catch(undefined) });
-const links = z.array(Link).nullish().catch(undefined);
+const Links = z.array(Link).nullish().catch(undefined);
 
 /** A track as the page's track list carries it. Only a title is needed to carry the song. */
 const Track = z.object({
 	title: z.string(),
 	artistName: z.string().nullish().catch(undefined),
-	subtitleLinks: links,
-	tertiaryLinks: links,
+	subtitleLinks: Links,
+	tertiaryLinks: Links,
 	duration: z.number().nullish().catch(undefined),
 	showExplicitBadge: z.boolean().nullish().catch(undefined),
 	contentDescriptor: z

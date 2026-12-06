@@ -1,6 +1,6 @@
 import { afterAll } from "bun:test";
 import { runConformance } from "@ultrasonics/plugin-sdk/conformance";
-import { playlists, startFakeAppleMusic } from "../test/fake-apple-music.ts";
+import { linkTo, playlists, startFakeAppleMusic } from "../test/fake-apple-music.ts";
 import { createAppleMusicPlugin } from "./index.ts";
 
 const server = startFakeAppleMusic();
@@ -12,11 +12,11 @@ runConformance(createAppleMusicPlugin({ siteBase: server.siteBase }), {
 	instanceSettings: {
 		inputs: {
 			valid: [
-				{ playlists: `https://music.apple.com/au/playlist/${hits.slug}/${hits.id}` },
+				{ playlists: linkTo(hits) },
 				{
-					playlists: `https://music.apple.com/au/playlist/${hits.id}, https://music.apple.com/au/playlist/${topSongs.slug}/${topSongs.id}?ls=1`,
+					playlists: `https://music.apple.com/au/playlist/${hits.id}, ${linkTo(topSongs)}?ls=1`,
 				},
-				{ playlists: `https://music.apple.com/au/playlist/${shared.slug}/${shared.id}` },
+				{ playlists: linkTo(shared) },
 			],
 			invalid: [
 				{ playlists: "  " },

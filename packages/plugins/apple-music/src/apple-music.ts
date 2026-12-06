@@ -1,7 +1,7 @@
 import { definePlugin } from "@ultrasonics/plugin-sdk";
 import { inputSettings } from "./input-settings.ts";
+import { defaultTimeoutMs } from "./page-request.ts";
 import { readPlaylists } from "./playlist-input.ts";
-import { defaultTimeoutMs } from "./playlist-page.ts";
 
 export interface AppleMusicPluginOptions {
 	/** The site's origin: `https://music.apple.com`, or a fake's in tests. */
@@ -12,7 +12,7 @@ export interface AppleMusicPluginOptions {
 
 /**
  * The Apple Music plugin against one site, so tests can point it at a fake (spec #269). It reads
- * the public pages of shared playlists and nothing else, with no auth of any kind.
+ * the public pages of shared playlists and nothing else, with no service auth and no credentials.
  */
 export function createAppleMusicPlugin(options: AppleMusicPluginOptions) {
 	const request = { siteBase: options.siteBase, timeoutMs: options.timeoutMs ?? defaultTimeoutMs };

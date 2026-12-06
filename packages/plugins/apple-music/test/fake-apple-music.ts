@@ -2,16 +2,11 @@
 // Code, so it lives outside `test/fixtures`, where the type-check would not see it.
 //
 // The fixtures are pages saved on 6 December 2026 from the `au` storefront, with the plugin's own
-// headers, and trimmed by the rule of spec #269: the HTML outside the `serialized-server-data`
-// element is cut to a minimal document; inside its JSON, every section but the header, the track
-// list and the footer is dropped, and so are the keys `artwork`, `tallArtwork`, `videoArtwork`,
-// `tallVideoArtwork`, `containerArtwork`, `playAction`, `pauseAction`, `resumeAction`,
-// `playButton`, `shuffleButton`, `impressionMetrics`, `actionMetrics`, `pageMetrics`,
-// `invalidationRules` and `siriBannerConfiguration` at any depth. `not-found.html` is whole.
+// headers, and trimmed by the rule in spec #269, "Testing Decisions". `not-found.html` is whole.
 //
-// `playlist-shared.html` is a person's shared playlist, so its owner's name, profile id and
-// profile handle, and the playlist's name, slug and id, are invented ones everywhere they occur.
-// Its track list is cut to five songs, and its header count and footer text say five to match.
+// `playlist-shared.html` is a person's shared playlist. Its owner's name, profile id and profile
+// handle, and the playlist's name, slug and id, are invented ones everywhere they occur, and its
+// track list is cut to five songs. Its header and footer still count the 69 it had.
 import { join } from "node:path";
 
 const fixtures = join(import.meta.dir, "fixtures");
@@ -78,6 +73,10 @@ export const html = (body: string, status = 200) =>
 /** The canonical path of a playlist's page on a storefront. */
 export const pagePath = (playlist: FakePlaylist, storefront = "au") =>
 	`/${storefront}/playlist/${playlist.slug}/${playlist.id}`;
+
+/** The link Share, then Copy Link gives for a playlist. */
+export const linkTo = (playlist: FakePlaylist, storefront = "au") =>
+	`https://music.apple.com${pagePath(playlist, storefront)}`;
 
 /**
  * As the site answered live: 200 at the canonical address; 301 to it for a wrong or missing slug
@@ -148,11 +147,11 @@ export function itemsOf(page: SavedPage, itemKind: string): Record<string, unkno
  * writes every `<` in the element as a JSON escape, so the rewritten one does too.
  */
 export async function editedPage(name: string, edit: (page: SavedPage) => void): Promise<string> {
-	const saved = await fixture(name);
-	const text = element.exec(saved)?.[2];
+	const page = await fixture(name);
+	const text = element.exec(page)?.[2];
 	if (text === undefined) throw new Error(`${name} has no serialized-server-data element`);
 	const data = JSON.parse(text) as { data: [SavedPage] };
 	edit(data.data[0]);
 	const rewritten = JSON.stringify(data).replaceAll("<", "\\u003C");
-	return saved.replace(element, (_, open: string, __, close: string) => open + rewritten + close);
+	return page.replace(element, (_, open: string, __, close: string) => open + rewritten + close);
 }

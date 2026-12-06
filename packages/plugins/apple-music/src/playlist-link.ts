@@ -20,9 +20,10 @@ export function linkOfPath(path: string): PlaylistLink | undefined {
 		...(slug === undefined ? {} : { slug }),
 		id,
 	};
-	// A slug a URL parser reads as `..` or as two segments would send the request somewhere else.
+	// A slug a URL parser reads as `.`, `..` or two segments would send the request somewhere else.
 	const requested = playlistPath.exec(new URL(pathOf(link), "https://music.apple.com").pathname);
-	return requested?.[3] === id ? link : undefined;
+	const sameShape = requested?.[3] === id && (requested[2] === undefined) === (slug === undefined);
+	return sameShape ? link : undefined;
 }
 
 /** The path of a playlist's page, with no query or fragment. */
