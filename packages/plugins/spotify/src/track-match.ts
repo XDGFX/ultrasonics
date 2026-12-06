@@ -1,6 +1,7 @@
 import { bestMatch } from "@ultrasonics/matcher";
 import { type Log, Song } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
+import { fieldQueries } from "./search-query.ts";
 import { type SpotifyClient, SpotifyError } from "./spotify-client.ts";
 import { emptyTally, songOf } from "./track.ts";
 
@@ -23,13 +24,26 @@ export async function findTrack(
 	const own = song.id.spotify;
 	// Used unchecked: Spotify has no batch lookup left, and a stale id shows when it is added.
 	if (own !== undefined && trackId.test(own)) return own;
-	if (song.isrc === undefined) return undefined;
-	const candidates = await search(client, `isrc:${song.isrc}`, song, log);
-	return bestMatch(song, candidates)?.candidate.id.spotify;
+	const queries = [
+		...(song.isrc === undefined ? [] : [`isrc:${song.isrc}`]),
+		...fieldQueries(song),
+	];
+	for (const q of queries) {
+		const candidates = await search(client, q, song, log);
+		// A search Spotify couldn't answer ends the song's searching: it is unmatched.
+		if (candidates === undefined) return undefined;
+		if (candidates.length > 0) return bestMatch(song, candidates)?.candidate.id.spotify;
+	}
+	return undefined;
 }
 
-/** The tracks a search finds, as songs. A search Spotify can't answer finds none. */
-async function search(client: SpotifyClient, q: string, song: Song, log: Log): Promise<Song[]> {
+/** The tracks a search finds, as songs, or `undefined` when Spotify couldn't answer it. */
+async function search(
+	client: SpotifyClient,
+	q: string,
+	song: Song,
+	log: Log,
+): Promise<Song[] | undefined> {
 	let found: z.output<typeof SearchResults>;
 	try {
 		found = await client.get(SearchResults, "/search", { type: "track", limit: searchLimit, q });
@@ -37,7 +51,7 @@ async function search(client: SpotifyClient, q: string, song: Song, log: Log): P
 		// A search Spotify rejects is one odd song, never an expired token (v1 #56).
 		if (error instanceof SpotifyError && (error.status === 400 || (error.status ?? 0) >= 500)) {
 			log.debug(`Spotify could not search for "${song.title}": ${error.message}`);
-			return [];
+			return undefined;
 		}
 		throw error;
 	}
