@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { officialPlugins } from "@ultrasonics/registry";
 import { generate } from "./generate.ts";
 
 const repoRoot = join(import.meta.dir, "../../..");
@@ -26,6 +27,14 @@ describe("generate", () => {
 
 		const copy = await readFile(join(pagesDir, "public", published));
 		expect(copy.equals(await readFile(join(repoRoot, source)))).toBe(true);
+	});
+
+	test("writes a page for every official plugin, or names each plugin and what its README lacks", async () => {
+		await generate({ repoRoot, pagesDir });
+
+		for (const name of Object.keys(officialPlugins)) {
+			expect(await Bun.file(join(pagesDir, `plugins/${name}.md`)).exists()).toBe(true);
+		}
 	});
 
 	test("writes the plugins index, the one page of the tree that is never hand-written", async () => {
