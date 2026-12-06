@@ -11,6 +11,9 @@ export const fakeApiKey = "0123456789abcdef0123456789abcdef";
 /** The only user the fake knows; any other answers error 6. */
 export const fakeUser = "rj";
 
+/** The only track the fake doesn't know; `track.getSimilar` answers error 6 for it. */
+export const unknownTrack = { artist: "Nobody Here", title: "Never Recorded" } as const;
+
 export interface RecordedRequest {
 	method: string;
 	query: URLSearchParams;
@@ -90,6 +93,12 @@ async function answer(request: RecordedRequest, lists: TrackLists): Promise<Resp
 	if (request.method === "chart.gettopartists") {
 		return Response.json(await fixture("chart-top-artists.json"));
 	}
+	if (request.method === "track.getsimilar") {
+		const unknown =
+			query.get("artist") === unknownTrack.artist && query.get("track") === unknownTrack.title;
+		if (unknown) return lastfmError("error-6-track-not-found.json", 404);
+		return Response.json(await fixture("similar-tracks.json"));
+	}
 	const user = userMethods[request.method];
 	if (!user) return Response.json({ error: 3, message: "Invalid Method" }, { status: 400 });
 	if (query.get("user") !== fakeUser) return lastfmError("error-6-user-not-found.json", 404);
@@ -152,6 +161,38 @@ export async function manyTracks(file: string, wrapper: string, count: number): 
 	const body = await fixture<Record<string, { track: Record<string, unknown>[] }>>(file);
 	const template = body[wrapper]?.track.find((track) => !isNowPlaying(track)) ?? {};
 	return Array.from({ length: count }, (_, index) => ({ ...template, name: `Track ${index + 1}` }));
+}
+
+/** One similar track as the fixture shapes it; `match` and `duration` go out as given. */
+export function similarTrack(
+	artist: string,
+	name: string,
+	match: unknown,
+	duration?: unknown,
+): Record<string, unknown> {
+	return {
+		name,
+		mbid: "",
+		match,
+		url: "https://www.last.fm/music/_",
+		streamable: { fulltrack: "0", "#text": "0" },
+		...(duration === undefined ? {} : { duration }),
+		artist: { name: artist, mbid: "", url: "https://www.last.fm/music/_" },
+	};
+}
+
+/**
+ * Answers `track.getSimilar` about the song titled `title` with `tracks`: a list, a lone track, or
+ * `undefined` for an answer with no `track` at all.
+ */
+export function similarTo(title: string, tracks: unknown): Route {
+	return (request) => {
+		if (request.method !== "track.getsimilar" || request.query.get("track") !== title) {
+			return undefined;
+		}
+		const attr = { track: title, artist: request.query.get("artist") ?? "" };
+		return Response.json({ similartracks: { track: tracks, "@attr": attr } });
+	};
 }
 
 /** A URL nothing listens on: the fake, started and stopped. */

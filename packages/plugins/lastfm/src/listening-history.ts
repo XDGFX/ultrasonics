@@ -2,7 +2,7 @@ import type { Log, PlaylistInput, SongInput } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import type { InputSettings } from "./input-settings.ts";
 import type { LastfmClient } from "./lastfm-client.ts";
-import { isNowPlaying, songOf } from "./track.ts";
+import { isNowPlaying, songOf, trackKey, tracksOf } from "./track.ts";
 
 /** The documented most for `user.getRecentTracks`; the other two state none (spec #185). */
 export const pageSize = 200;
@@ -36,12 +36,11 @@ const Page = z.object({
 	"@attr": z.object({ totalPages: z.union([z.string(), z.number()]) }),
 });
 
-/** One page: a lone track arrives as an object, not a one-item array, and none as `[]` or absent. */
+/** One page of a user method's tracks. */
 const pageOf = (wrapper: string) =>
 	z.object({ [wrapper]: Page }).transform((body) => {
 		const { track, "@attr": attr } = body[wrapper] as z.output<typeof Page>;
-		const tracks = track === undefined ? [] : Array.isArray(track) ? track : [track];
-		return { tracks, totalPages: Number(attr.totalPages) || 0 };
+		return { tracks: tracksOf(track), totalPages: Number(attr.totalPages) || 0 };
 	});
 
 /** The `from` and `to` of a `recent` window, in Unix seconds, against `nowMs`. */
@@ -97,10 +96,7 @@ export async function readHistory(
 			}
 			if (dropRepeats) {
 				// Newest first, so the first sighting is the latest scrobble (spec #185, decision 2).
-				const key = JSON.stringify([
-					song.artists.join(", ").toLowerCase(),
-					song.title.toLowerCase(),
-				]);
+				const key = trackKey(song.artists[0] ?? "", song.title);
 				if (seen.has(key)) {
 					repeats += 1;
 					continue;

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { inputSettings } from "./input-settings.ts";
 import { grantFields, LastfmClient, LastfmError, pluginVersion } from "./lastfm-client.ts";
 import { readHistory } from "./listening-history.ts";
+import { modifierSettings } from "./modifier-settings.ts";
+import { findSimilar } from "./similar-songs.ts";
 
 export interface LastfmPluginOptions {
 	/** The API root: `https://ws.audioscrobbler.com/2.0/`, or a fake's in tests. */
@@ -17,8 +19,9 @@ export interface LastfmPluginOptions {
 const ChartAnswer = z.object({ artists: z.object({}) });
 
 /**
- * The Last.fm plugin against one API, so tests can point it at a fake (spec #185). It reads public
- * listening history with the user's own API key: no session key or shared secret.
+ * The Last.fm plugin against one API, so tests can point it at a fake. Its input reads public
+ * listening history (spec #185) and its modifier finds similar songs (spec #271), both with the
+ * user's own API key: no session key or shared secret.
  */
 export function createLastfmPlugin(options: LastfmPluginOptions) {
 	const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
@@ -27,15 +30,20 @@ export function createLastfmPlugin(options: LastfmPluginOptions) {
 		new LastfmClient({ apiBase: options.apiBase, apiKey, log, sleep, now });
 	return definePlugin({
 		name: "lastfm",
-		description: "Reads your listening history from Last.fm. Powered by AudioScrobbler.",
+		description:
+			"Reads your listening history from Last.fm, and finds songs similar to a playlist's. Powered by AudioScrobbler.",
 		version: pluginVersion,
-		mode: ["songs"],
+		mode: ["songs", "playlists"],
 		auth: defineAuth({ service: "lastfm", flow: "token", fields: grantFields }),
-		instanceSettings: { inputs: inputSettings },
+		instanceSettings: { inputs: inputSettings, modifiers: modifierSettings },
 		run: {
 			async inputs(ctx) {
 				const { apiKey } = await ctx.auth.get();
 				return readHistory(client(apiKey, ctx.log), ctx.instance, now(), ctx.log);
+			},
+			async modifiers(ctx) {
+				const { apiKey } = await ctx.auth.get();
+				return findSimilar(client(apiKey, ctx.log), ctx.instance, ctx.songs.playlists, ctx.log);
 			},
 		},
 		async test(ctx): Promise<TestResult> {
