@@ -41,6 +41,8 @@ export const Rule = z.enum([
 	"duration-gap",
 	"threshold",
 	"symbols-only",
+	"transliteration",
+	"name-order",
 ]);
 export type Rule = z.output<typeof Rule>;
 

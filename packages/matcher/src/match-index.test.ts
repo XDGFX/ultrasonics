@@ -53,11 +53,22 @@ describe("a match index", () => {
 				"Gold River",
 				"Что",
 				"譚詠麟",
+				"ひかりのみち",
+				"Hikari no Michi",
+				"별빛 아래서",
 				"?",
 				"!!",
 				"Love Me Do",
 			];
-			const artists = [["Aurora"], ["Bonobo", "Kai"], ["Daughter & Kai"], ["!!!"], ["Земфира"]];
+			const artists = [
+				["Aurora"],
+				["Bonobo", "Kai"],
+				["Daughter & Kai"],
+				["!!!"],
+				["Земфира"],
+				["ほしのあかり"],
+				["Akari Hoshino"],
+			];
 			const window = fitted.lengthWindowMs;
 			const offsets = [0, 500, 1000, 1001, window - 1, window, window + 1, 9000, 29_999, 30_001];
 			const retitle = (title: string) =>
