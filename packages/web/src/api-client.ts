@@ -13,6 +13,7 @@ import type {
 	Exposure,
 	InstanceInfo,
 	PluginInfo,
+	RedirectUri,
 	RunNowResult,
 	RunStatus,
 	RunSummary,
@@ -40,6 +41,7 @@ export type {
 	Exposure,
 	InstanceInfo,
 	PluginInfo,
+	RedirectUri,
 	RunNowResult,
 	RunStatus,
 	RunSummary,
@@ -120,8 +122,11 @@ export interface ApiClient {
 	services: {
 		list(): Promise<ServiceStatus[]>;
 		requirements(service: Service): Promise<AuthRequirement[]>;
-		/** The URI to register with the service; the provider chooses it from the wizard's origin. */
-		redirectUri(service: Service): Promise<string>;
+		/**
+		 * Where the service sends the user back, which the provider chooses from the wizard's origin,
+		 * and whether the operator registers it with their app.
+		 */
+		redirectUri(service: Service): Promise<RedirectUri>;
 		/** The provider's fixed form for a `client` requirement, and saving the operator's client. */
 		clientForm(service: Service): Promise<JSONSchema>;
 		registerClient(service: Service, input: unknown): Promise<SaveResult<null>>;

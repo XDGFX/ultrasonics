@@ -3,7 +3,7 @@ import { defineAuth } from "@ultrasonics/plugin-sdk";
 import { mountApp, settle } from "../test/mount-app.ts";
 import type { ConnectOutcome } from "./api-client.ts";
 import { EXAMPLE_CLIENT_ID, type FakePlugin } from "./fake-api.ts";
-import { catalogue, plex, spotify, tidal } from "./fake-catalogue.ts";
+import { catalogue, plex, spotify, tidal, youtube } from "./fake-catalogue.ts";
 
 afterEach(() => {
 	document.body.innerHTML = "";
@@ -75,7 +75,7 @@ describe("the service-auth wizard", () => {
 				unregisteredClients: ["spotify"],
 			});
 			const step = wrapper.get('[data-requirement="client"]');
-			const uri = await api.services.redirectUri("spotify");
+			const { redirectUri: uri } = await api.services.redirectUri("spotify");
 			expect(step.get("[data-copy] code").text()).toBe(uri);
 			await step.get("[data-copy] button").trigger("click");
 			await settle();
@@ -184,6 +184,44 @@ describe("the service-auth wizard", () => {
 		test("shows no paste box when the service returns to the wizard itself", async () => {
 			const { wrapper } = await mountApp("/services/spotify");
 			expect(wrapper.find("[data-paste]").exists()).toBe(false);
+		});
+
+		test("offers no redirect URI to register when the service needs none, and hides the secret", async () => {
+			const { wrapper, api } = await mountApp("/services/youtube", {
+				plugins: [...catalogue, youtube],
+				unregisteredClients: ["youtube"],
+			});
+			expect((await api.services.redirectUri("youtube")).register).toBe(false);
+			const step = wrapper.get('[data-requirement="client"]');
+			expect(step.find("[data-copy]").exists()).toBe(false);
+			expect(step.get('input[name="clientSecret"]').attributes("type")).toBe("password");
+			// There is no app to replace yet.
+			expect(wrapper.findAll("button").map((button) => button.text())).not.toContain(
+				"use a different app",
+			);
+		});
+
+		test("shows the client form again on 'use a different app', and saving replaces the client", async () => {
+			const { wrapper, api } = await mountApp("/services/spotify");
+			const saved: unknown[] = [];
+			const registerClient = api.services.registerClient;
+			api.services.registerClient = (service, input) => {
+				saved.push(input);
+				return registerClient(service, input);
+			};
+			const connectStep = () => wrapper.get('[data-requirement="connect"]');
+			expect(connectStep().find("form").exists()).toBe(false);
+
+			await click(wrapper, "use a different app");
+			expect(connectStep().find("[data-copy]").exists()).toBe(true);
+			const replacement = "fedcba9876543210fedcba9876543210";
+			await type(wrapper, "clientId", replacement);
+			await connectStep().get("form").trigger("submit");
+			await settle();
+
+			expect(saved).toEqual([{ clientId: replacement }]);
+			expect(connectStep().find("form").exists()).toBe(false);
+			expect(connectStep().find("[data-connect]").exists()).toBe(true);
 		});
 	});
 

@@ -1,7 +1,8 @@
-// An in-process accounts service for Spotify and Tidal: `/authorize` and `/api/token`, enough of PKCE
-// to check what the provider sends, recording every token request, and Spotify's Web API `/v1/me`,
-// which a plugin's `test()` asks. Its answers follow Spotify's "Authorization Code with PKCE" and
-// "Refreshing tokens" tutorials; Tidal's authorisation guide documents the same exchange and refresh.
+// An in-process accounts service for Spotify, Tidal and Google: `/authorize` and `/api/token`, enough
+// of PKCE to check what the provider sends, recording every token request, and Spotify's Web API
+// `/v1/me`, which a plugin's `test()` asks. Its answers follow Spotify's "Authorization Code with PKCE"
+// and "Refreshing tokens" tutorials; Tidal's authorisation guide documents the same exchange and
+// refresh, and Google's "OAuth 2.0 for Desktop apps" the same with a client secret.
 import { createHash } from "node:crypto";
 import type { OAuthEndpoints } from "../src/auth/pkce-flow.ts";
 
@@ -31,6 +32,13 @@ export interface FakeAccounts {
 	 * account not on the app's user list, and `silent` never answers. Any other token is a `401`.
 	 */
 	me: "listed" | "unlisted" | "silent";
+	/**
+	 * The client secret every token request must carry, as Google's endpoint requires of a client
+	 * issued one; a request without it, or with another, is answered `invalid_client`.
+	 */
+	clientSecret?: string;
+	/** Every request the fake received, as text: method, URL, headers and body. */
+	requests: string[];
 	/** Holds the next refresh unanswered until the returned release is called. */
 	holdNextRefresh(): () => void;
 	/** Follows a `begin` URL as the browser would after consent: the return's query. */
@@ -54,6 +62,7 @@ export function startFakeAccounts(): FakeAccounts {
 		refreshAnswers: [],
 		apiBase: "",
 		me: "listed",
+		requests: [],
 		holdNextRefresh() {
 			const { promise, resolve } = Promise.withResolvers<void>();
 			held = promise;
@@ -91,6 +100,13 @@ export function startFakeAccounts(): FakeAccounts {
 		hostname: "127.0.0.1",
 		async fetch(request) {
 			const url = new URL(request.url);
+			fake.requests.push(
+				[
+					`${request.method} ${request.url}`,
+					...[...request.headers].map(([name, value]) => `${name}: ${value}`),
+					await request.clone().text(),
+				].join("\n"),
+			);
 			if (request.method === "GET" && url.pathname === "/authorize") {
 				const q = url.searchParams;
 				const redirectUri = q.get("redirect_uri") ?? "";
@@ -121,6 +137,12 @@ export function startFakeAccounts(): FakeAccounts {
 				const form = new URLSearchParams(await request.text());
 				fake.tokenRequests.push(form);
 				const clientId = form.get("client_id") ?? "";
+				if (fake.clientSecret !== undefined && form.get("client_secret") !== fake.clientSecret) {
+					return Response.json(
+						{ error: "invalid_client", error_description: "Unauthorized" },
+						{ status: 401 },
+					);
+				}
 				if (form.get("grant_type") === "authorization_code") {
 					const issued = codes.get(form.get("code") ?? "");
 					codes.delete(form.get("code") ?? "");
@@ -179,7 +201,11 @@ export function startFakeAccounts(): FakeAccounts {
 		authoriseUrl: `${server.url.origin}/authorize`,
 		tokenUrl: `${server.url.origin}/api/token`,
 	};
-	fake.endpoints = { spotify: endpoint, tidal: endpoint };
+	fake.endpoints = {
+		spotify: endpoint,
+		tidal: endpoint,
+		youtube: { ...endpoint, redirect: "loopback" },
+	};
 	fake.apiBase = `${server.url.origin}/v1`;
 	return fake;
 }

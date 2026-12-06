@@ -246,8 +246,11 @@ export type ServiceStatus = z.infer<typeof ServiceStatus>;
 
 export const ServiceParams = z.object({ service: Service });
 
-/** `GET /api/services/:service/redirect-uri`. */
-export const RedirectUri = z.object({ redirectUri: z.string() });
+/**
+ * `GET /api/services/:service/redirect-uri`. `register` is false for a service that redirects to any
+ * loopback address without it being registered with the operator's app.
+ */
+export const RedirectUri = z.object({ redirectUri: z.string(), register: z.boolean() });
 export type RedirectUri = z.infer<typeof RedirectUri>;
 
 /** `POST /api/services/:service/configure`: `200` when saved or the test failed, `422` invalid. */

@@ -2,7 +2,7 @@
 import type { AuthRequirement, JSONSchema, Service, ValidationIssue } from "@ultrasonics/plugin-sdk";
 import { computed, ref, watch } from "vue";
 import { type LocationQuery, useRoute, useRouter } from "vue-router";
-import { type ConnectOutcome, type ServiceStatus, useApi } from "./api-client.ts";
+import { type ConnectOutcome, type RedirectUri, type ServiceStatus, useApi } from "./api-client.ts";
 import AppShell from "./AppShell.vue";
 import CopyValue from "./CopyValue.vue";
 import SettingsForm from "./SettingsForm.vue";
@@ -19,8 +19,16 @@ const router = useRouter();
 
 const status = ref<ServiceStatus>();
 const requirements = ref<AuthRequirement[]>([]);
-const redirectUri = ref("");
+const redirect = ref<RedirectUri>();
+const redirectUri = computed(() => redirect.value?.redirectUri ?? "");
 const clientForm = ref<JSONSchema>();
+/** Set while the connect step shows the client form again, to replace the registered app. */
+const changingClient = ref(false);
+const clientRegistered = computed(
+	() =>
+		requirements.value.some((requirement) => requirement.kind === "connect") &&
+		!requirements.value.some((requirement) => requirement.kind === "client"),
+);
 const fieldIssues = ref<ValidationIssue[]>([]);
 // Kept apart from field issues: the renderer holds submit back while it shows issues, and a test may pass on retry.
 const testFailure = ref<string>();
@@ -38,7 +46,7 @@ async function load() {
 	requirements.value = needed;
 	const kinds = new Set(needed.map((requirement) => requirement.kind));
 	if (kinds.has("client") || kinds.has("connect")) {
-		redirectUri.value = await api.services.redirectUri(service.value);
+		redirect.value = await api.services.redirectUri(service.value);
 	}
 	if (kinds.has("client")) clientForm.value = await api.services.clientForm(service.value);
 }
@@ -132,7 +140,16 @@ async function testAndSave(input: Record<string, unknown>) {
 async function saveClient(input: Record<string, unknown>) {
 	const result = await api.services.registerClient(service.value, input);
 	clientIssues.value = result.ok ? [] : result.issues;
-	if (result.ok) await load();
+	if (!result.ok) return;
+	changingClient.value = false;
+	await load();
+}
+
+/** A mistyped client, or a new one: saving replaces it, and a grant from the old one must reconnect. */
+async function changeClient() {
+	clientIssues.value = [];
+	clientForm.value = await api.services.clientForm(service.value);
+	changingClient.value = true;
 }
 
 async function connect() {
@@ -182,8 +199,10 @@ async function connect() {
 						</template>
 						<template v-else-if="requirement.kind === 'client'">
 							<b>register an app with {{ service }}</b>
-							<p class="muted">add this redirect uri to your app:</p>
-							<CopyValue :value="redirectUri" />
+							<template v-if="redirect?.register">
+								<p class="muted">add this redirect uri to your app:</p>
+								<CopyValue :value="redirectUri" />
+							</template>
 							<SettingsForm
 								v-if="clientForm"
 								:schema="clientForm"
@@ -193,7 +212,23 @@ async function connect() {
 						</template>
 						<template v-else>
 							<b>connect</b>
-							<template v-if="pasteBack">
+							<template v-if="changingClient">
+								<p class="muted">enter the app to use instead; you connect again afterwards.</p>
+								<template v-if="redirect?.register">
+									<p class="muted">add this redirect uri to your app:</p>
+									<CopyValue :value="redirectUri" />
+								</template>
+								<SettingsForm
+									v-if="clientForm"
+									:schema="clientForm"
+									:issues="clientIssues"
+									@submit="saveClient"
+								/>
+								<button type="button" class="btn change-client" @click="changingClient = false">
+									keep the current app
+								</button>
+							</template>
+							<template v-else-if="pasteBack">
 								<p class="muted">
 									{{ service }} asks you to approve in a new tab, then sends it to
 									<code>{{ redirectUri }}</code>, which won't load from here. that's expected.
@@ -218,6 +253,14 @@ async function connect() {
 								<p class="muted">{{ service }} asks you to approve; you come straight back here.</p>
 								<button type="button" class="btn primary" data-connect @click="connect">connect</button>
 							</template>
+							<button
+								v-if="clientRegistered && !changingClient"
+								type="button"
+								class="btn change-client"
+								@click="changeClient"
+							>
+								use a different app
+							</button>
 						</template>
 					</div>
 				</li>
@@ -236,10 +279,11 @@ h2 { font-size: 16px; font-weight: 400; margin: 0 0 20px; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--surface-3); }
 .step .n { color: var(--p2); }
-.what { display: grid; gap: 10px; }
+.what { display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
 .what p { margin: 0; }
 .what code { color: var(--fg); overflow-wrap: anywhere; }
 .paste { display: grid; gap: 6px; justify-items: start; }
+.change-client { justify-self: start; }
 .paste input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--fg); }
 .paste input.invalid { border-color: var(--bad); }
 .paste .issue { color: var(--bad); font-size: 0.9em; }

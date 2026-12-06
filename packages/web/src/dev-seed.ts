@@ -1,5 +1,5 @@
 import type { FakeSeed } from "./fake-api.ts";
-import { catalogue, tidal } from "./fake-catalogue.ts";
+import { catalogue, tidal, youtube } from "./fake-catalogue.ts";
 import { authFailedRun, partialRun, succeededRun } from "./fake-runs.ts";
 
 const hour = 3_600_000;
@@ -31,7 +31,7 @@ const run = (id: string, appletId: string, startedAt: number) => ({
 /** What the fake-backed dev server shows; `?first-run` in the URL starts with no applets. */
 export function devSeed(firstRun: boolean): FakeSeed {
 	return {
-		plugins: [...catalogue, tidal],
+		plugins: [...catalogue, tidal, youtube],
 		// A release behind, so the update notice shows until it is dismissed.
 		version: "2.0.0",
 		updateCheck: true,
@@ -41,7 +41,7 @@ export function devSeed(firstRun: boolean): FakeSeed {
 			publishedAt: now - 30 * hour,
 		},
 		grants: { plex: { kind: "connected" } },
-		unregisteredClients: ["spotify", "tidal"],
+		unregisteredClients: ["spotify", "tidal", "youtube"],
 		settings: { plex: { library: "music" } },
 		runs: firstRun
 			? []

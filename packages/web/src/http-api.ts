@@ -224,8 +224,7 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 			list: () => read(z.array(ServiceStatus), "GET", "/services"),
 			requirements: (service) =>
 				read(z.array(AuthRequirement), "GET", route`/services/${service}/requirements`),
-			redirectUri: async (service) =>
-				(await read(RedirectUri, "GET", route`/services/${service}/redirect-uri`)).redirectUri,
+			redirectUri: (service) => read(RedirectUri, "GET", route`/services/${service}/redirect-uri`),
 			clientForm: (service) => read(JsonSchema, "GET", route`/services/${service}/client-form`),
 			registerClient: (service, input) =>
 				save(z.null(), "PUT", route`/services/${service}/client`, input),

@@ -1,11 +1,15 @@
 import type { AccountStore } from "@ultrasonics/db";
 import type { AuthChallenge, AuthFailure, AuthSpec, Service } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
+import type { RedirectUri } from "../api.ts";
+import type { OperatorClient } from "../operator-settings.ts";
 
 /** Where a service authorises and issues tokens: server-side data, never a plugin's (spec #136). */
 export interface OAuthEndpoint {
 	authoriseUrl: string;
 	tokenUrl: string;
+	/** `loopback`: the service redirects only to a loopback address it needs no registration for. */
+	redirect?: "loopback";
 }
 export type OAuthEndpoints = Partial<Record<Service, OAuthEndpoint>>;
 
@@ -17,6 +21,12 @@ export const serviceEndpoints: OAuthEndpoints = {
 	tidal: {
 		authoriseUrl: "https://login.tidal.com/authorize",
 		tokenUrl: "https://auth.tidal.com/v1/oauth2/token",
+	},
+	// A Desktop app client: loopback redirects on any port and path, registered nowhere (ADR-0040).
+	youtube: {
+		authoriseUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+		tokenUrl: "https://oauth2.googleapis.com/token",
+		redirect: "loopback",
 	},
 };
 
@@ -49,6 +59,8 @@ interface PendingConnect {
 	verifier: string;
 	redirectUri: string;
 	clientId: string;
+	/** The operator's client secret, for a service whose client form has one; only ever in memory. */
+	clientSecret?: string;
 	startedAt: number;
 }
 
@@ -71,16 +83,30 @@ const isLoopback = (hostname: string) => hostname === "127.0.0.1" || hostname ==
 
 /**
  * The redirect URI for a wizard at `origin` (spec #136, decision 1): the origin itself when the
- * service will accept it, otherwise the loopback address on the same port, finished by pasting.
+ * service will accept it, otherwise the loopback address on the same port, finished by pasting. A
+ * `loopback` service accepts no HTTPS origin, and needs no URI registered (spec #259, decision 3).
  */
-export function redirectUriFor(service: Service, origin: string): string {
+function redirectFor(
+	service: Service,
+	origin: string,
+	rule: OAuthEndpoint["redirect"],
+): { redirectUri: string; register: boolean } {
 	const url = new URL(origin);
-	if (url.protocol === "https:" || isLoopback(url.hostname)) {
-		return `${url.origin}/services/${service}`;
+	const register = rule !== "loopback";
+	if ((register && url.protocol === "https:") || isLoopback(url.hostname)) {
+		return { redirectUri: `${url.origin}/services/${service}`, register };
 	}
 	const port = url.port ? `:${url.port}` : "";
-	return `http://127.0.0.1${port}/services/${service}`;
+	return { redirectUri: `http://127.0.0.1${port}/services/${service}`, register };
 }
+
+/** Only the `oauth2` flow sends a client secret; `oauth2-pkce` never does (ADR-0005). */
+const secretFor = (spec: AuthSpec, client: OperatorClient | undefined) =>
+	spec.flow === "oauth2" ? client?.clientSecret : undefined;
+
+/** What `complete` reports when the token endpoint refuses a client that has a secret. */
+export const UNRECOGNISED_CLIENT_MESSAGE =
+	'That client ID and secret weren\'t recognised. Choose "use a different app" and enter them again';
 
 export const authFailure = (
 	service: Service,
@@ -143,9 +169,10 @@ export interface PkceFlowOptions {
 }
 
 /**
- * The `oauth2-pkce` flow, one per server, since a provider is built per request but a connect
- * spans two requests and a refresh must be shared by every run. Nothing here logs, and no error it
- * throws carries a token, code or verifier.
+ * The `oauth2-pkce` flow, and the `oauth2` flow, which is the same with the operator's client secret
+ * in its token requests (ADR-0040). One per server, since a provider is built per request but a
+ * connect spans two requests and a refresh must be shared by every run. Nothing here logs, and no
+ * error it throws carries a token, code, verifier or client secret.
  */
 export class PkceFlow {
 	readonly #endpoints: OAuthEndpoints;
@@ -165,21 +192,29 @@ export class PkceFlow {
 		return this.#endpoints[service] !== undefined;
 	}
 
+	/** Where the service sends a wizard at `origin` back to, and whether the operator registers it. */
+	redirect(service: Service, origin: string): RedirectUri {
+		return redirectFor(service, origin, this.#endpoints[service]?.redirect);
+	}
+
 	async begin(
 		accountId: string,
 		spec: AuthSpec,
-		clientId: string,
+		client: OperatorClient,
 		redirectUri: string,
 	): Promise<AuthChallenge> {
 		const endpoint = this.#endpoint(spec.service);
 		this.#forgetExpired();
 		const verifier = randomToken(48);
 		const state = randomToken(32);
+		const { clientId } = client;
+		const clientSecret = secretFor(spec, client);
 		this.#pending.set(accountKey(accountId, state), {
 			service: spec.service,
 			verifier,
 			redirectUri,
 			clientId,
+			...(clientSecret === undefined ? {} : { clientSecret }),
 			startedAt: this.#now(),
 		});
 		const challenge = base64url(
@@ -226,17 +261,24 @@ export class PkceFlow {
 		if (!code) {
 			throw new ConnectRefusedError(`${spec.service} sent no code back; start again`);
 		}
-		const answer = await this.#token(spec.service, {
-			grant_type: "authorization_code",
-			code,
-			redirect_uri: pending.redirectUri,
-			client_id: pending.clientId,
-			code_verifier: pending.verifier,
-		}).catch(() => {
+		const answer = await this.#token(
+			spec.service,
+			{
+				grant_type: "authorization_code",
+				code,
+				redirect_uri: pending.redirectUri,
+				client_id: pending.clientId,
+				code_verifier: pending.verifier,
+			},
+			pending.clientSecret,
+		).catch(() => {
 			throw new ConnectRefusedError(
 				`Could not reach ${spec.service} to finish connecting; start again`,
 			);
 		});
+		if (!answer.ok && answer.error === "invalid_client" && pending.clientSecret !== undefined) {
+			throw new ConnectRefusedError(UNRECOGNISED_CLIENT_MESSAGE);
+		}
 		if (!answer.ok || !answer.tokens.refresh_token) {
 			throw new ConnectRefusedError(
 				answer.ok
@@ -259,26 +301,26 @@ export class PkceFlow {
 		accountId: string,
 		spec: AuthSpec,
 		store: AccountStore,
-		clientId: string | undefined,
+		client: OperatorClient | undefined,
 	): Promise<{ accessToken: string }> {
-		const usable = await this.#usableGrant(spec, store, clientId);
+		const usable = await this.#usableGrant(spec, store, client);
 		if (this.#fresh(usable.stored.expiresAt)) return { accessToken: usable.grant.accessToken };
 		const key = accountKey(accountId, spec.service);
 		let flight = this.#refreshing.get(key);
 		if (!flight) {
-			flight = this.#refresh(spec, store, clientId).finally(() => this.#refreshing.delete(key));
+			flight = this.#refresh(spec, store, client).finally(() => this.#refreshing.delete(key));
 			this.#refreshing.set(key, flight);
 		}
 		return { accessToken: await flight };
 	}
 
-	async #usableGrant(spec: AuthSpec, store: AccountStore, clientId: string | undefined) {
+	async #usableGrant(spec: AuthSpec, store: AccountStore, client: OperatorClient | undefined) {
 		const stored = await store.credentials.get(spec.service);
 		if (!stored) {
 			throw authFailure(spec.service, "not-connected", `${spec.service} is not connected`);
 		}
-		if (clientId === undefined) throw noClientFailure(spec.service);
-		const checked = checkGrant(spec, stored.document, clientId);
+		if (client === undefined) throw noClientFailure(spec.service);
+		const checked = checkGrant(spec, stored.document, client.clientId);
 		if (!checked.ok) throw authFailure(spec.service, "reconnect", checked.reason);
 		return { grant: checked.grant, stored };
 	}
@@ -290,24 +332,29 @@ export class PkceFlow {
 	async #refresh(
 		spec: AuthSpec,
 		store: AccountStore,
-		clientId: string | undefined,
+		client: OperatorClient | undefined,
 	): Promise<string> {
 		// Read again inside the flight: a flight that just finished may have refreshed it already.
-		const { grant, stored } = await this.#usableGrant(spec, store, clientId);
+		const { grant, stored } = await this.#usableGrant(spec, store, client);
 		const { expiresAt } = stored;
 		if (this.#fresh(expiresAt)) return grant.accessToken;
 		// Saves only over the grant this flight read: a reconnect since then wins, and its token is used.
 		const save = (document: PkceGrant, until: number | null) =>
 			store.credentials.putIfUnchanged(spec.service, stored, document, until);
 		const reconnected = async () =>
-			(await this.#usableGrant(spec, store, clientId)).grant.accessToken;
+			(await this.#usableGrant(spec, store, client)).grant.accessToken;
 		let answer: TokenAnswer;
 		try {
-			answer = await this.#token(spec.service, {
-				grant_type: "refresh_token",
-				refresh_token: grant.refreshToken,
-				client_id: grant.clientId,
-			});
+			// `#usableGrant` checked the grant's client ID is this client's, so the secret is its own.
+			answer = await this.#token(
+				spec.service,
+				{
+					grant_type: "refresh_token",
+					refresh_token: grant.refreshToken,
+					client_id: grant.clientId,
+				},
+				secretFor(spec, client),
+			);
 		} catch {
 			throw new Error(`Could not reach ${spec.service} to refresh its access token`);
 		}
@@ -341,14 +388,21 @@ export class PkceFlow {
 		throw new Error(`${spec.service} refused to refresh its access token (${refusalOf(answer)})`);
 	}
 
-	async #token(service: Service, form: Record<string, string>): Promise<TokenAnswer> {
+	/** The one place a client secret leaves the server: in the body, to the service's token URL. */
+	async #token(
+		service: Service,
+		form: Record<string, string>,
+		clientSecret: string | undefined,
+	): Promise<TokenAnswer> {
 		const response = await fetch(this.#endpoint(service).tokenUrl, {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/x-www-form-urlencoded",
 				Accept: "application/json",
 			},
-			body: new URLSearchParams(form),
+			body: new URLSearchParams(
+				clientSecret === undefined ? form : { ...form, client_secret: clientSecret },
+			),
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 		const body: unknown = await response.json().catch(() => undefined);

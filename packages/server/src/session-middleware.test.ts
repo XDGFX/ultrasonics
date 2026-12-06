@@ -160,6 +160,7 @@ describe("forwarded headers", () => {
 		);
 		expect(await bodyOf(response, RedirectUri)).toEqual({
 			redirectUri: "https://music.example.com/services/spotify",
+			register: true,
 		});
 	});
 
@@ -174,6 +175,7 @@ describe("forwarded headers", () => {
 		expect(await bodyOf(response, RedirectUri)).toEqual({
 			// The plain LAN origin, so Spotify's rule sends the return to loopback (spec #136).
 			redirectUri: "http://127.0.0.1:5000/services/spotify",
+			register: true,
 		});
 	});
 });
