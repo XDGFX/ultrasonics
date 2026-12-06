@@ -126,6 +126,14 @@
         "zod": "4.6.7",
       },
     },
+    "packages/plugins/subsonic": {
+      "name": "@ultrasonics/plugin-subsonic",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ultrasonics/plugin-sdk": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "packages/registry": {
       "name": "@ultrasonics/registry",
       "version": "0.0.0",
@@ -140,6 +148,7 @@
         "@ultrasonics/plugin-plex": "workspace:*",
         "@ultrasonics/plugin-sdk": "workspace:*",
         "@ultrasonics/plugin-spotify": "workspace:*",
+        "@ultrasonics/plugin-subsonic": "workspace:*",
       },
     },
     "packages/server": {
@@ -418,6 +427,8 @@
     "@ultrasonics/plugin-sdk": ["@ultrasonics/plugin-sdk@workspace:packages/plugin-sdk"],
 
     "@ultrasonics/plugin-spotify": ["@ultrasonics/plugin-spotify@workspace:packages/plugins/spotify"],
+
+    "@ultrasonics/plugin-subsonic": ["@ultrasonics/plugin-subsonic@workspace:packages/plugins/subsonic"],
 
     "@ultrasonics/registry": ["@ultrasonics/registry@workspace:packages/registry"],
 

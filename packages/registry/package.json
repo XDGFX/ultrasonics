@@ -16,6 +16,7 @@
 		"@ultrasonics/plugin-playlist-merger": "workspace:*",
 		"@ultrasonics/plugin-plex": "workspace:*",
 		"@ultrasonics/plugin-spotify": "workspace:*",
+		"@ultrasonics/plugin-subsonic": "workspace:*",
 		"@ultrasonics/plugin-sdk": "workspace:*"
 	}
 }
