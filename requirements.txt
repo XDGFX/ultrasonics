@@ -1,5 +1,9 @@
 # Main Program
 Flask==2.0.1
+# Flask 2.0 imports url_quote, which Werkzeug 3 removed; unpinned, pip picks 3 and v1 cannot start.
+Werkzeug==2.0.3
+# eventlet 0.32 fails to import against dnspython 2.3 and later.
+dnspython==2.1.0
 Flask-SocketIO==5.1.1
 eventlet==0.32.0
 
