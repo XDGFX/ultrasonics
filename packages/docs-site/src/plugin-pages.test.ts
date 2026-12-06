@@ -19,22 +19,11 @@ import { pluginSidebar } from "./sidebar.ts";
 const repoRoot = join(import.meta.dir, "../../..");
 const liveChecksFixture = join(import.meta.dir, "../test/fixtures/live-checks/outcomes.md");
 
-const readme = `# Example
-
-What it is for.
-
-## Input
-
-What it reads.
-
-## Output
-
-What it writes.
-
-## Connecting
-
-How to connect it.
-`;
+// Every section a fixture plugin can need, so only the test that drops it lacks one.
+const readme = await readFile(
+	join(import.meta.dir, "../test/fixtures/readmes/complete.md"),
+	"utf8",
+);
 
 let workDir: string;
 let pagesDir: string;
@@ -386,5 +375,28 @@ describe("the plugins index", () => {
 			{ text: "Example", link: "/plugins/plex" },
 			{ text: "Example", link: "/plugins/spotify" },
 		]);
+	});
+
+	test("titles a page and its sidebar entry with the README's title as written", async () => {
+		const title = "Rock {{n}} <Roll> *";
+		const titled = readme.replace("# Example", `# ${title}`);
+		await generate({
+			repoRoot,
+			pagesDir,
+			registry: await registryOf([examplePlugin({}, "plex"), examplePlugin({}, "spotify")], {
+				plex: titled,
+			}),
+			liveChecks: liveChecksFixture,
+		});
+
+		const page = await readFile(join(pagesDir, "plugins/plex.md"), "utf8");
+		expect(page).not.toContain("{{");
+		// VitePress renders a sidebar entry's text as HTML.
+		const entry = pluginSidebar(join(pagesDir, "plugins"))[0]?.text ?? "";
+		expect(entry).not.toMatch(/[<>\\]/);
+		const shown = entry.replace(/&#(\d+);/g, (_, code: string) =>
+			String.fromCharCode(Number(code)),
+		);
+		expect(shown).toBe(title);
 	});
 });

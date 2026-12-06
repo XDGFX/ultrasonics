@@ -124,7 +124,7 @@ export function isEmptySchema(schema: JSONSchema): boolean {
 	return !schema.oneOf && Object.keys(schema.properties ?? {}).length === 0;
 }
 
-/** One block of the settings reference, its heading at `level`. */
+/** One block of the settings reference: a `###` heading, its intro, then the schema's fields. */
 export function schemaReference(schema: JSONSchema, heading: string, intro: string): string {
 	const lines = [`### ${heading}`, "", intro, ""];
 	const description = textOf(schema.description);

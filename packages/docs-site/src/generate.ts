@@ -59,18 +59,17 @@ async function readIfThere(file: string): Promise<string | undefined> {
  * rules, or a schema the settings form can't render, named by its path.
  */
 async function docOf(
-	name: string,
 	entry: PluginRegistry[string],
 ): Promise<{ doc?: PluginDoc; problems: string[] }> {
 	const plugin: Plugin = (await entry.load()).default;
 	const readme = await readIfThere(join(packageDirOf(entry.path), "README.md"));
-	const problems = readmeProblems({ ...plugin, name }, readme);
+	const problems = readmeProblems(plugin, readme);
 
 	const convert = (schema: z.ZodType, where: string, options: { auth?: boolean } = {}) => {
 		const result = toFormSchema(schema, options);
 		if (result.ok) return result.jsonSchema;
 		for (const issue of result.issues) {
-			problems.push(`${name}: ${where}, at ${JSON.stringify(issue.path)}: ${issue.message}`);
+			problems.push(`${plugin.name}: ${where}, at ${JSON.stringify(issue.path)}: ${issue.message}`);
 		}
 		return undefined;
 	};
@@ -116,8 +115,8 @@ export async function generate(options: GenerateOptions): Promise<void> {
 
 	const docs: PluginDoc[] = [];
 	const problems: string[] = [];
-	for (const [name, entry] of Object.entries(registry)) {
-		const result = await docOf(name, entry);
+	for (const entry of Object.values(registry)) {
+		const result = await docOf(entry);
 		problems.push(...result.problems);
 		if (result.doc) docs.push(result.doc);
 	}

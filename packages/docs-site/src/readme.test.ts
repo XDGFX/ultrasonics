@@ -28,6 +28,7 @@ describe("readmeProblems", () => {
 		["no-title.md", "token", '"# "'],
 		["two-titles.md", "token", '"# "'],
 		["fenced-output.md", "token", '"## Output"'],
+		["info-line-in-fence.md", "token", '"## Output"'],
 		["no-connecting.md", "oauth2-pkce", '"## Connecting"'],
 	] satisfies [string, Flow, string][])(
 		"on %s, names the plugin and the heading to add",

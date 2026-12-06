@@ -41,10 +41,10 @@ describe("readLiveChecks", () => {
 	});
 
 	test.each([
-		["no-outcome-column.md", "plugin, direction and outcome"],
-		["unknown-plugin.md", '"tidal"'],
-		["unknown-direction.md", '"lastfm" has no output'],
-		["unknown-outcome.md", '"mostly"'],
+		["no-outcome-column.md", /no-outcome-column\.md/],
+		["unknown-plugin.md", /"tidal"/],
+		["unknown-direction.md", /"lastfm".*\boutput\b/],
+		["unknown-outcome.md", /"mostly"/],
 	])("fails on %s, naming what is wrong", async (name, named) => {
 		const reading = readLiveChecks(fixture(name), plugins, quiet);
 

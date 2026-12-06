@@ -110,7 +110,7 @@ const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 /** A plugin's page: its title, description and facts, its README's body, then its settings. */
 export function pluginPage(doc: PluginDoc, labelOf: LabelOf): string {
 	return [
-		`# ${doc.title}`,
+		`# ${inline(doc.title)}`,
 		inline(sentence(doc.plugin.description)),
 		factsTable(doc, labelOf),
 		fenced(doc.body),

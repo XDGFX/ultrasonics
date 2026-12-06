@@ -29,7 +29,7 @@ describe("generate", () => {
 		expect(copy.equals(await readFile(join(repoRoot, source)))).toBe(true);
 	});
 
-	test("writes a page for every official plugin, or names each plugin and what its README lacks", async () => {
+	test("writes a page for every official plugin", async () => {
 		await generate({ repoRoot, pagesDir });
 
 		for (const name of Object.keys(officialPlugins)) {

@@ -22,7 +22,9 @@ function linesOf(readme: string): { text: string; inFence: boolean }[] {
 			return { text, inFence: true };
 		}
 		if (fence !== undefined) {
-			if (marker?.startsWith(fence)) fence = undefined;
+			// A closing fence carries no info string, so "```ts" inside a block is content.
+			const closing = /^\s*(`{3,}|~{3,})\s*$/.exec(text)?.[1];
+			if (closing?.startsWith(fence)) fence = undefined;
 			return { text, inFence: true };
 		}
 		return { text, inFence: false };

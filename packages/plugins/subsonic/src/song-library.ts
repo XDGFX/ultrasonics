@@ -8,9 +8,7 @@ export const pageSize = 500;
 
 /**
  * The most songs a library read holds, which bounds memory against a server that never stops
- * answering. Spec #256 chose it to stay under the container's 1 GB, but
- * `scripts/measure-library-read.ts` found about 125 MiB held per 100,000 songs (2026-12-06), so a
- * library near it is unlikely to fit; the figure is on #258 for a decision.
+ * answering. A library near it likely won't fit in the container's 1 GB: see #258.
  */
 export const maxLibrarySongs = 500_000;
 

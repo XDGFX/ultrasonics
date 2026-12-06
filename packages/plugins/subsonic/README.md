@@ -109,8 +109,9 @@ A playlist with no matched songs is skipped, and nothing is created for it.
 - **One failure per playlist.** A refusal from the server fails that playlist only, and the output
   moves on.
 - **The server's address** goes into the IDs of the songs and playlists read from it, so if the
-  address changes, playlists are found by name again and songs are matched afresh. Switching
-  between `http` and `https` on the same address doesn't count as a change.
+  address's host, port or path changes, playlists are found by name again and songs are matched
+  afresh. A URL with no port counts as port 80 for `http` and 443 for `https`, so moving from
+  `http://` to `https://` without writing a port is such a change.
 - **Not yet seen against a real server.** Until it is, these are unknown:
   - what Navidrome does with a song ID it doesn't know. The read-back reports the truth either way;
   - whether Navidrome overwrites a change ultrasonics made to a playlist it imported from an `.m3u`

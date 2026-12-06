@@ -70,7 +70,8 @@ The log ends with how many requests the run made.
   minutes in all per run. Past that the run fails.
 - **The modifier's ceiling.** A run of the modifier makes at most 250 requests, across all its
   playlists. Songs past that aren't asked about, and the log says how many. Last.fm's terms allow
-  50,000 requests a month; 250 a day is well inside them.
+  50,000 requests a month: a run a day stays well inside them, but a schedule that runs the
+  modifier every hour may not.
 - **A username Last.fm doesn't know** fails the input's run.
 
 ## Coming from v1
