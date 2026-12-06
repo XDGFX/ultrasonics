@@ -102,8 +102,10 @@ A playlist with no matched songs is skipped, and nothing is created for it.
 
 ## Limits
 
-- **Large libraries.** Reading the library takes one request per 500 songs, every run. A library of
-  more than 500,000 songs fails the output's run.
+- **Large libraries.** Reading the library takes one request per 500 songs, every run. The output
+  holds at most 250,000 songs in memory: it refuses a larger library with a message giving both
+  counts, and writes nothing. Two outputs reading libraries near that size at once can still pass
+  the container's memory limit, which restarts it.
 - **Long playlists** are written in parts. If a later part fails, the playlist holds the first part
   and is reported as failed; the next run completes it.
 - **One failure per playlist.** A refusal from the server fails that playlist only, and the output
@@ -119,4 +121,6 @@ A playlist with no matched songs is skipped, and nothing is created for it.
   - whether Gonic gives a playlist a new ID when it is renamed. If it does, the playlist is found by
     name instead;
   - how long an address a server without OpenSubsonic's form posts accepts. Each request carries
-    up to 100 song IDs, about 4 kB.
+    up to 100 song IDs, about 4 kB;
+  - whether the song count Navidrome and Gonic report counts only songs. If it counts more, a
+    library a little under 250,000 songs may be refused.

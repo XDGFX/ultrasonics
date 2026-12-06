@@ -126,6 +126,11 @@ const SearchedSongs = z
 	.object({ searchResult3: z.object({ song: z.array(Child).optional() }) })
 	.transform((body) => body.searchResult3.song ?? []);
 
+/** `count` is optional in the API, and is what was found at the last scan. */
+const ScanStatus = z
+	.object({ scanStatus: z.object({ count: z.number().optional() }) })
+	.transform((body) => body.scanStatus.count);
+
 /** `createPlaylist` has answered with the playlist since API 1.14.0; one that names none can't be followed. */
 const CreatedPlaylist = z
 	.object({ playlist: z.object({ id: z.string() }) })
@@ -249,6 +254,19 @@ export class SubsonicClient {
 			songCount: String(count),
 			songOffset: String(offset),
 		});
+	}
+
+	/**
+	 * How many songs the server says its library holds, from `getScanStatus`, or `undefined` when it
+	 * doesn't say or refuses to: the read's own count then stands in.
+	 */
+	async songCount(): Promise<number | undefined> {
+		try {
+			return await this.#request(ScanStatus, "getScanStatus");
+		} catch (error) {
+			if (error instanceof SubsonicError && error.code === "service-error") return undefined;
+			throw error;
+		}
 	}
 
 	/** Creates a playlist holding `songIds` in order, and answers its id. */

@@ -11,9 +11,12 @@ import { versionMarkersIn } from "./version-marker.ts";
 interface Name {
 	readonly text: string;
 	readonly symbolic: boolean;
-	/** Its code points, sorted, so two names' shared letters are counted in one merge. */
-	readonly letters: Uint32Array;
-	readonly firstWord: string;
+	/**
+	 * Its code points, sorted, so two names' shared letters are counted in one merge. They are a
+	 * string, one UTF-16 unit each, whenever each fits in one: a large library holds two per song,
+	 * and a typed array costs more than twice as much.
+	 */
+	readonly letters: string | Uint32Array;
 }
 
 /** What blocking reads of a song, worked out once rather than for every pair. */
@@ -23,12 +26,11 @@ interface Entry {
 	readonly order: number;
 	readonly markers: string;
 	readonly title: Name;
+	readonly titleFirstWord: string;
 	readonly titleIsLatin: boolean;
 	readonly artists: readonly Name[];
 	readonly artistsAreLatin: boolean;
 }
-
-const idKey = (space: string, id: string) => `${space}\u0000${id}`;
 
 /** The `order` of a song being looked up, which has no place in the index. */
 const unindexed = -1;
@@ -38,25 +40,30 @@ const unindexed = -1;
  * what asking it of every pair finds (ADR-0032).
  */
 export class MatchIndex {
-	readonly #byKey = new Map<string, Entry[]>();
+	/** Per kind of hard key, the songs holding each value: one bare, so most values cost no array. */
+	readonly #byKey = new Map<string, Map<string, Entry | Entry[]>>();
 	/** Songs with a length, sorted by it. */
 	readonly #timed: Entry[] = [];
 	readonly #untimed: Entry[] = [];
+	#timedIsSorted = true;
 	#size = 0;
 
 	/** Adds songs, which every later query then searches. */
 	add(songs: readonly Song[]): void {
 		for (const song of songs) {
 			const entry = entryOf(song, this.#size++);
-			for (const key of hardKeys(song)) {
-				const sharing = this.#byKey.get(key);
-				if (sharing) sharing.push(entry);
-				else this.#byKey.set(key, [entry]);
+			for (const [kind, value] of hardKeys(song)) {
+				const values = this.#byKey.get(kind) ?? new Map<string, Entry | Entry[]>();
+				this.#byKey.set(kind, values);
+				const sharing = values.get(value);
+				if (sharing === undefined) values.set(value, entry);
+				else if (Array.isArray(sharing)) sharing.push(entry);
+				else values.set(value, [sharing, entry]);
 			}
 			if (song.durationMs === undefined) this.#untimed.push(entry);
 			else this.#timed.push(entry);
 		}
-		this.#timed.sort((a, b) => (a.song.durationMs ?? 0) - (b.song.durationMs ?? 0));
+		this.#timedIsSorted = false;
 	}
 
 	/** Every indexed song `match(song, it)` accepts, in the order they were added. */
@@ -77,7 +84,11 @@ export class MatchIndex {
 
 	/** A superset of the songs `match` accepts against `song`; some may come more than once. */
 	*#candidates(song: Song): Generator<Entry> {
-		for (const key of hardKeys(song)) yield* this.#byKey.get(key) ?? [];
+		for (const [kind, value] of hardKeys(song)) {
+			const sharing = this.#byKey.get(kind)?.get(value);
+			if (Array.isArray(sharing)) yield* sharing;
+			else if (sharing !== undefined) yield sharing;
+		}
 		const entry = entryOf(song, unindexed);
 		const weighable = (other: Entry) => couldReachThreshold(entry, other);
 		yield* this.#untimed.filter(weighable);
@@ -87,6 +98,10 @@ export class MatchIndex {
 			return;
 		}
 		const timed = this.#timed;
+		if (!this.#timedIsSorted) {
+			timed.sort((a, b) => (a.song.durationMs ?? 0) - (b.song.durationMs ?? 0));
+			this.#timedIsSorted = true;
+		}
 		for (let i = firstAtLeast(timed, length - fitted.lengthWindowMs); i < timed.length; i++) {
 			const other = timed[i] as Entry;
 			if ((other.song.durationMs ?? 0) > length + fitted.lengthWindowMs) return;
@@ -96,26 +111,34 @@ export class MatchIndex {
 }
 
 /** The keys on which a shared value is a hard match: ids and the location, and the ISRC, which `match` still checks. */
-function hardKeys(song: Song): string[] {
+function hardKeys(song: Song): [kind: string, value: string][] {
 	return [
-		...Object.entries(song.id).map(([space, id]) => idKey(space, id)),
-		...(song.location === undefined ? [] : [idKey("location", song.location)]),
-		...(song.isrc === undefined ? [] : [idKey("isrc", song.isrc)]),
+		...Object.entries(song.id),
+		...(song.location === undefined ? [] : [["location", song.location] as [string, string]]),
+		...(song.isrc === undefined ? [] : [["isrc", song.isrc] as [string, string]]),
 	];
 }
 
 function nameOf(text: string): Name {
-	const letters = Uint32Array.from(text, (letter) => letter.codePointAt(0) ?? 0).sort();
-	const firstWord = text.split(" ").find((word) => word !== "") ?? "";
-	return { text, symbolic: normalise(text) === "", letters, firstWord };
+	const codePoints = Uint32Array.from(text, (letter) => letter.codePointAt(0) ?? 0).sort();
+	const letters = codePoints.every((codePoint) => codePoint <= 0xffff)
+		? Array.from(codePoints, (codePoint) => String.fromCharCode(codePoint)).join("")
+		: codePoints;
+	return { text, symbolic: normalise(text) === "", letters };
 }
 
+/** The `i`th of a name's sorted code points. */
+const letterAt = (letters: string | Uint32Array, i: number) =>
+	typeof letters === "string" ? letters.charCodeAt(i) : (letters[i] ?? 0);
+
 function entryOf(song: Song, order: number): Entry {
+	const title = nameOf(coreTitle(song.title));
 	return {
 		song,
 		order,
 		markers: [...versionMarkersIn(song.title)].sort().join(),
-		title: nameOf(coreTitle(song.title)),
+		title,
+		titleFirstWord: title.text.split(" ").find((word) => word !== "") ?? "",
 		titleIsLatin: !nonLatin.test(song.title),
 		artists: artistNames(song.artists).map(nameOf),
 		artistsAreLatin: !nonLatin.test(song.artists.join(" ")),
@@ -173,7 +196,7 @@ function nameSimilarityAtMost(a: Name, b: Name): number {
 	if (longest === 0) return 1;
 	let shared = 0;
 	for (let i = 0, j = 0; i < x.length && j < y.length; ) {
-		const [left, right] = [x[i] ?? 0, y[j] ?? 0];
+		const [left, right] = [letterAt(x, i), letterAt(y, j)];
 		if (left === right) shared++;
 		if (left <= right) i++;
 		if (left >= right) j++;
@@ -186,7 +209,7 @@ function titleSimilarityAtMost(a: Entry, b: Entry): number {
 	if (!a.titleIsLatin || !b.titleIsLatin) return 1;
 	const plain = nameSimilarityAtMost(a.title, b.title);
 	// One title opens the other only if they start with the same word.
-	const opening = a.title.firstWord === b.title.firstWord && opens(a.title.text, b.title.text);
+	const opening = a.titleFirstWord === b.titleFirstWord && opens(a.title.text, b.title.text);
 	return Math.max(plain, opening ? partScore : 0);
 }
 

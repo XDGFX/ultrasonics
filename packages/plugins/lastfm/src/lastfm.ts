@@ -4,6 +4,7 @@ import { inputSettings } from "./input-settings.ts";
 import { grantFields, LastfmClient, LastfmError, pluginVersion } from "./lastfm-client.ts";
 import { readHistory } from "./listening-history.ts";
 import { modifierSettings } from "./modifier-settings.ts";
+import { SimilarCache } from "./similar-cache.ts";
 import { findSimilar } from "./similar-songs.ts";
 
 export interface LastfmPluginOptions {
@@ -43,7 +44,18 @@ export function createLastfmPlugin(options: LastfmPluginOptions) {
 			},
 			async modifiers(ctx) {
 				const { apiKey } = await ctx.auth.get();
-				return findSimilar(client(apiKey, ctx.log), ctx.instance, ctx.songs.playlists, ctx.log);
+				const cache = SimilarCache.open(ctx.configDir, now, ctx.log);
+				try {
+					return await findSimilar(
+						client(apiKey, ctx.log),
+						cache,
+						ctx.instance,
+						ctx.songs.playlists,
+						ctx.log,
+					);
+				} finally {
+					cache.close();
+				}
 			},
 		},
 		async test(ctx): Promise<TestResult> {

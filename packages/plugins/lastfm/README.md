@@ -48,7 +48,8 @@ similar:
 
 - **Which songs it asks about.** Up to **songs to ask about** of the playlist's songs, spread
   evenly through it, so the same playlist asks about the same songs every run. Songs with no
-  artist are passed over. Each song asked about is one request to Last.fm.
+  artist are passed over. Each song asked about is one request to Last.fm, unless it was asked
+  about in the last seven days.
 - **Which songs it adds.** Last.fm's answers are ranked by how alike it says each track is to the
   songs asked about, added up across them. The modifier takes the best, up to **similar songs**,
   leaving out any the playlist already holds and any it has already taken.
@@ -61,7 +62,10 @@ similar:
 - **Nothing to make.** A playlist where no song has an artist, or where Last.fm knows none of the
   songs asked about, makes no playlist, and the log says why.
 
-The log ends with how many requests the run made.
+**Answers are kept** for seven days in the plugin's data in the config directory, for up to 5,000
+songs, so running the modifier again over the same playlists costs few requests. The log says, for
+each playlist, how many songs were answered from what was kept, and ends with how many requests
+the run made.
 
 ## Limits
 
@@ -69,7 +73,8 @@ The log ends with how many requests the run made.
   been reached, the plugin waits 10 seconds and tries again, up to three times a request and two
   minutes in all per run. Past that the run fails.
 - **The modifier's ceiling.** A run of the modifier makes at most 250 requests, across all its
-  playlists. Songs past that aren't asked about, and the log says how many. Last.fm's terms allow
+  playlists. Past that, only songs whose answers are kept are answered, and the log says how many
+  went unasked. Last.fm's terms allow
   50,000 requests a month: a run a day stays well inside them, but a schedule that runs the
   modifier every hour may not.
 - **A username Last.fm doesn't know** fails the input's run.
