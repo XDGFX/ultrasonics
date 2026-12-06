@@ -111,21 +111,26 @@ describe("the request ceiling", () => {
 	test("an answer from the cache doesn't count towards it, so a playlist too large for one run completes on the next", async () => {
 		const server = serve();
 		const configDir = tempConfigDir();
-		// Six playlists of fifty seeds each: 300 songs, 50 more than one run may ask about.
-		const many = Array.from({ length: 6 }, (_, index) => ({
+		// Playlists of fifty seeds each, holding 50 songs more than one run may ask about.
+		const seeds = 50;
+		const total = requestCeiling + seeds;
+		const many = Array.from({ length: total / seeds }, (_, index) => ({
 			name: `Mix ${index}`,
-			songs: numbered(300).slice(index * 50, (index + 1) * 50),
+			songs: numbered(total).slice(index * seeds, (index + 1) * seeds),
 		}));
 
-		const first = await findSimilar(server.apiBase, many, { seeds: 50 }, { configDir });
+		const first = await findSimilar(server.apiBase, many, { seeds }, { configDir });
 		expect(asked(server)).toHaveLength(requestCeiling);
-		expect(lines(first.logs, "warn")).toEqual([naming("Mix 5"), naming(requestCeiling, 50)]);
+		expect(lines(first.logs, "warn")).toEqual([
+			naming(`Mix ${many.length - 1}`),
+			naming(requestCeiling, seeds),
+		]);
 
-		const second = await findSimilar(server.apiBase, many, { seeds: 50 }, { configDir });
-		expect(asked(server)).toHaveLength(300);
-		expect(new Set(tracksAsked(server)).size).toBe(300);
+		const second = await findSimilar(server.apiBase, many, { seeds }, { configDir });
+		expect(asked(server)).toHaveLength(total);
+		expect(new Set(tracksAsked(server)).size).toBe(total);
 		expect(lines(second.logs, "warn")).toEqual([]);
-		expect(second.playlists).toHaveLength(6);
+		expect(second.playlists).toHaveLength(many.length);
 	});
 });
 
@@ -161,6 +166,26 @@ describe("a cache that can't serve", () => {
 		expect(asked(server)).toHaveLength(1);
 		expect(playlists.map((playlist) => playlist.name)).toEqual(["Gym (similar)"]);
 		expect(lines(logs, "warn")).toHaveLength(1);
+	});
+
+	test("a file that fails once open costs requests, not the run, and is warned of once", () => {
+		const configDir = tempConfigDir();
+		const warnings: string[] = [];
+		const log = {
+			debug() {},
+			info() {},
+			warn: (message: string) => warnings.push(message),
+			error() {},
+		};
+		const cache = SimilarCache.open(configDir, fakeClock().now, log);
+		const other = new Database(join(configDir, cacheFile));
+		other.run("DROP TABLE answers");
+		other.close();
+
+		expect(cache.get(trackKey("Cher", "Song 0"))).toBeUndefined();
+		cache.put(trackKey("Cher", "Song 0"), "unknown");
+		cache.close();
+		expect(warnings).toHaveLength(1);
 	});
 
 	test("a file that can't be opened at all leaves the run without a cache, and warns", async () => {

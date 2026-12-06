@@ -33,12 +33,17 @@ const layout = `
 const Tracks = z.array(SimilarTrack);
 
 /** A row's tracks, or `undefined` when they aren't what this version wrote. */
-function tracksOf(json: string): SimilarTrack[] | undefined {
+function parseTracks(json: string): SimilarTrack[] | undefined {
 	try {
 		return Tracks.safeParse(JSON.parse(json)).data;
 	} catch {
 		return undefined;
 	}
+}
+
+/** Whether `error` is SQLite's or the file system's, rather than a fault in this code. */
+function isStorageError(error: unknown): error is Error & { code: string } {
+	return error instanceof Error && typeof (error as { code?: unknown }).code === "string";
 }
 
 /** Whether `error` says the file isn't a usable SQLite database. */
@@ -57,10 +62,13 @@ function isDamaged(error: unknown): boolean {
 export class SimilarCache {
 	readonly #db: Database;
 	readonly #now: () => number;
+	readonly #log: Log;
+	#failed = false;
 
-	private constructor(db: Database, now: () => number) {
+	private constructor(db: Database, now: () => number, log: Log) {
 		this.#db = db;
 		this.#now = now;
+		this.#log = log;
 	}
 
 	/**
@@ -69,9 +77,9 @@ export class SimilarCache {
 	 * can't be opened at all leaves the run with a cache that lasts only as long as it does.
 	 */
 	static open(configDir: string, now: () => number, log: Log): SimilarCache {
-		mkdirSync(configDir, { recursive: true });
 		const path = join(configDir, cacheFile);
 		try {
+			mkdirSync(configDir, { recursive: true });
 			try {
 				return SimilarCache.#prepare(path, now, log);
 			} catch (error) {
@@ -83,7 +91,7 @@ export class SimilarCache {
 				return SimilarCache.#prepare(path, now, log);
 			}
 		} catch (error) {
-			if (!(error instanceof SQLiteError)) throw error;
+			if (!isStorageError(error)) throw error;
 			log.warn(
 				`The similar-songs cache ${path} can't be opened (${error.code}), so this run keeps its answers only until it ends.`,
 			);
@@ -113,9 +121,11 @@ export class SimilarCache {
 						.changes;
 				})
 				.immediate();
-			if (expired > 0)
-				log.debug(`Dropped ${expired} answers older than seven days from the cache.`);
-			return new SimilarCache(db, now);
+			if (expired > 0) {
+				const days = answerLifetimeMs / (24 * 60 * 60 * 1000);
+				log.debug(`Dropped ${expired} answers older than ${days} days from the cache.`);
+			}
+			return new SimilarCache(db, now, log);
 		} catch (error) {
 			db.close();
 			throw error;
@@ -124,35 +134,57 @@ export class SimilarCache {
 
 	/** The answer kept for `seed`, a `trackKey`, or `undefined` when there is none to serve. */
 	get(seed: string): Answer | undefined {
-		const row = this.#db
-			.query<{ tracks: string | null }, [string, number]>(
-				"SELECT tracks FROM answers WHERE seed = ? AND fetched_at >= ?",
-			)
-			.get(seed, this.#now() - answerLifetimeMs);
+		const row = this.#tolerate(() =>
+			this.#db
+				.query<{ tracks: string | null }, [string, number]>(
+					"SELECT tracks FROM answers WHERE seed = ? AND fetched_at >= ?",
+				)
+				.get(seed, this.#now() - answerLifetimeMs),
+		);
 		if (!row) return undefined;
-		return row.tracks === null ? "unknown" : tracksOf(row.tracks);
+		return row.tracks === null ? "unknown" : parseTracks(row.tracks);
 	}
 
 	/** Keeps `answer` for `seed`, dated now. */
 	put(seed: string, answer: Answer): void {
-		this.#db.run("INSERT OR REPLACE INTO answers (seed, fetched_at, tracks) VALUES (?, ?, ?)", [
-			seed,
-			this.#now(),
-			answer === "unknown" ? null : JSON.stringify(answer),
-		]);
+		this.#tolerate(() =>
+			this.#db.run("INSERT OR REPLACE INTO answers (seed, fetched_at, tracks) VALUES (?, ?, ?)", [
+				seed,
+				this.#now(),
+				answer === "unknown" ? null : JSON.stringify(answer),
+			]),
+		);
 	}
 
 	/** Drops the oldest answers past `cacheCapacity`, then closes the file. */
 	close(): void {
-		try {
+		this.#tolerate(() =>
 			this.#db.run(
 				`DELETE FROM answers WHERE rowid IN (
 					SELECT rowid FROM answers ORDER BY fetched_at DESC, rowid DESC LIMIT -1 OFFSET ?
 				)`,
 				[cacheCapacity],
-			);
-		} finally {
-			this.#db.close();
+			),
+		);
+		this.#db.close();
+	}
+
+	/**
+	 * Runs `use`, or gives `undefined` when the file fails under it: a cache that stops working
+	 * costs requests, never the run. The first failure is warned of, and the rest are not.
+	 */
+	#tolerate<T>(use: () => T): T | undefined {
+		try {
+			return use();
+		} catch (error) {
+			if (!isStorageError(error)) throw error;
+			if (!this.#failed) {
+				this.#failed = true;
+				this.#log.warn(
+					`The similar-songs cache failed (${error.code}), so this run asks Last.fm about the songs it can't read or keep.`,
+				);
+			}
+			return undefined;
 		}
 	}
 }
