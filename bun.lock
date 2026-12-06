@@ -171,6 +171,7 @@
       "name": "@ultrasonics/plugin-youtube",
       "version": "0.0.0",
       "dependencies": {
+        "@ultrasonics/matcher": "workspace:*",
         "@ultrasonics/plugin-sdk": "workspace:*",
         "zod": "4.6.7",
       },

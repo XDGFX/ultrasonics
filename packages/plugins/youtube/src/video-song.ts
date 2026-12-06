@@ -45,6 +45,17 @@ export function songOfVideo(video: Video): SongInput | undefined {
 	return isArtTrack(video) ? artTrackSong(video) : titledSong(video);
 }
 
+/**
+ * A search result as a song for the matcher, carrying its length whatever kind of video it is: one
+ * of 25 candidates, a long music video is refused so that the art track wins (spec #262, decision 7).
+ */
+export function candidateOfVideo(video: Video): SongInput | undefined {
+	const song = songOfVideo(video);
+	if (song === undefined || song.durationMs !== undefined) return song;
+	const durationMs = durationMsOf(video);
+	return durationMs === undefined ? song : { ...song, durationMs };
+}
+
 /** The words a bracketed decoration may be made of, and still be removed from a title. */
 const decorationWords = new Set([
 	"official",

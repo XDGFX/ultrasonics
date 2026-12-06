@@ -15,10 +15,14 @@ are documented, not recorded: none came from a live account.
   order. `DeletedVid1` and `PrivateVid1` are in no other fixture, so `videos.list` doesn't return
   them, as it doesn't a deleted or private video.
 - `videos.json`: a `videoListResponse` of every other video. The art tracks' descriptions follow
-  YouTube's `Provided to YouTube by` convention, which no page documents.
+  YouTube's `Provided to YouTube by` convention, which no page documents. The Daft Punk and Bonobo
+  videos are what the output's searches find: an art track and a music video of one song, a live
+  version, a cover and a ten-hour loop of another, and an art track and a music video that only
+  their kind tells apart.
 - `errors.json`: Google's error bodies, `{ error: { code, errors: [{ reason }] } }`, by reason.
 
 The fake makes one more playlist from the same shapes: 120 generated art tracks, for paging. It
-also takes the output's writes (`playlists.insert`, `playlistItems.insert` and `.delete`), answering
-from the `playlist` and `playlistItem` shapes, and counts the day's units at Google's costs so a
-test can run it out of quota.
+answers `search.list` from its own videos: those whose title and channel hold every word of `q`,
+in catalogue order. It also takes the output's writes (`playlists.insert`, `playlistItems.insert` and `.delete`), answering
+from the `playlist` and `playlistItem` shapes, and counts the day's searches and units at Google's
+costs so a test can run either out of quota.

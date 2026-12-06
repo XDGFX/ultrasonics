@@ -5,7 +5,7 @@ import type { QuotaBucket } from "./youtube-client.ts";
  * What the output lets itself spend in a Pacific day. 9,000 of the 10,000 units leaves 1,000 for
  * reads, the YouTube input's among them (spec #262, decision 3).
  */
-export const dailyCaps = { writeUnits: 9_000 } as const;
+export const dailyCaps = { searches: 100, writeUnits: 9_000 } as const;
 
 /** What one `playlists.insert`, `playlistItems.insert` or `playlistItems.delete` costs. */
 export const writeCost = 50;
@@ -26,9 +26,18 @@ export function quotaDay(ms: number): string {
 }
 
 interface QuotaRow {
+	searches: number;
 	write_units: number;
+	searches_exhausted: number;
 	units_exhausted: number;
 }
+
+const noSpending: QuotaRow = {
+	searches: 0,
+	write_units: 0,
+	searches_exhausted: 0,
+	units_exhausted: 0,
+};
 
 /**
  * The account's count of what the output spent today, kept in the store so every applet and every
@@ -68,6 +77,29 @@ export class QuotaLedger {
 			.immediate();
 	}
 
+	/**
+	 * Counts a search and answers `true`, when today has one left and Google has refused neither
+	 * bucket; answers `false` and counts nothing otherwise. A search is followed by a `videos.list`,
+	 * so once the units are gone nothing is searched either.
+	 */
+	reserveSearch(): boolean {
+		return this.#db
+			.transaction(() => {
+				const day = this.#day();
+				const row = this.#row(day);
+				if (row.searches_exhausted || row.units_exhausted || row.searches >= dailyCaps.searches) {
+					return false;
+				}
+				this.#db.run(
+					`INSERT INTO quota (day, searches) VALUES (?, 1)
+					ON CONFLICT (day) DO UPDATE SET searches = searches + 1`,
+					[day],
+				);
+				return true;
+			})
+			.immediate();
+	}
+
 	/** Records that Google refused a request for want of `bucket`'s quota, for the rest of today. */
 	exhaust(bucket: QuotaBucket): void {
 		const column = bucket === "search" ? "searches_exhausted" : "units_exhausted";
@@ -88,6 +120,11 @@ export class QuotaLedger {
 		return this.#row(this.#day()).write_units;
 	}
 
+	/** The searches counted today. */
+	searches(): number {
+		return this.#row(this.#day()).searches;
+	}
+
 	#day(): string {
 		return quotaDay(this.#now());
 	}
@@ -95,8 +132,10 @@ export class QuotaLedger {
 	#row(day: string): QuotaRow {
 		return (
 			this.#db
-				.query<QuotaRow, [string]>("SELECT write_units, units_exhausted FROM quota WHERE day = ?")
-				.get(day) ?? { write_units: 0, units_exhausted: 0 }
+				.query<QuotaRow, [string]>(
+					"SELECT searches, write_units, searches_exhausted, units_exhausted FROM quota WHERE day = ?",
+				)
+				.get(day) ?? noSpending
 		);
 	}
 }

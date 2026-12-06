@@ -1,10 +1,12 @@
 import type { Log, OutputResult, Playlist, PlaylistResult, Song } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
+import { type MatchCache, songKey } from "./match-cache.ts";
 import type { OutputSettings } from "./output-settings.ts";
 import type { LinksLocation } from "./playlist-links.ts";
 import { Targets } from "./playlist-target.ts";
 import { plural } from "./plural.ts";
 import { dailyCaps, type QuotaLedger, writeCost } from "./quota-ledger.ts";
+import { searchVideo } from "./video-search.ts";
 import { type YouTubeClient, YouTubeError } from "./youtube-client.ts";
 
 /** YouTube's longest playlist title and description, in characters. */
@@ -15,19 +17,24 @@ const descriptionLength = 5_000;
 const videoId = /^[A-Za-z0-9_-]{11}$/;
 
 /**
- * Why a song isn't in the playlist. `waiting` songs are written by a later run, once the quota
- * resets; the rest are not written at all this run.
+ * Why a song isn't in the playlist. `unsearched` and `waiting` songs are searched for and written
+ * by a later run, once the quota resets; the rest are not written at all this run.
  */
-type Miss = "no-video" | "repeat" | "gone" | "full" | "waiting";
+type Miss = "no-match" | "no-artist" | "repeat" | "gone" | "full" | "unsearched" | "waiting";
 
 /** How the per-playlist `warn` names each reason, in this order. */
 export const missWords: Record<Miss, string> = {
-	"no-video": "no YouTube video to write",
+	"no-match": "no match on YouTube",
+	"no-artist": "no artist to search by",
 	repeat: "a repeat",
 	gone: "a video YouTube no longer has",
 	full: "the playlist is full",
+	unsearched: "waiting for a search",
 	waiting: "waiting to be added",
 };
+
+/** Whether a later run may yet write the song. */
+const waits = (miss: Miss) => miss === "unsearched" || miss === "waiting";
 
 /** The reset line, said wherever songs wait. */
 export const resetsAt = "the quota resets at midnight Pacific time";
@@ -43,6 +50,7 @@ interface OutputCall {
 	client: YouTubeClient;
 	settings: OutputSettings;
 	ledger: QuotaLedger;
+	cache: MatchCache;
 	log: Log;
 }
 
@@ -70,6 +78,10 @@ export async function writePlaylists(
 			ledger.exhaust("units");
 		}
 	}
+	if (targets !== undefined) {
+		const keys = playlists.flatMap((each) => each.songs.flatMap((song) => cacheKey(song) ?? []));
+		await call.cache.refresh(call.client, ledger, keys, log);
+	}
 	const results: PlaylistResult[] = [];
 	for (const [position, playlist] of playlists.entries()) {
 		const outcome =
@@ -80,23 +92,28 @@ export async function writePlaylists(
 						message: `"${playlist.name}" has no songs`,
 					} as const)
 				: targets === undefined || ledger.unitsExhausted()
-					? waitingForQuota(call, playlist)
+					? await waitingForQuota(call, playlist)
 					: await writeOne(call, targets, playlist);
 		results.push({ ...outcome, playlist: position } as PlaylistResult);
 	}
+	const ofCap = (used: number, cap: number) =>
+		`${used.toLocaleString("en-GB")} of ${cap.toLocaleString("en-GB")}`;
 	log.info(
-		`YouTube write units used today: ${ledger.writeUnits().toLocaleString("en-GB")} of ${dailyCaps.writeUnits.toLocaleString("en-GB")}`,
+		`YouTube used today: ${ofCap(ledger.searches(), dailyCaps.searches)} searches, ${ofCap(ledger.writeUnits(), dailyCaps.writeUnits)} write units`,
 	);
 	return { playlists: results };
 }
 
-/** A playlist not started because Google has refused this day's units: every song waits. */
-function waitingForQuota(call: OutputCall, playlist: Playlist): Outcome {
+/**
+ * A playlist not started because Google has refused this day's units. Nothing is sent, so only
+ * the songs the cache answers are resolved; every song that could be written waits.
+ */
+async function waitingForQuota(call: OutputCall, playlist: Playlist): Promise<Outcome> {
 	const misses = new Map<number, Miss>();
-	const resolved = resolve(playlist.songs, misses);
+	const resolved = await resolve(call, playlist.songs, misses);
 	for (const song of resolved) misses.set(song.position, "waiting");
 	report(call.log, playlist, undefined, 0, misses);
-	return quotaExhausted(playlist, resolved.length);
+	return quotaExhausted(playlist, [...misses.values()].filter(waits).length);
 }
 
 function quotaExhausted(playlist: Playlist, waiting: number): Outcome {
@@ -112,27 +129,65 @@ function isUnitsQuota(error: unknown): boolean {
 	return error instanceof YouTubeError && error.code === "quota" && error.bucket === "units";
 }
 
-/** A song and the video it is written as. */
+/** A song and the video it is written as, with the cache key it was matched under, if any. */
 interface Resolved {
 	position: number;
 	videoId: string;
+	key?: string;
+}
+
+/** The song's own YouTube id, when it is one. */
+function ownVideo(song: Song): string | undefined {
+	const own = song.id.youtube;
+	return own !== undefined && videoId.test(own) ? own : undefined;
+}
+
+/** The key a song is cached and searched under, or `undefined` when it is neither. */
+function cacheKey(song: Song): string | undefined {
+	return ownVideo(song) === undefined && song.artists.length > 0 ? songKey(song) : undefined;
 }
 
 /**
- * Each song's video, or why it has none (spec #262, "Resolving a song", steps 1 and 5): a song
- * carrying its own YouTube id is that video, and a repeat within the playlist is written once.
+ * Each song's video, or why it has none (spec #262, "Resolving a song"): its own YouTube id, else
+ * the match cache, else one search, written to the cache at once. A song with no artists can't be
+ * matched by a search, and a repeat within the playlist is written once. A song the day's searches
+ * have no room for waits.
  */
-function resolve(songs: readonly Song[], misses: Map<number, Miss>): Resolved[] {
+async function resolve(
+	call: OutputCall,
+	songs: readonly Song[],
+	misses: Map<number, Miss>,
+): Promise<Resolved[]> {
 	const resolved: Resolved[] = [];
 	const seen = new Set<string>();
 	for (const [position, song] of songs.entries()) {
-		const own = song.id.youtube;
-		if (own === undefined || !videoId.test(own)) misses.set(position, "no-video");
-		else if (seen.has(own)) misses.set(position, "repeat");
-		else resolved.push({ position, videoId: own });
-		if (own !== undefined) seen.add(own);
+		const found = await find(call, song);
+		if ("miss" in found) misses.set(position, found.miss);
+		else if (seen.has(found.videoId)) misses.set(position, "repeat");
+		else resolved.push({ position, ...found });
+		if ("videoId" in found) seen.add(found.videoId);
 	}
 	return resolved;
+}
+
+/** One song's video, with the key it was cached under, or why it has none. */
+async function find(
+	call: OutputCall,
+	song: Song,
+): Promise<{ videoId: string; key?: string } | { miss: Miss }> {
+	const own = ownVideo(song);
+	if (own !== undefined) return { videoId: own };
+	const key = cacheKey(song);
+	if (key === undefined) return { miss: "no-artist" };
+	let found = call.cache.lookup(key);
+	if (found === undefined && !call.cache.unanswered(key)) {
+		found = await searchVideo(call.client, call.ledger, song, call.log);
+		if (found === undefined) call.cache.leaveUnanswered(key);
+		else call.cache.remember(key, found);
+	}
+	if (found === undefined) return { miss: "unsearched" };
+	if (found === null) return { miss: "no-match" };
+	return { videoId: found, key };
 }
 
 async function writeOne(call: OutputCall, targets: Targets, playlist: Playlist): Promise<Outcome> {
@@ -144,7 +199,7 @@ async function writeOne(call: OutputCall, targets: Targets, playlist: Playlist):
 		return { status: "skipped", code: "ambiguous-playlist", message };
 	}
 	const misses = new Map<number, Miss>();
-	const resolved = resolve(playlist.songs, misses);
+	let resolved: Resolved[] = [];
 	let playlistId = target.kind === "existing" ? target.id : undefined;
 	/** The playlist's items by video, as read and then as written. */
 	const held = new Map<string, string[]>();
@@ -153,7 +208,9 @@ async function writeOne(call: OutputCall, targets: Targets, playlist: Playlist):
 	const isIn = (song: Resolved) => !misses.has(song.position) && held.has(song.videoId);
 
 	try {
-		if (playlistId !== undefined) {
+		resolved = await resolve(call, playlist.songs, misses);
+		// A search may have spent the day's last units, after which nothing more is sent.
+		if (playlistId !== undefined && !ledger.unitsExhausted()) {
 			for (const raw of await client.all("/playlistItems", {
 				part: "contentDetails",
 				playlistId,
@@ -169,11 +226,13 @@ async function writeOne(call: OutputCall, targets: Targets, playlist: Playlist):
 		}
 		if (playlistId !== undefined) {
 			await add(call, playlistId, resolved, held, hold, misses);
-			const waits = resolved.some((song) => !isIn(song) && !misses.has(song.position));
+			const pending =
+				[...misses.values()].some(waits) ||
+				resolved.some((song) => !isIn(song) && !misses.has(song.position));
 			if (
 				settings.existing === "update" &&
 				target.kind === "existing" &&
-				!waits &&
+				!pending &&
 				resolved.some(isIn)
 			) {
 				await remove(call, resolved, held);
@@ -187,7 +246,7 @@ async function writeOne(call: OutputCall, targets: Targets, playlist: Playlist):
 	for (const song of resolved)
 		if (!isIn(song) && !misses.has(song.position)) misses.set(song.position, "waiting");
 	const inPlaylist = resolved.filter(isIn).length;
-	const waiting = [...misses.values()].filter((miss) => miss === "waiting").length;
+	const waiting = [...misses.values()].filter(waits).length;
 	if (target.kind === "existing") await targets.link(playlist, target.id);
 	report(
 		log,
@@ -239,6 +298,8 @@ async function add(
 			if (!(error instanceof YouTubeError)) throw error;
 			if (error.status === 404 && error.reason === "videoNotFound") {
 				misses.set(song.position, "gone");
+				// So the next run searches for the song again.
+				if (song.key !== undefined) call.cache.forget(song.key, song.videoId);
 			} else if (error.status === 409 && error.reason === "videoAlreadyInPlaylist") {
 				hold(song.videoId);
 			} else if (error.status === 403 && error.reason === "playlistContainsMaximumNumberOfVideos") {
@@ -322,7 +383,7 @@ function report(
 			`${misses.size} of ${plural(total, "song", "songs")} in "${playlist.name}" didn't reach YouTube: ${counts.join(", ")}`,
 		);
 	}
-	const waiting = [...misses.values()].filter((miss) => miss === "waiting").length;
+	const waiting = [...misses.values()].filter(waits).length;
 	const where =
 		name === undefined
 			? "YouTube"

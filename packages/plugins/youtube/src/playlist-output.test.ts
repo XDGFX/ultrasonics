@@ -1,154 +1,45 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { LogEntry } from "@ultrasonics/plugin-sdk";
 import {
-	createRunContext,
-	type LogEntry,
-	type OutputResult,
-	type PlaylistInput,
-	type Plugin,
-	RunPayload,
-	type SongDictInput,
-	type SongInput,
-} from "@ultrasonics/plugin-sdk";
-import {
-	type FakeYouTube,
 	fakeToken,
 	goneVideoId,
 	googleError,
 	on,
 	playlistIds,
-	type RecordedRequest,
-	type Route,
-	startFakeYouTube,
 	times,
 } from "../test/fake-youtube.ts";
-import { createYouTubePlugin } from "./index.ts";
+import {
+	addedTo,
+	addedVideos,
+	adds,
+	clock,
+	creates,
+	day,
+	deletes,
+	dict,
+	env,
+	lines,
+	linksFile,
+	newId,
+	newIds,
+	own,
+	playlist,
+	runOutput,
+	serve,
+	setUp,
+	tearDown,
+	writes,
+} from "../test/output-run.ts";
 import { missWords, resetsAt } from "./playlist-output.ts";
 import { dailyCaps, writeCost } from "./quota-ledger.ts";
 import { STORE_FILE, STORE_VERSION } from "./store.ts";
 import { rateLimit } from "./youtube-client.ts";
 
-let fake: FakeYouTube | undefined;
-/** The plugin's config directory; every run in one test shares it, as one install's runs do. */
-let configDir: string;
-/** Noon on 7 December 2026, Pacific time. */
-const noon = Date.UTC(2026, 11, 7, 20);
-const clock = { now: noon };
-const day = 24 * 3600 * 1000;
-
-beforeEach(() => {
-	configDir = mkdtempSync(join(tmpdir(), "ultrasonics-youtube-test-"));
-	clock.now = noon;
-});
-afterEach(async () => {
-	await fake?.stop();
-	fake = undefined;
-	rmSync(configDir, { recursive: true, force: true });
-});
-
-function serve(...routes: Route[]): FakeYouTube {
-	fake = startFakeYouTube(routes);
-	return fake;
-}
-
-interface Run {
-	result: OutputResult;
-	logs: LogEntry[];
-}
-
-interface RunOptions {
-	appletId?: string;
-	token?: string;
-	sleep?: (ms: number) => Promise<void>;
-	/** Collects the log lines here, so a run that throws still shows them. */
-	logs?: LogEntry[];
-}
-
-/** Runs the `outputs` handler through the SDK harness, as the runner would. */
-async function runOutput(
-	server: FakeYouTube,
-	songs: SongDictInput,
-	instance: Record<string, unknown> = {},
-	options: RunOptions = {},
-): Promise<Run> {
-	const plugin: Plugin = createYouTubePlugin({
-		apiBase: server.apiBase,
-		now: () => clock.now,
-		...(options.sleep ? { sleep: options.sleep } : {}),
-	});
-	const logs = options.logs ?? [];
-	const payload = RunPayload.parse({
-		component: "outputs",
-		appletId: options.appletId ?? "applet",
-		runId: "run",
-		deadlineMs: clock.now + 60_000,
-		configDir,
-		persistent: {},
-		instance: plugin.instanceSettings.outputs?.parse(instance),
-		songs,
-	});
-	const context = createRunContext(
-		payload,
-		{
-			credentials: async () => ({ accessToken: options.token ?? fakeToken }),
-			log: (entry) => logs.push(entry),
-		},
-		{ declaresAuth: true },
-	);
-	const result = await plugin.run.outputs?.(context);
-	if (result === undefined) throw new Error("youtube has no outputs handler");
-	return { result, logs };
-}
-
-/** A song that carries its own YouTube id. */
-const own = (videoId: string): SongInput => ({
-	title: `Song ${videoId}`,
-	artists: ["Someone"],
-	id: { youtube: videoId },
-});
-/** A well-formed video id the fake takes, though its catalogue lacks it. */
-const newId = (index: number, prefix = "N") => `${prefix}${String(index).padStart(10, "0")}`;
-const newIds = (count: number, prefix = "N") =>
-	Array.from({ length: count }, (_, index) => newId(index, prefix));
-
-const playlist = (
-	name: string,
-	songs: SongInput[],
-	id: Record<string, string> = {},
-	extra: Partial<PlaylistInput> = {},
-): PlaylistInput => ({ name, songs, id, ...extra });
-const dict = (...playlists: PlaylistInput[]): SongDictInput => ({ playlists });
-
-const lines = (logs: LogEntry[], level: LogEntry["level"]) =>
-	logs.filter((entry) => entry.level === level).map((entry) => entry.message);
-
-const writes = (server: FakeYouTube): RecordedRequest[] =>
-	server.requests.filter((request) => request.method !== "GET");
-const creates = (server: FakeYouTube) =>
-	server.requests.filter((request) => request.method === "POST" && request.path === "/playlists");
-const adds = (server: FakeYouTube) =>
-	server.requests.filter(
-		(request) => request.method === "POST" && request.path === "/playlistItems",
-	);
-const deletes = (server: FakeYouTube) =>
-	server.requests.filter((request) => request.method === "DELETE");
-/** The video each add asked for, in order. */
-const addedVideos = (server: FakeYouTube) =>
-	adds(server).map(
-		(request) =>
-			(request.body as { snippet: { resourceId: { videoId: string } } }).snippet.resourceId.videoId,
-	);
-const addedTo = (server: FakeYouTube) =>
-	adds(server).map(
-		(request) => (request.body as { snippet: { playlistId: string } }).snippet.playlistId,
-	);
-const linksFile = (appletId = "applet") =>
-	JSON.parse(
-		readFileSync(join(configDir, "playlist-links", `applet-${appletId}.json`), "utf8"),
-	) as Record<string, string>;
+beforeEach(setUp);
+afterEach(tearDown);
 
 describe("the target playlist", () => {
 	test("is the source's own YouTube playlist when the user owns it, whatever it is called", async () => {
@@ -355,22 +246,17 @@ describe("writing", () => {
 });
 
 describe("songs", () => {
-	test("one carrying an 11-character YouTube id is written; a repeat and any other song are unmatched", async () => {
+	test("one carrying an 11-character YouTube id is written with no search; a repeat is unmatched, and a malformed id is searched for", async () => {
 		const server = serve();
 		const { result } = await runOutput(
 			server,
-			dict(
-				playlist("Road trip", [
-					own("ArtTrack001"),
-					{ title: "No id", artists: ["Nobody"] },
-					own("ArtTrack001"),
-					own("TooShort"),
-				]),
-			),
+			dict(playlist("Road trip", [own("ArtTrack001"), own("ArtTrack001"), own("TooShort")])),
 		);
-		expect(result.playlists).toEqual([{ playlist: 0, status: "written", unmatched: [1, 2, 3] }]);
+		expect(result.playlists).toEqual([{ playlist: 0, status: "written", unmatched: [1, 2] }]);
 		expect(addedVideos(server)).toEqual(["ArtTrack001"]);
-		expect(server.requests.some((request) => request.path === "/search")).toBe(false);
+		expect(
+			server.requests.filter((request) => request.path === "/search").map((r) => r.query.get("q")),
+		).toEqual(["Someone Song TooShort"]);
 	});
 });
 
@@ -396,7 +282,7 @@ describe("results", () => {
 		expect(lines(logs, "warn")).toHaveLength(1);
 	});
 
-	test("each playlist logs one warning by reason and one count; each run logs the day's write units", async () => {
+	test("each playlist logs one warning by reason and one count; each run logs the day's searches and write units", async () => {
 		const server = serve();
 		const fresh = newId(0);
 		const { logs } = await runOutput(
@@ -406,11 +292,12 @@ describe("results", () => {
 		const [warning, ...moreWarnings] = lines(logs, "warn");
 		expect(moreWarnings).toEqual([]);
 		expect(warning).toContain(`1 ${missWords.repeat}`);
-		expect(warning).toContain(`1 ${missWords["no-video"]}`);
+		expect(warning).toContain(`1 ${missWords["no-match"]}`);
 		const info = lines(logs, "info");
 		expect(info).toHaveLength(2);
 		expect(info[0]).toMatch(/^1 of 3 songs/);
-		expect(info[1]).toContain(String(writeCost));
+		expect(info[1]).toContain(`1 of ${dailyCaps.searches}`);
+		expect(info[1]).toContain(`${writeCost} of`);
 	});
 });
 
@@ -482,7 +369,7 @@ describe("the quota", () => {
 		const server = serve((request) => {
 			if (refused || request.method !== "POST") return undefined;
 			// Another applet of the account, sharing the store, is told the units are gone.
-			const db = new Database(join(configDir, STORE_FILE));
+			const db = new Database(join(env.configDir, STORE_FILE));
 			db.run("UPDATE quota SET units_exhausted = 1");
 			db.close();
 			refused = true;
@@ -542,13 +429,13 @@ describe("the quota", () => {
 		const server = serve();
 		server.quota.units = 0;
 		const songs = dict(
-			playlist("Road trip", [own("ArtTrack001"), { title: "No id", artists: ["Nobody"] }]),
+			playlist("Road trip", [own("ArtTrack001"), { title: "No artist", artists: [] }]),
 		);
 		await runOutput(server, songs);
 		const { logs } = await runOutput(server, songs);
 		const [warning] = lines(logs, "warn");
 		expect(warning).toContain(`1 ${missWords.waiting}`);
-		expect(warning).toContain(`1 ${missWords["no-video"]}`);
+		expect(warning).toContain(`1 ${missWords["no-artist"]}`);
 	});
 
 	test("a long sync carries on each day from what the playlist holds, writing nothing twice", async () => {
@@ -624,10 +511,14 @@ describe("errors", () => {
 				() => googleError("backendError"),
 				(r) => r.method === "POST",
 			),
+			on("/search", () => googleError("backendError")),
 		);
 		const { result } = await runOutput(
 			server,
-			dict(playlist("Road trip", [own("ArtTrack001")]), playlist("New", [own("ArtTrack002")])),
+			dict(
+				playlist("Road trip", [own("ArtTrack001")]),
+				playlist("New", [own("ArtTrack002"), { title: "Digital Love", artists: ["Daft Punk"] }]),
+			),
 			{},
 			{ logs },
 		);
@@ -637,6 +528,7 @@ describe("errors", () => {
 			JSON.stringify(result),
 		].join("\n");
 		expect(seen).toContain("backendError");
+		expect(seen).toContain("/search?");
 		expect(seen).not.toContain(fakeToken);
 	});
 });
@@ -647,7 +539,7 @@ describe("the store", () => {
 		await runOutput(server, dict(playlist("Road trip", [own("ArtTrack001")])));
 		clock.now += day;
 		await runOutput(server, dict(playlist("Road trip", [own("ArtTrack002")])));
-		const db = new Database(join(configDir, STORE_FILE), { readonly: true });
+		const db = new Database(join(env.configDir, STORE_FILE), { readonly: true });
 		try {
 			expect(
 				db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version,
@@ -662,14 +554,14 @@ describe("the store", () => {
 
 	test("a file that can't be read is moved aside with a warning, and the run goes on", async () => {
 		const server = serve();
-		writeFileSync(join(configDir, STORE_FILE), "not a database, just bytes ".repeat(100));
+		writeFileSync(join(env.configDir, STORE_FILE), "not a database, just bytes ".repeat(100));
 		const { result, logs } = await runOutput(
 			server,
 			dict(playlist("Road trip", [own("ArtTrack001")])),
 		);
 		expect(result.playlists[0]).toMatchObject({ status: "written" });
 		expect(lines(logs, "warn")).toHaveLength(1);
-		const files = readdirSync(configDir);
+		const files = readdirSync(env.configDir);
 		expect(files).toContain(STORE_FILE);
 		expect(files.filter((file) => file.startsWith(`${STORE_FILE}.`)).length).toBeGreaterThan(0);
 	});
