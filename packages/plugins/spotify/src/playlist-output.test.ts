@@ -614,7 +614,7 @@ describe("matching", () => {
 		expect(server.playlist(playlistIds.gym)).toEqual([midnightCity.album]);
 	});
 
-	test("the matcher may refuse every track an ISRC found", async () => {
+	test("the matcher may refuse every track an ISRC found, and the song is searched for no further", async () => {
 		const server = serve();
 		// A wrong ISRC: the track it names is minutes shorter than the song.
 		const song = { title: "One", artists: ["Band A"], isrc: "USAAA1000001", durationMs: 900_000 };
@@ -622,6 +622,7 @@ describe("matching", () => {
 
 		expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [0] });
 		expect(server.playlist(playlistIds.gym)).toEqual([ids.two]);
+		expect(queries(server)).toEqual(["isrc:USAAA1000001"]);
 	});
 
 	test("a song with no ISRC is searched for by its title and first artist", async () => {
@@ -649,7 +650,7 @@ describe("matching", () => {
 			{ title: "Strobe (feat. A Guest)", artists: ["deadmau5"] },
 			{ title: "One - 2011 Remaster", artists: ["Band A"] },
 			{ title: "Three [Remastered]", artists: ["Band C"] },
-			{ title: "Two: Reprise", artists: ["Band B"] },
+			{ title: "Blade Runner: End Titles - Remastered", artists: ["Vangelis"] },
 		];
 		await runOutput(server, playlist("Gym", songs));
 
@@ -660,11 +661,15 @@ describe("matching", () => {
 			"track:One artist:Band A",
 			"track:Three [Remastered] artist:Band C",
 			"track:Three artist:Band C",
-			"track:Two: Reprise artist:Band B",
-			"track:Two artist:Band B",
+			"track:Blade Runner: End Titles - Remastered artist:Vangelis",
+			"track:Blade Runner artist:Vangelis",
 		]);
-		// Whether a reprise is the song is the matcher's to say; the first three it takes.
-		expect(server.playlist(playlistIds.gym).slice(0, 3)).toEqual([ids.strobe, ids.one, ids.three]);
+		expect(server.playlist(playlistIds.gym)).toEqual([
+			ids.strobe,
+			ids.one,
+			ids.three,
+			"7BladeRunnerEndTitles1",
+		]);
 	});
 
 	test("a title and artist search Spotify rejects leaves that song unmatched, with no further search for it", async () => {
@@ -677,10 +682,11 @@ describe("matching", () => {
 			{ title: "One - Live", artists: ["Band A"] },
 			{ title: "Two", artists: ["Band B"] },
 		];
-		const { result } = await runOutput(server, playlist("Gym", songs));
+		const { result, logs } = await runOutput(server, playlist("Gym", songs));
 
 		expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [0] });
 		expect(queries(server)).toEqual(["track:One - Live artist:Band A", "track:Two artist:Band B"]);
+		expect(lines(logs, "debug")).toEqual([expect.stringContaining("400")]);
 	});
 
 	test("a title with nothing to cut is searched for once", async () => {
@@ -690,19 +696,25 @@ describe("matching", () => {
 		expect(queries(server)).toEqual(["track:Not on Spotify artist:Nobody"]);
 	});
 
-	test("a filter that would be blank is left out: a title cut to nothing, an artist the song lacks", async () => {
+	test("no search is sent with a blank filter: a title cut to nothing, a title of quotes, a song with no artist", async () => {
 		const server = serve();
 		const songs = [
 			{ title: "(Not) on Spotify", artists: ["Nobody"] },
-			{ title: "Not on Spotify", artists: [] },
 			{ title: "“”", artists: ["Nobody"] },
+			{ title: "Not on Spotify", artists: [] },
 		];
 		await runOutput(server, playlist("Gym", songs));
 
-		expect(queries(server)).toEqual([
-			"track:(Not) on Spotify artist:Nobody",
-			"track:Not on Spotify",
-		]);
+		expect(queries(server)).toEqual(["track:(Not) on Spotify artist:Nobody"]);
+	});
+
+	test("the matcher chooses among the tracks a title and artist found, not the search's order", async () => {
+		const server = serve();
+		// The single comes first in the search, and the song names the album.
+		const song = { title: "Midnight City", artists: ["M83"], album: "Hurry Up, We're Dreaming" };
+		await runOutput(server, playlist("Gym", [song]));
+
+		expect(server.playlist(playlistIds.gym)).toEqual([midnightCity.album]);
 	});
 
 	test("curly quotes are stripped and a curly apostrophe made straight, so “Heroes” and Let’s Dance match (v1 #56)", async () => {
@@ -720,11 +732,18 @@ describe("matching", () => {
 
 	test("a straight quote never reaches Spotify, in a title or an artist, so an unbalanced one is no 400", async () => {
 		const server = serve();
-		const song = { title: '"Heroes', artists: ['David "Bowie'] };
-		const { logs } = await runOutput(server, playlist("Gym", [song]));
+		// One quote to a search, which the fake answers 400.
+		const songs = [
+			{ title: '"Heroes', artists: ["David Bowie"] },
+			{ title: "Let's Dance", artists: ['David "Bowie'] },
+		];
+		const { logs } = await runOutput(server, playlist("Gym", songs));
 
-		expect(queries(server)).toEqual(["track:Heroes artist:David Bowie"]);
-		expect(server.playlist(playlistIds.gym)).toEqual([bowie.heroes]);
+		expect(queries(server)).toEqual([
+			"track:Heroes artist:David Bowie",
+			"track:Let's Dance artist:David Bowie",
+		]);
+		expect(server.playlist(playlistIds.gym)).toEqual([bowie.heroes, bowie.letsDance]);
 		expect(lines(logs, "debug")).toEqual([]);
 	});
 
@@ -740,9 +759,9 @@ describe("matching", () => {
 			"track:Blade Runner: End Titles artist:Vangelis",
 			"track:Jóga artist:Björk",
 		]);
-		expect(searches(server).map((request) => request.url.split("&q=")[1])).toEqual([
-			"track%3ABlade+Runner%3A+End+Titles+artist%3AVangelis",
-			"track%3AJ%C3%B3ga+artist%3ABj%C3%B6rk",
+		expect(searches(server).map((request) => request.url)).toEqual([
+			expect.stringContaining("q=track%3ABlade+Runner%3A+End+Titles+artist%3AVangelis"),
+			expect.stringContaining("q=track%3AJ%C3%B3ga+artist%3ABj%C3%B6rk"),
 		]);
 		expect(server.playlist(playlistIds.gym)).toEqual([
 			"7BladeRunnerEndTitles1",
