@@ -9,7 +9,8 @@ import {
 } from "../test/fake-tidal.ts";
 import { isrcsPerLookup, TidalClient } from "./tidal-client.ts";
 
-// The ISRC lookup is the client's own seam until the output (spec #265) matches through it.
+// What the output can't see of the lookup: the songs it maps and the limit it enforces. Its
+// refusals are the output's to test (`playlist-output.test.ts`).
 
 let fake: FakeTidal | undefined;
 afterEach(async () => {
@@ -56,21 +57,6 @@ describe("the ISRC lookup", () => {
 		expect(request?.query.get("filter[isrc]")).toBe(`${known.join(",")},ZZZZZ0000000`);
 		expect(request?.query.get("countryCode")).toBe(fakeCountry);
 		expect(request?.query.get("include")).toBe("artists,albums");
-	});
-
-	for (const answer of ["refused-403", "refused-404"] as const) {
-		test(`reports the lookup unavailable when Tidal refuses it (${answer})`, async () => {
-			const { client } = clientFor({ isrcLookup: answer });
-			expect(await client.lookUpIsrcs(known, fakeCountry)).toEqual({
-				available: false,
-				status: answer === "refused-403" ? 403 : 404,
-			});
-		});
-	}
-
-	test("returns no songs, without throwing, when Tidal answers with empty data", async () => {
-		const { client } = clientFor({ isrcLookup: "empty-200" });
-		expect(await client.lookUpIsrcs(known, fakeCountry)).toEqual({ available: true, songs: [] });
 	});
 
 	test("sends at most twenty ISRCs a request", async () => {

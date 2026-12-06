@@ -87,7 +87,7 @@ const pathsOf = (server: FakeTidal) => server.requests.map((request) => request.
 test("declares the tidal service through oauth2-pkce, with every scope it will use", () => {
 	const plugin: Plugin = createTidalPlugin({ apiBase: "http://unused.invalid" });
 	expect(plugin.name).toBe("tidal");
-	expect(plugin.components).toContain("inputs");
+	expect(plugin.components).toEqual(expect.arrayContaining(["inputs", "outputs"]));
 	expect(plugin.auth).toMatchObject({
 		service: "tidal",
 		flow: "oauth2-pkce",

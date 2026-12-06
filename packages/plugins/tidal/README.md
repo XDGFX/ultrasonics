@@ -1,7 +1,7 @@
 # Tidal
 
-Reads playlists from your Tidal account: your own and collaborative playlists, playlists you choose
-by link, and your favourite tracks.
+Reads and writes playlists on your Tidal account: your own and collaborative playlists, playlists
+you choose by link, and your favourite tracks.
 
 Before you can connect, you register a Tidal app of your own, which is free. Read Tidal's terms
 first: see [Tidal's terms](#tidal-s-terms).
@@ -79,9 +79,50 @@ release date, length, whether it is explicit, its ISRC and its Tidal ID. A track
 someone else), named in the log; and, within a playlist, videos, unavailable tracks and tracks with
 no title, summed up once per playlist.
 
+## Output
+
+The output writes each playlist it receives to a playlist on your Tidal account.
+
+**Which Tidal playlist.** Only playlists you created or collaborate on are ever written to. For
+each source playlist, the first of these that exists:
+
+1. its own Tidal playlist, when it was read from Tidal: it is written back to itself, whatever it is
+   called now;
+2. the Tidal playlist this applet wrote it to before, so renaming either one keeps writing to the
+   same playlist;
+3. your playlist with exactly its name, spaces at either end aside. Two or more with that name and
+   the playlist is skipped, since the output can't tell which is meant;
+4. a new playlist with its name and description, unlisted or public as **new playlists** says.
+
+Two source playlists with the same name, neither written before, get one Tidal playlist each, and
+the log warns that two playlists now share the name. From then on each keeps to its own.
+
+**New playlists** are unlisted unless you choose public. Tidal can't create a private playlist:
+anyone who has an unlisted playlist's link can open it.
+
+**Existing playlists:**
+
+- **append**, the default, adds the matched tracks the playlist doesn't already hold, at the end.
+- **update** makes the playlist hold exactly the matched tracks, in the source's order, removing
+  the rest. It adds the new tracks before it removes any old ones, so a run that fails part-way
+  leaves every track the playlist had. A playlist that hasn't changed isn't touched.
+
+A playlist's description and visibility are set only when the output creates it, so the ones you
+set on Tidal stay.
+
+**Matching.** A song read from Tidal is written as the same track. A song from elsewhere with an
+ISRC is looked up by it, if Tidal lets your app do so, and ultrasonics' matcher checks the track
+found. A song with no match is listed as unmatched in the run, and a track two songs of one
+playlist both match is written once. A track Tidal no longer offers is listed as unmatched too.
+
+A playlist with no matched songs is skipped, and nothing is created for it.
+
 ## Limits
 
 - **Rate limits.** Tidal doesn't publish its rate limits. When Tidal asks the plugin to slow down,
   it waits as long as Tidal says, or five seconds, and tries again, up to three times a request.
   Past 15 minutes of waiting in one run, the run fails; running it again later usually works.
 - Tidal reads about 20 items a request, so a large playlist takes a while to read.
+- **Looking up by ISRC.** Tidal may not let an app like yours look tracks up by ISRC. When it
+  refuses, the log says so once, and songs that weren't read from Tidal can't be matched.
+- A write Tidal refuses fails that playlist only; the output moves on to the next.

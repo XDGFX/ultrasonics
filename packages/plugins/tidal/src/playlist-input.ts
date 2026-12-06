@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { accountCountry, ownedAndCollaborative, PlaylistResource } from "./account.ts";
 import { type InputSettings, listEntries, playlistIdOf } from "./input-settings.ts";
+import { plural } from "./plural.ts";
 import { type Pages, type TidalClient, TidalError } from "./tidal-client.ts";
 import { includedIndex, mapTrack, TrackResource } from "./track.ts";
 
@@ -150,8 +151,6 @@ function playlistOf(playlist: Omit<PlaylistInput, "songs">, pages: Pages, log: L
 	log.info(`Read "${playlist.name}": ${plural(songs.length, "song", "songs")}`);
 	return { ...playlist, songs };
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function tallyWarning(playlist: string, tally: Tally): string | undefined {
 	const skipped = tally.videos + tally.unavailable + tally.untitled;
