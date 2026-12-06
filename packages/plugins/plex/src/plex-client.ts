@@ -15,7 +15,8 @@ const clientIdentifier = "ultrasonics-plex-plugin";
 
 /**
  * The fields of ADR-0013 §1's Plex grant. A regex, not `.url()`: a string format can't be rendered
- * (ADR-0019).
+ * (ADR-0019). Any http(s) address is allowed, LAN and loopback included (#168), so the client
+ * treats what answers as untrusted; the hosted tier must block internal addresses first (#135).
  */
 export const grantFields = z.object({
 	serverUrl: withMeta(z.string().regex(/^https?:\/\/\S+$/), {

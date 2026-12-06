@@ -1,4 +1,6 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitepress";
+import { pluginSidebar } from "../src/sidebar.ts";
 
 // The repository's GitHub Pages path, which never changes because a published URL is kept.
 const base = "/ultrasonics/";
@@ -36,7 +38,11 @@ export default defineConfig({
 			},
 			{
 				text: "plugins",
-				items: [{ text: "plugins", link: "/plugins/" }],
+				// `build` and `dev` run `generate` first, so the pages are there to read.
+				items: [
+					{ text: "plugins", link: "/plugins/" },
+					...pluginSidebar(fileURLToPath(new URL("../pages/plugins", import.meta.url))),
+				],
 			},
 			{
 				text: "coming from v1",

@@ -61,3 +61,9 @@ body {
 .vp-doc div[class*="language-"] {
 	border-radius: 4px;
 }
+
+/* A narrow screen would squeeze a settings table's description to a few letters a line, so the
+   table scrolls sideways instead. */
+.vp-doc table:has(th:nth-child(4)) td:last-child {
+	min-width: 16em;
+}
