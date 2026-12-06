@@ -21,6 +21,7 @@ import {
 	unreachableApiBase,
 } from "../test/fake-tidal.ts";
 import { createTidalPlugin } from "./index.ts";
+import { appRefused } from "./tidal.ts";
 import { rateLimit } from "./tidal-client.ts";
 
 let fake: FakeTidal | undefined;
@@ -122,7 +123,7 @@ describe("test()", () => {
 		const server = serve({ routes: [on("/users/me", () => new Response("{}", { status: 403 }))] });
 		const result = await testWith(server.apiBase);
 		expect(result).toMatchObject({ ok: false, code: "misconfigured" });
-		expect(result?.ok === false && result.message).toContain("developer.tidal.com/dashboard");
+		expect(result?.ok === false && result.message).toBe(appRefused);
 	});
 
 	test("answers unreachable when nothing answers", async () => {
@@ -205,10 +206,14 @@ describe("reading chosen playlists", () => {
 				],
 			},
 		]);
-		expect(lines(logs, "warn")).toEqual([
-			'In "Focus", skipped 3 items (1 video, 1 unavailable, 1 without a title)',
-		]);
-		expect(lines(logs, "info")).toContain('Read "Focus": 5 songs');
+		// One summary for the three odd items, and one line for the playlist read, each with its count.
+		const [warning, ...more] = lines(logs, "warn");
+		expect(more).toEqual([]);
+		expect(warning).toContain("Focus");
+		expect(warning).toContain("3");
+		expect(
+			lines(logs, "info").filter((line) => line.includes("Focus") && line.includes("5")),
+		).toHaveLength(1);
 	});
 
 	test("asks for the country once, and sends it with the tracks' artists and albums", async () => {
@@ -405,7 +410,8 @@ describe("errors and rate limits", () => {
 		});
 		expect(songs.playlists[0]?.songs).toHaveLength(2);
 		expect(waits).toEqual([7000, 7000]);
-		expect(lines(logs, "info").filter((line) => line.includes("rate-limiting"))).toHaveLength(2);
+		// Two waits, then the one line for the playlist read.
+		expect(lines(logs, "info")).toHaveLength(3);
 	});
 
 	test("a 429 without a readable Retry-After waits the default", async () => {

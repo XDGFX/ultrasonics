@@ -27,6 +27,7 @@ runConformance(createTidalPlugin({ apiBase: server.apiBase }), {
 				{ source: "chosen", playlists: "https://tidal.com/album/12345" },
 				{ source: "chosen", playlists: "https://example.com/playlist/abc" },
 				{ source: "chosen", playlists: "focus playlist" },
+				{ source: "chosen", playlists: "https://tidal.com/playlist/%E0" },
 				{ source: "followed" },
 				{ source: "favourites", name: "" },
 			],

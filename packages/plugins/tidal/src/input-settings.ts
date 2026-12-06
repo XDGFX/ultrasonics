@@ -27,7 +27,12 @@ export function playlistIdOf(entry: string): string | undefined {
 	}
 	if (url.protocol !== "https:" || !linkHosts.has(url.hostname)) return undefined;
 	const id = /\/playlist\/([^/]+)\/?$/.exec(url.pathname)?.[1];
-	return id === undefined ? undefined : decodeURIComponent(id);
+	if (id === undefined) return undefined;
+	try {
+		return decodeURIComponent(id);
+	} catch {
+		return undefined;
+	}
 }
 
 const all = withMeta(

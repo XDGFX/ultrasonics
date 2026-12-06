@@ -23,7 +23,8 @@ export const scopes = [
 	"user.read",
 ] as const;
 
-const appRefused =
+/** What `test()` says when Tidal refuses the app, usually for a scope left unticked. */
+export const appRefused =
 	"Tidal refused this app. Check that the scopes ultrasonics asks for are ticked on your app at developer.tidal.com/dashboard.";
 
 /** The Tidal plugin against one API, so tests can point it at a fake (spec #265). */

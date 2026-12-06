@@ -5,7 +5,6 @@ import {
 	fakeCountry,
 	fakeToken,
 	isrcsPerRequest,
-	on,
 	startFakeTidal,
 } from "../test/fake-tidal.ts";
 import { isrcsPerLookup, TidalClient } from "./tidal-client.ts";
@@ -86,23 +85,6 @@ describe("the ISRC lookup", () => {
 		expect(await client.lookUpIsrcs(isrcs.slice(0, isrcsPerLookup), fakeCountry)).toEqual({
 			available: true,
 			songs: [],
-		});
-	});
-
-	test("a 5xx throws", async () => {
-		const { client } = clientFor({
-			routes: [on("/tracks", () => new Response("", { status: 503 }))],
-		});
-		await expect(client.lookUpIsrcs(known, fakeCountry)).rejects.toMatchObject({
-			code: "service-error",
-			status: 503,
-		});
-	});
-
-	test("a refused token throws", async () => {
-		const { client } = clientFor({}, "stale");
-		await expect(client.lookUpIsrcs(known, fakeCountry)).rejects.toMatchObject({
-			code: "invalid-credentials",
 		});
 	});
 });

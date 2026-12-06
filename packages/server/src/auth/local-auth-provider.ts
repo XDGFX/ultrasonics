@@ -161,9 +161,7 @@ export class LocalAuthProvider implements AuthProvider {
 	clientForm(spec: AuthSpec): JSONSchema {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
 		this.pkceOnly(spec);
-		const form = CLIENT_FORMS.get(spec.service);
-		if (!form) throw new Error(`No client form is defined for ${spec.service}`);
-		return form;
+		return CLIENT_FORMS.get(spec.service) ?? formOf(clientFormFor(spec.service));
 	}
 
 	async registerClient(spec: AuthSpec, input: unknown): Promise<ValidationIssue[]> {

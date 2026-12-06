@@ -19,7 +19,7 @@ export type ClientForm = z.ZodObject & z.ZodType<{ clientId: string }>;
 /** What the operator registered: a client ID, and whatever else the service's form asks for. */
 export type OperatorClient = z.output<ClientForm>;
 
-const spotifyClient = z.object({
+const spotifyClientForm = z.object({
 	clientId: withMeta(
 		z
 			.string()
@@ -35,7 +35,7 @@ const spotifyClient = z.object({
 });
 
 // The scopes listed here are the Tidal plugin's; a server test fails when the two drift apart.
-const tidalClient = withMeta(
+const tidalClientForm = withMeta(
 	z.object({
 		clientId: withMeta(
 			z
@@ -58,12 +58,11 @@ const tidalClient = withMeta(
 
 /**
  * The one table of client forms, a row for every service with OAuth endpoints (spec #265,
- * decision 3, revising spec #136's one form for every service). The stored client is the row's
- * parsed value, under `oauth-client:<service>`.
+ * decision 3). The stored client is the row's parsed value, under `oauth-client:<service>`.
  */
 export const clientForms: Partial<Record<Service, ClientForm>> = {
-	spotify: spotifyClient,
-	tidal: tidalClient,
+	spotify: spotifyClientForm,
+	tidal: tidalClientForm,
 };
 
 /** The service's client form; a service with endpoints and no row is a build bug. */
