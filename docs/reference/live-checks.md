@@ -7,6 +7,9 @@ with a ticket under the plugin's spec. A live check never blocks a merge or a ph
 
 No host name, address, token or song data goes in this file.
 
+Phase 4's migration test reads a real v1 database (#246), kept on the home server at
+`~/ultrasonics-test/v1-database/ultrasonics.db`, with a `README.txt` beside it saying what each applet is for.
+
 **The install** is a checkout of `revival` on the home server, run with the repo's `compose.yaml`
 and an untracked `compose.override.yaml` beside it for the port, `/config` and `PUID`/`PGID`. To
 update it, in that checkout: `git pull && docker compose up -d --build`.
