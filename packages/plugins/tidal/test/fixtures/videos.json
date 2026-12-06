@@ -1,0 +1,13 @@
+[
+	{
+		"id": "4001",
+		"type": "videos",
+		"attributes": {
+			"title": "Midnight City (Official Video)",
+			"isrc": "FRZ111100099",
+			"duration": "PT4M5S",
+			"explicit": false,
+			"popularity": 0.5
+		}
+	}
+]

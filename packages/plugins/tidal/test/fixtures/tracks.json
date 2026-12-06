@@ -1,0 +1,126 @@
+[
+	{
+		"id": "3001",
+		"type": "tracks",
+		"attributes": {
+			"title": "Midnight City",
+			"isrc": "FRZ111100010",
+			"duration": "PT4M3S",
+			"explicit": false,
+			"key": "UNKNOWN",
+			"keyScale": "UNKNOWN",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.8
+		},
+		"relationships": {
+			"artists": { "data": [{ "id": "1001", "type": "artists" }], "links": { "self": "/tracks/3001/relationships/artists" } },
+			"albums": { "data": [{ "id": "2001", "type": "albums" }], "links": { "self": "/tracks/3001/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3002",
+		"type": "tracks",
+		"attributes": {
+			"title": "Get Lucky",
+			"version": "Radio Edit",
+			"isrc": "USQX91300108",
+			"duration": "PT4M8S",
+			"explicit": false,
+			"key": "FSharp",
+			"keyScale": "MINOR",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.9
+		},
+		"relationships": {
+			"artists": {
+				"data": [
+					{ "id": "1002", "type": "artists" },
+					{ "id": "1003", "type": "artists" },
+					{ "id": "1004", "type": "artists" }
+				],
+				"links": { "self": "/tracks/3002/relationships/artists" }
+			},
+			"albums": { "data": [{ "id": "2002", "type": "albums" }], "links": { "self": "/tracks/3002/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3003",
+		"type": "tracks",
+		"attributes": {
+			"title": "\"Heroes\"",
+			"version": "2017 Remaster",
+			"isrc": "USJT11700001",
+			"duration": "PT6M11S",
+			"explicit": false,
+			"key": "D",
+			"keyScale": "MAJOR",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.7
+		},
+		"relationships": {
+			"artists": { "data": [{ "id": "1005", "type": "artists" }], "links": { "self": "/tracks/3003/relationships/artists" } },
+			"albums": { "data": [{ "id": "2003", "type": "albums" }], "links": { "self": "/tracks/3003/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3004",
+		"type": "tracks",
+		"attributes": {
+			"title": "Dreams (Live)",
+			"version": "live",
+			"isrc": "us-wb1-77-00045",
+			"duration": "PT4M14.5S",
+			"explicit": true,
+			"key": "F",
+			"keyScale": "MAJOR",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.6
+		},
+		"relationships": {
+			"artists": {
+				"data": [
+					{ "id": "1006", "type": "artists" },
+					{ "id": "1007", "type": "artists" }
+				],
+				"links": { "self": "/tracks/3004/relationships/artists" }
+			},
+			"albums": { "data": [{ "id": "2004", "type": "albums" }], "links": { "self": "/tracks/3004/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3005",
+		"type": "tracks",
+		"attributes": {
+			"title": "   ",
+			"isrc": "GBAYE0000001",
+			"duration": "PT3M0S",
+			"explicit": false,
+			"key": "UNKNOWN",
+			"keyScale": "UNKNOWN",
+			"mediaTags": [],
+			"popularity": 0.0
+		},
+		"relationships": {
+			"artists": { "data": [{ "id": "1001", "type": "artists" }], "links": { "self": "/tracks/3005/relationships/artists" } },
+			"albums": { "data": [{ "id": "2001", "type": "albums" }], "links": { "self": "/tracks/3005/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3006",
+		"type": "tracks",
+		"attributes": {
+			"title": " Library Theme ",
+			"version": "  ",
+			"duration": "three minutes",
+			"explicit": false,
+			"key": "UNKNOWN",
+			"keyScale": "UNKNOWN",
+			"mediaTags": [],
+			"popularity": 0.0
+		},
+		"relationships": {
+			"artists": { "data": [], "links": { "self": "/tracks/3006/relationships/artists" } },
+			"albums": { "data": [{ "id": "2005", "type": "albums" }], "links": { "self": "/tracks/3006/relationships/albums" } }
+		}
+	}
+]

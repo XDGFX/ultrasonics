@@ -90,7 +90,9 @@ describe("the service-auth wizard", () => {
 			const step = wrapper.get('[data-requirement="client"]');
 			const warning = step.get('[role="note"]').element;
 			const field = step.get('input[name="clientId"]').element;
-			expect(warning.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+			expect(
+				warning.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
 		});
 
 		test("moves on to connect once the client is saved", async () => {

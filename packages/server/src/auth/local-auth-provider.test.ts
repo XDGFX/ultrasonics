@@ -6,7 +6,6 @@ import {
 	definePlugin,
 	type JSONSchema,
 } from "@ultrasonics/plugin-sdk";
-import { authStore } from "@ultrasonics/db/auth-store";
 import { officialPlugins } from "@ultrasonics/registry";
 import { z } from "zod";
 import { type FakeAccounts, startFakeAccounts } from "../../test/fake-accounts.ts";
@@ -89,11 +88,13 @@ describe("tidal", () => {
 	});
 
 	test("a client ID is any 1 to 128 characters without whitespace, stored as given", async () => {
-		const { call, db } = await tidalApp();
+		const { call, raw } = await tidalApp();
 		for (const clientId of ["", "  ", "two words", "a".repeat(129)]) {
 			const refused = await call("PUT", "/api/services/tidal/client", { clientId });
-			expect({ clientId, paths: (await bodyOf(refused, IssuesBody)).issues.map((i) => i.path) })
-				.toEqual({ clientId, paths: [["clientId"]] });
+			expect({
+				clientId,
+				paths: (await bodyOf(refused, IssuesBody)).issues.map((i) => i.path),
+			}).toEqual({ clientId, paths: [["clientId"]] });
 		}
 		const longest = "b".repeat(128);
 		expect((await call("PUT", "/api/services/tidal/client", { clientId: longest })).status).toBe(
@@ -103,9 +104,13 @@ describe("tidal", () => {
 			clientId: ` ${TIDAL_CLIENT_ID} `,
 		});
 		expect(saved.status).toBe(204);
-		expect(await authStore(db).instanceSettings.get("oauth-client:tidal")).toEqual({
-			clientId: TIDAL_CLIENT_ID,
-		});
+		const stored = raw(
+			(sqlite) =>
+				sqlite
+					.query("SELECT value FROM instance_settings WHERE key = 'oauth-client:tidal'")
+					.get() as { value: string },
+		);
+		expect(JSON.parse(stored.value)).toEqual({ clientId: TIDAL_CLIENT_ID });
 	});
 
 	test("begin sends the browser to Tidal's login with the declared scopes and an S256 challenge", async () => {
@@ -148,7 +153,7 @@ describe("tidal", () => {
 		).toEqual({ kind: "connected" });
 		expect(fake.tokenRequests[0]?.get("client_secret")).toBeNull();
 		const store = db.storeFor(mine);
-		expect((await store.credentials.get("tidal"))?.document).toEqual({
+		expect((await store.credentials.get("tidal"))?.document as unknown).toEqual({
 			accessToken: fake.issued[0],
 			refreshToken: fake.issued[1],
 			scope: tidalScopes.join(" "),

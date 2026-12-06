@@ -1,0 +1,76 @@
+[
+	{
+		"id": "2001",
+		"type": "albums",
+		"attributes": {
+			"title": "Hurry Up, We're Dreaming",
+			"albumType": "ALBUM",
+			"releaseDate": "2011-10-18",
+			"duration": "PT73M42S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 22,
+			"numberOfVolumes": 2,
+			"popularity": 0.6
+		}
+	},
+	{
+		"id": "2002",
+		"type": "albums",
+		"attributes": {
+			"title": "Random Access Memories",
+			"albumType": "ALBUM",
+			"releaseDate": "2013-05-17",
+			"duration": "PT74M24S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 13,
+			"numberOfVolumes": 1,
+			"popularity": 0.8
+		}
+	},
+	{
+		"id": "2003",
+		"type": "albums",
+		"attributes": {
+			"title": "\"Heroes\"",
+			"albumType": "ALBUM",
+			"releaseDate": "1977-10-14",
+			"duration": "PT40M23S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 10,
+			"numberOfVolumes": 1,
+			"popularity": 0.7
+		}
+	},
+	{
+		"id": "2004",
+		"type": "albums",
+		"attributes": {
+			"title": "Rumours (Live)",
+			"albumType": "ALBUM",
+			"releaseDate": "2023-01-20",
+			"duration": "PT60M2S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 15,
+			"numberOfVolumes": 1,
+			"popularity": 0.5
+		}
+	},
+	{
+		"id": "2005",
+		"type": "albums",
+		"attributes": {
+			"title": "Library Music",
+			"albumType": "EP",
+			"duration": "PT12M0S",
+			"explicit": false,
+			"mediaTags": [],
+			"numberOfItems": 4,
+			"numberOfVolumes": 1,
+			"popularity": 0.0
+		}
+	}
+]

@@ -1,5 +1,8 @@
-import { defineAuth, definePlugin } from "@ultrasonics/plugin-sdk";
+import { defineAuth, definePlugin, type Log, type TestResult } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
+import { inputSettings } from "./input-settings.ts";
+import { readPlaylists } from "./playlist-input.ts";
+import { TidalClient, TidalError } from "./tidal-client.ts";
 
 export interface TidalPluginOptions {
 	/** The API base: `https://openapi.tidal.com/v2`, or a fake's in tests. */
@@ -20,19 +23,44 @@ export const scopes = [
 	"user.read",
 ] as const;
 
+const appRefused =
+	"Tidal refused this app. Check that the scopes ultrasonics asks for are ticked on your app at developer.tidal.com/dashboard.";
+
 /** The Tidal plugin against one API, so tests can point it at a fake (spec #265). */
-export function createTidalPlugin(_options: TidalPluginOptions) {
+export function createTidalPlugin(options: TidalPluginOptions) {
+	const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
+	const clientFor = (auth: { get(): Promise<{ accessToken: string }> }, log: Log) =>
+		new TidalClient({
+			apiBase: options.apiBase,
+			accessToken: async () => (await auth.get()).accessToken,
+			log,
+			sleep,
+		});
+
 	return definePlugin({
 		name: "tidal",
 		description: "Reads and writes playlists on your Tidal account",
 		version: "1.0.0",
 		mode: ["playlists"],
 		auth: defineAuth({ service: "tidal", flow: "oauth2-pkce", scopes }),
-		instanceSettings: { inputs: z.object({}) },
+		instanceSettings: { inputs: inputSettings },
 		run: {
-			async inputs() {
-				return { playlists: [] };
+			async inputs(ctx) {
+				return readPlaylists(clientFor(ctx.auth, ctx.log), ctx.instance, ctx.log);
 			},
+		},
+		async test(ctx): Promise<TestResult> {
+			try {
+				await clientFor(ctx.auth, ctx.log).get(z.unknown(), "/users/me");
+				return { ok: true };
+			} catch (error) {
+				if (!(error instanceof TidalError)) throw error;
+				if (error.code === "invalid-credentials" || error.code === "unreachable") {
+					return { ok: false, code: error.code, message: error.message };
+				}
+				const message = error.status === 403 ? appRefused : error.message;
+				return { ok: false, code: "misconfigured", message };
+			}
 		},
 	});
 }

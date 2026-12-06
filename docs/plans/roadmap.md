@@ -242,7 +242,10 @@ the **home agent** (A2 — CLI runner with remote dispatch) is a later addon.
 **Requirement:** the hosted plugin catalogue excludes the filesystem plugins (local-playlists,
 local-music-database, custom-file). They run with no folder restrictions beyond the container's
 mounts, which is safe for one self-hoster and not for accounts sharing a host (Cal, 2026-11-16).
-Which services the hosted tier can offer at all is
+It also excludes `tidal`: Tidal's Developer Guidelines prohibit transferring data to another
+service without Tidal's written approval, and its Developer Terms allow non-commercial use only, so
+Tidal runs only on a self-hoster's own app until Tidal approves in writing (ADR-0039; Cal,
+2026-12-06). Which services the hosted tier can offer at all is
 [#135](https://github.com/XDGFX/ultrasonics/issues/135).
 
 **Exit gate:** hosted signup → connect Spotify → sync works end-to-end · Stripe subscription +

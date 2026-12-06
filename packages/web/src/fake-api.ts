@@ -95,13 +95,19 @@ const clientForms: Partial<Record<Service, z.ZodObject>> = {
 	// The server's Tidal form carries its terms notice as the form's own warning.
 	tidal: withMeta(
 		z.object({
-			clientId: withMeta(z.string().trim().regex(/^\S{1,128}$/), { title: "client id" }),
+			clientId: withMeta(
+				z
+					.string()
+					.trim()
+					.regex(/^\S{1,128}$/),
+				{ title: "client id" },
+			),
 		}),
 		{
 			description:
 				"Register an app at developer.tidal.com/dashboard. Add the redirect URI above to it and tick these scopes: playlists.read, playlists.write, collection.read, search.read, user.read. Then paste its client ID here. ultrasonics never asks for the client secret.",
 			warning:
-				'Tidal\'s Developer Guidelines prohibit "enabling the transfer of data to another service" without Tidal\'s written approval, and its Developer Terms allow non-commercial use only. Syncing playlists between Tidal and another service is that transfer. The app you register is yours, and you accept Tidal\'s terms for it yourself. Read the guidelines first: developer.tidal.com/documentation/guidelines/guidelines-developer-guidelines',
+				"Tidal's Developer Guidelines prohibit \"enabling the transfer of data to another service\" without Tidal's written approval, and its Developer Terms allow non-commercial use only. Syncing playlists between Tidal and another service is that transfer. The app you register is yours, and you accept Tidal's terms for it yourself. Read the guidelines first: developer.tidal.com/documentation/guidelines/guidelines-developer-guidelines",
 		},
 	),
 };

@@ -1,4 +1,9 @@
-import { type OpenDatabase, V1_IMPORT_MARKER_KEY, V1ImportMarker } from "@ultrasonics/db";
+import {
+	JsonObject,
+	type OpenDatabase,
+	V1_IMPORT_MARKER_KEY,
+	V1ImportMarker,
+} from "@ultrasonics/db";
 import { authStore } from "@ultrasonics/db/auth-store";
 import { type Service, withMeta } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
@@ -47,7 +52,7 @@ const tidalClient = withMeta(
 			"Register an app at developer.tidal.com/dashboard. Add the redirect URI above to it and tick these scopes: playlists.read, playlists.write, collection.read, search.read, user.read. Then paste its client ID here. ultrasonics never asks for the client secret.",
 		// The terms notice (spec #265, decision 2). If Tidal approves in writing, edit it here alone.
 		warning:
-			'Tidal\'s Developer Guidelines prohibit "enabling the transfer of data to another service" without Tidal\'s written approval, and its Developer Terms allow non-commercial use only. Syncing playlists between Tidal and another service is that transfer. The app you register is yours, and you accept Tidal\'s terms for it yourself. Read the guidelines first: developer.tidal.com/documentation/guidelines/guidelines-developer-guidelines',
+			"Tidal's Developer Guidelines prohibit \"enabling the transfer of data to another service\" without Tidal's written approval, and its Developer Terms allow non-commercial use only. Syncing playlists between Tidal and another service is that transfer. The app you register is yours, and you accept Tidal's terms for it yourself. Read the guidelines first: developer.tidal.com/documentation/guidelines/guidelines-developer-guidelines",
 	},
 );
 
@@ -114,7 +119,8 @@ export function operatorSettings(db: OpenDatabase) {
 			return form.safeParse(await store.instanceSettings.get(clientKey(service))).data;
 		},
 		async registerClient(service: Service, client: OperatorClient): Promise<void> {
-			await store.instanceSettings.put(clientKey(service), clientFormFor(service).parse(client));
+			const parsed = JsonObject.parse(clientFormFor(service).parse(client));
+			await store.instanceSettings.put(clientKey(service), parsed);
 		},
 		async exposure(): Promise<Exposure | undefined> {
 			return Exposure.safeParse(await store.instanceSettings.get(EXPOSURE_KEY)).data;

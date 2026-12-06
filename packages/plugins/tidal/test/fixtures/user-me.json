@@ -1,0 +1,14 @@
+{
+	"data": {
+		"id": "192837465",
+		"type": "users",
+		"attributes": {
+			"country": "AU",
+			"developerAccessTier": "THIRD_PARTY",
+			"username": "listener",
+			"email": "listener@example.invalid",
+			"emailVerified": true
+		}
+	},
+	"links": { "self": "/users/me" }
+}
