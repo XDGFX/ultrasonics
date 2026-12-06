@@ -105,17 +105,31 @@ export function checkGrant(
 	return reason === undefined ? { ok: true, grant: parsed.data } : { ok: false, reason };
 }
 
+/**
+ * What a scope lets ultrasonics do, so a grant made without it can say why it must be made again
+ * (spec #183). Server-side data, like the endpoints.
+ */
+export const scopePermissions: Partial<Record<Service, Record<string, string>>> = {
+	spotify: {
+		"playlist-modify-private": "change your playlists",
+		"playlist-modify-public": "change your playlists",
+	},
+};
+
 function reconnectReason(spec: AuthSpec, grant: PkceGrant, clientId: string): string | undefined {
 	if (grant.failed) return grant.failed.message;
 	if (grant.clientId !== clientId) {
 		return `Your ${spec.service} app changed since you connected; connect again`;
 	}
 	const granted = new Set(grant.scope.split(" "));
-	const scopes = "scopes" in spec ? spec.scopes : [];
-	if (scopes.some((scope) => !granted.has(scope))) {
-		return `ultrasonics now needs more access to ${spec.service} than you granted; connect again`;
-	}
-	return undefined;
+	const missing = ("scopes" in spec ? spec.scopes : []).filter((scope) => !granted.has(scope));
+	if (missing.length === 0) return undefined;
+	const permissions = new Set(
+		missing.flatMap((scope) => scopePermissions[spec.service]?.[scope] ?? []),
+	);
+	return permissions.size > 0
+		? `ultrasonics now needs permission to ${[...permissions].join(" and ")} on ${spec.service}; connect again`
+		: `ultrasonics now needs more access to ${spec.service} than you granted; connect again`;
 }
 
 export interface PkceFlowOptions {

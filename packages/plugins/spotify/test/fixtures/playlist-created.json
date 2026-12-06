@@ -1,0 +1,12 @@
+{
+	"id": "Created000000000000001",
+	"type": "playlist",
+	"uri": "spotify:playlist:Created000000000000001",
+	"name": "New playlist",
+	"description": null,
+	"public": false,
+	"collaborative": false,
+	"owner": { "id": "cal-listens", "type": "user", "uri": "spotify:user:cal-listens" },
+	"snapshot_id": "AAAAAWNyZWF0ZWQ=",
+	"items": { "href": "https://api.spotify.com/v1/playlists/Created000000000000001/items", "total": 0 }
+}

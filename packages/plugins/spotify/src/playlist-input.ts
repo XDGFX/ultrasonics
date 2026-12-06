@@ -6,16 +6,13 @@ import {
 } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { type InputSettings, listEntries, playlistIdOf } from "./input-settings.ts";
-import { type SpotifyClient, SpotifyError } from "./spotify-client.ts";
+import { pageSize, type SpotifyClient, SpotifyError } from "./spotify-client.ts";
 import { Entry, emptyTally, plural, songOf, tallyWarning, unescapeHtml } from "./track.ts";
-
-const pageSize = "50";
+import { ownedAndCollaborative } from "./user-playlists.ts";
 
 /** Only what is emitted, so a page carries no more than it must. */
 const itemFields =
 	"next,items(is_local,item(type,id,name,artists(name),album(name,release_date),duration_ms,explicit,external_ids(isrc)))";
-
-const Me = z.object({ id: z.string() });
 
 const PlaylistDetails = z.object({
 	id: z.string(),
@@ -23,11 +20,6 @@ const PlaylistDetails = z.object({
 	description: z.string().nullish(),
 });
 type PlaylistDetails = z.output<typeof PlaylistDetails>;
-
-const ListedPlaylist = PlaylistDetails.extend({
-	collaborative: z.boolean().nullish(),
-	owner: z.object({ id: z.string() }).nullish(),
-});
 
 /** A playlist the user can't read: deleted, someone else's private one, or only followed. */
 const unreadable = (error: unknown): error is SpotifyError =>
@@ -76,16 +68,8 @@ async function readChosen(
 }
 
 async function readAll(client: SpotifyClient, exclude: string, log: Log): Promise<PlaylistInput[]> {
-	const me = await client.get(Me, "/me");
 	const isExcluded = nameFilter(exclude);
-	const listed = (await client.all("/me/playlists", { limit: pageSize })).flatMap((raw) => {
-		const parsed = ListedPlaylist.safeParse(raw);
-		return parsed.success ? [parsed.data] : [];
-	});
-	const readable = listed.filter(
-		(playlist) => playlist.owner?.id === me.id || playlist.collaborative === true,
-	);
-	const followed = listed.length - readable.length;
+	const { playlists: readable, followed } = await ownedAndCollaborative(client);
 	log.info(
 		`Left out ${plural(followed, "playlist", "playlists")} you only follow, which Spotify's development mode can't read`,
 	);

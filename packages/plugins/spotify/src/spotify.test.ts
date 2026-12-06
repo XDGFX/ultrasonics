@@ -80,6 +80,22 @@ async function readInputs(
 const lines = (logs: LogEntry[], level: LogEntry["level"]) =>
 	logs.filter((entry) => entry.level === level).map((entry) => entry.message);
 
+test("is an input and an output, asking to read and change playlists and nothing more", () => {
+	const plugin: Plugin = createSpotifyPlugin({ apiBase: "http://unused.invalid" });
+	expect(plugin.components).toEqual(["inputs", "outputs"]);
+	expect(plugin.auth).toMatchObject({
+		service: "spotify",
+		flow: "oauth2-pkce",
+		scopes: [
+			"playlist-read-private",
+			"playlist-read-collaborative",
+			"user-library-read",
+			"playlist-modify-private",
+			"playlist-modify-public",
+		],
+	});
+});
+
 describe("reading chosen playlists", () => {
 	test("maps a playlist and its tracks into the song dict, skipping odd items", async () => {
 		const server = serve();

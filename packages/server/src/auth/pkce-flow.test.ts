@@ -22,6 +22,7 @@ import {
 	PENDING_CONNECT_MS,
 	PkceFlow,
 	REFRESH_MARGIN_MS,
+	scopePermissions,
 } from "./pkce-flow.ts";
 
 const testApp = useTestApp();
@@ -458,6 +459,27 @@ describe("resolve", () => {
 		await h.connect();
 		await expectFailure((await h.provider()).resolve(spec), "reconnect");
 		expect(await h.statusOf()).toMatchObject({ kind: "failed", failure: { code: "reconnect" } });
+	});
+
+	test("a grant made before Spotify could write resolves to reconnect, naming the permission it lacks", async () => {
+		const h = await harness();
+		const read = ["playlist-read-private", "playlist-read-collaborative", "user-library-read"];
+		const modify = ["playlist-modify-private", "playlist-modify-public"];
+		h.accounts.grantScope = read.join(" ");
+		await h.connect();
+		const withOutput = defineAuth({
+			service: "spotify",
+			flow: "oauth2-pkce",
+			scopes: [...read, ...modify],
+		});
+
+		const failure = await (await h.provider()).resolve(withOutput).catch((reason) => reason);
+		expect(failure).toMatchObject({ code: "reconnect" });
+		for (const scope of modify) {
+			const permission = scopePermissions.spotify?.[scope];
+			expect(permission).toBeString();
+			expect(failure.message).toContain(`needs permission to ${permission}`);
+		}
 	});
 
 	test("no grant is not-connected; a grant with no client is misconfigured", async () => {

@@ -1,0 +1,11 @@
+{
+	"tracks": {
+		"href": "https://api.spotify.com/v1/search?offset=0&limit=10&query=isrc%3AUSUS10900123&type=track",
+		"limit": 10,
+		"next": null,
+		"offset": 0,
+		"previous": null,
+		"total": 0,
+		"items": []
+	}
+}

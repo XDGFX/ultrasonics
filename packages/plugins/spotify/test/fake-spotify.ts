@@ -1,5 +1,6 @@
-// An in-process Spotify Web API that replays `fixtures/` and records every request it receives.
-// Code, so it lives outside `test/fixtures`, where the type-check would not see it.
+// An in-process Spotify Web API that replays `fixtures/`, takes playlist writes and records every
+// request it receives. Code, so it lives outside `test/fixtures`, where the type-check would not
+// see it.
 import { join } from "node:path";
 
 const fixtures = join(import.meta.dir, "fixtures");
@@ -19,6 +20,15 @@ export const playlistIds = {
 	missing: "7GhIjKlMnOpQrStUvWxYz0",
 } as const;
 
+/** A well-formed track id Spotify no longer knows: any add or replace naming it answers 400. */
+export const removedTrackId = "0RemovedFromSpotify000";
+
+/** The most results one search may ask for; a larger `limit` answers 400. */
+export const searchLimit = 10;
+
+/** The most URIs one add or replace may carry; more answers 400. */
+export const urisPerWrite = 100;
+
 const details: Record<string, string> = {
 	[playlistIds.focus]: "playlist-focus.json",
 	[playlistIds.roadTrip]: "playlist-roadtrip.json",
@@ -37,15 +47,31 @@ export interface RecordedRequest {
 	path: string;
 	query: URLSearchParams;
 	headers: Headers;
+	/** The JSON body, or `undefined` when the request carried none. */
+	body: unknown;
 }
 
 /** Answers one request, or `undefined` to fall through to the recorded fixtures. */
 export type Route = (request: RecordedRequest) => Response | undefined;
 
+/** A playlist the fake created, as the create request asked for it. */
+export interface CreatedPlaylist {
+	id: string;
+	name: string;
+	public: boolean;
+	description: string | null;
+}
+
 export interface FakeSpotify {
 	/** The Web API base, as `createSpotifyPlugin({ apiBase })` takes it. */
 	apiBase: string;
 	requests: RecordedRequest[];
+	/** The track ids the playlist `id` holds now, in order: none for one it doesn't hold. */
+	playlist(id: string): string[];
+	/** The playlists the fake has created, in order. */
+	created(): CreatedPlaylist[];
+	/** Deletes the playlist `id` as a user would in Spotify: it leaves their playlists. */
+	deletePlaylist(id: string): void;
 	stop(): Promise<void>;
 }
 
@@ -61,6 +87,11 @@ async function errorResponse(status: 401 | 403 | 404 | 429): Promise<Response> {
 	}[status as 401 | 403 | 429];
 	const body = file ? await fixture(file) : { error: { status, message: "Resource not found" } };
 	return Response.json(body, { status });
+}
+
+/** Spotify's 400, in its regular error shape. */
+function badRequest(message: string): Response {
+	return Response.json({ error: { status: 400, message } }, { status: 400 });
 }
 
 /**
@@ -82,35 +113,174 @@ function page(all: unknown[], request: RecordedRequest, base: string, pageSize: 
 	});
 }
 
-async function listOf(name: string | undefined): Promise<unknown[]> {
-	if (!name) return [];
-	return ((await fixture(name)) as { items: unknown[] }).items;
+/** A fixture read synchronously and copied, so each fake changes only its own. */
+function seed<T>(name: string): T {
+	return structuredClone(require(join(fixtures, name))) as T;
 }
 
-async function recorded(
-	request: RecordedRequest,
-	base: string,
-	pageSize: number,
-): Promise<Response> {
-	const { method, path } = request;
-	if (method !== "GET") return errorResponse(404);
-	if (path === "/me") return Response.json(await fixture("me.json"));
-	if (path === "/me/playlists") {
-		return page(await listOf("me-playlists.json"), request, base, pageSize);
+interface Track {
+	id: string;
+	uri: string;
+	name: string;
+	artists: { name: string }[];
+	external_ids: { isrc?: string };
+}
+
+interface Entry {
+	item?: { id?: string | null } | null;
+	track?: { id?: string | null } | null;
+}
+
+interface ListedPlaylist {
+	id: string;
+	name: string;
+	description: string | null;
+	public?: boolean;
+	collaborative: boolean;
+	owner: { id: string };
+}
+
+type SearchField = "isrc" | "track" | "artist";
+
+/** A search query's field filters; each value runs to the next filter, as Spotify reads it. */
+function filtersOf(q: string): Partial<Record<SearchField, string>> {
+	const filters: Partial<Record<SearchField, string>> = {};
+	const marks = [...q.matchAll(/(?:^|\s)(isrc|track|artist):/g)];
+	for (const [index, mark] of marks.entries()) {
+		const end = marks[index + 1]?.index ?? q.length;
+		filters[mark[1] as SearchField] = q.slice(mark.index + mark[0].length, end).trim();
 	}
-	if (path === "/me/tracks") return page(await listOf("me-tracks.json"), request, base, pageSize);
-	const playlist = /^\/playlists\/([A-Za-z0-9]+)(\/items)?$/.exec(path);
-	if (playlist) {
-		const [, id = "", itemsPath] = playlist;
+	return filters;
+}
+
+/** Whether every word of `wanted` is a word of `text`, whatever the case. ' differs from ’. */
+function holdsWords(text: string, wanted: string): boolean {
+	const words = (value: string) =>
+		value
+			.toLowerCase()
+			.split(/[^\p{L}\p{N}']+/u)
+			.filter((word) => word !== "");
+	const held = new Set(words(text));
+	return words(wanted).every((word) => held.has(word));
+}
+
+/**
+ * The user's library and a small catalogue, both live: `me-playlists.json` and the items fixtures
+ * to begin with, then whatever was created, added and replaced since.
+ */
+function library() {
+	const me = seed<{ id: string }>("me.json");
+	const listed = seed<{ items: ListedPlaylist[] }>("me-playlists.json").items;
+	const catalogue = seed<{ tracks: Track[] }>("catalogue.json").tracks;
+	const held = new Map<string, Entry[]>(
+		Object.entries(items).map(([id, name]) => [id, seed<{ items: Entry[] }>(name).items]),
+	);
+	const created: CreatedPlaylist[] = [];
+
+	/** `POST /me/playlists`: a private or public playlist of the user's own, holding nothing. */
+	function create(body: unknown): Response {
+		const asked = (body ?? {}) as { name?: unknown; public?: unknown; description?: unknown };
+		if (typeof asked.name !== "string" || asked.name === "") {
+			return badRequest("Missing required field: name");
+		}
+		const playlist: CreatedPlaylist = {
+			id: `Created${String(created.length + 1).padStart(15, "0")}`,
+			name: asked.name,
+			// Spotify makes a playlist public unless told otherwise.
+			public: asked.public !== false,
+			description: typeof asked.description === "string" ? asked.description : null,
+		};
+		created.push(playlist);
+		listed.push({ ...playlist, collaborative: false, owner: { id: me.id } });
+		held.set(playlist.id, []);
+		return Response.json(
+			{
+				...seed<Record<string, unknown>>("playlist-created.json"),
+				...playlist,
+				uri: `spotify:playlist:${playlist.id}`,
+			},
+			{ status: 201 },
+		);
+	}
+
+	/** An add (`POST`) or a replace (`PUT`) of a playlist's items, which only its owner or a collaborator may make. */
+	async function write(method: "POST" | "PUT", id: string, body: unknown): Promise<Response> {
+		const target = listed.find((playlist) => playlist.id === id);
+		if (!target) return errorResponse(404);
+		if (target.owner.id !== me.id && !target.collaborative) return errorResponse(403);
+		const uris = (body as { uris?: unknown } | undefined)?.uris;
+		if (!Array.isArray(uris) || uris.length > urisPerWrite) return badRequest("Invalid uris");
+		if (method === "POST" && uris.length === 0) return badRequest("No uris provided");
+		const ids = uris.map((uri) => /^spotify:track:([A-Za-z0-9]{22})$/.exec(String(uri))?.[1]);
+		if (ids.some((trackId) => trackId === undefined || trackId === removedTrackId)) {
+			return badRequest("Invalid base62 id");
+		}
+		const entries = ids.map((trackId) => ({
+			is_local: false,
+			item: catalogue.find((track) => track.id === trackId) ?? { type: "track", id: trackId },
+		}));
+		held.set(id, method === "PUT" ? entries : [...(held.get(id) ?? []), ...entries]);
+		return Response.json(seed("playlist-snapshot.json"), { status: method === "POST" ? 201 : 200 });
+	}
+
+	/** `GET /search` for tracks, from the catalogue by its `isrc:`, `track:` and `artist:` filters. */
+	function search(query: URLSearchParams): Response {
+		const q = query.get("q") ?? "";
+		const limit = Number(query.get("limit") ?? 5);
+		if (query.get("type") !== "track") return badRequest("Bad search type field");
+		if (q.trim() === "") return badRequest("No search query");
+		if (!Number.isInteger(limit) || limit < 1 || limit > searchLimit) {
+			return badRequest("Invalid limit");
+		}
+		// The failure v1's #56 recorded.
+		if ((q.match(/"/g) ?? []).length % 2 === 1) return badRequest("Bad search query");
+		const { isrc, track, artist } = filtersOf(q);
+		const filtered = isrc !== undefined || track !== undefined || artist !== undefined;
+		const found = catalogue.filter(
+			(candidate) =>
+				filtered &&
+				(isrc === undefined || candidate.external_ids.isrc?.toLowerCase() === isrc.toLowerCase()) &&
+				(track === undefined || holdsWords(candidate.name, track)) &&
+				(artist === undefined || candidate.artists.some((a) => holdsWords(a.name, artist))),
+		);
+		const envelope = seed<{ tracks: Record<string, unknown> }>("search-tracks.json").tracks;
+		return Response.json({
+			tracks: { ...envelope, limit, total: found.length, items: found.slice(0, limit) },
+		});
+	}
+
+	async function answer(request: RecordedRequest, base: string, pageSize: number) {
+		const { method, path, body } = request;
+		if (method === "GET" && path === "/me") return Response.json(me);
+		if (method === "GET" && path === "/me/playlists") return page(listed, request, base, pageSize);
+		if (method === "POST" && path === "/me/playlists") return create(body);
+		if (method === "GET" && path === "/me/tracks") {
+			return page(seed<{ items: unknown[] }>("me-tracks.json").items, request, base, pageSize);
+		}
+		if (method === "GET" && path === "/search") return search(request.query);
+		const [, id = "", itemsPath] = /^\/playlists\/([A-Za-z0-9]+)(\/items)?$/.exec(path) ?? [];
+		if (id === "") return errorResponse(404);
+		if (itemsPath && (method === "POST" || method === "PUT")) return write(method, id, body);
+		if (method !== "GET") return errorResponse(404);
 		if (id === playlistIds.forbidden) return errorResponse(403);
 		if (itemsPath) {
 			if (id === playlistIds.missing) return errorResponse(404);
-			return page(await listOf(items[id]), request, base, pageSize);
+			return page(held.get(id) ?? [], request, base, pageSize);
 		}
 		const file = details[id];
 		return file ? Response.json(await fixture(file)) : errorResponse(404);
 	}
-	return errorResponse(404);
+
+	return {
+		answer,
+		playlist: (id: string) =>
+			(held.get(id) ?? []).flatMap((entry) => (entry.item ?? entry.track)?.id ?? []),
+		created: () => created.map((playlist) => ({ ...playlist })),
+		deletePlaylist(id: string) {
+			const at = listed.findIndex((playlist) => playlist.id === id);
+			if (at !== -1) listed.splice(at, 1);
+		},
+	};
 }
 
 /**
@@ -119,18 +289,21 @@ async function recorded(
  */
 export function startFakeSpotify(routes: Route[] = [], pageSize = 2): FakeSpotify {
 	const requests: RecordedRequest[] = [];
+	const { answer, ...live } = library();
 	const server = Bun.serve({
 		port: 0,
 		hostname: "127.0.0.1",
 		async fetch(raw) {
 			const url = new URL(raw.url);
 			const path = url.pathname.replace(/^\/v1/, "");
+			const text = await raw.text();
 			const request: RecordedRequest = {
 				method: raw.method,
 				url: `${url.pathname}${url.search}`,
 				path,
 				query: url.searchParams,
 				headers: raw.headers,
+				body: text === "" ? undefined : JSON.parse(text),
 			};
 			requests.push(request);
 			for (const route of routes) {
@@ -138,29 +311,37 @@ export function startFakeSpotify(routes: Route[] = [], pageSize = 2): FakeSpotif
 				if (response) return response;
 			}
 			if (raw.headers.get("Authorization") !== `Bearer ${fakeToken}`) return errorResponse(401);
-			return recorded(request, `${url.origin}/v1/`, pageSize);
+			return answer(request, `${url.origin}/v1/`, pageSize);
 		},
 	});
 	return {
 		apiBase: `${server.url.origin}/v1`,
 		requests,
+		...live,
 		stop: () => server.stop(true),
 	};
 }
 
-/** Answers `GET path` (a path or a pattern) with `response`, leaving every other request alone. */
-export function on(path: string | RegExp, response: () => Response): Route {
+/**
+ * Answers `method path` (a path or a pattern) with `response`, leaving every other request alone.
+ */
+export function on(path: string | RegExp, response: () => Response, method = "GET"): Route {
 	return (request) =>
-		request.method === "GET" &&
+		request.method === method &&
 		(typeof path === "string" ? request.path === path : path.test(request.path))
 			? response()
 			: undefined;
 }
 
 /** Answers `path` with `response` the first `times` it is asked, then falls through. */
-export function times(count: number, path: string | RegExp, response: () => Response): Route {
+export function times(
+	count: number,
+	path: string | RegExp,
+	response: () => Response,
+	method = "GET",
+): Route {
 	let left = count;
-	const route = on(path, response);
+	const route = on(path, response, method);
 	return (request) => {
 		if (left <= 0) return undefined;
 		const answered = route(request);

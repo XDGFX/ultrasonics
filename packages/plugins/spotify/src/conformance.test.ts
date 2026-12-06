@@ -29,6 +29,10 @@ runConformance(createSpotifyPlugin({ apiBase: server.apiBase }), {
 				{ source: "liked", name: "" },
 			],
 		},
+		outputs: {
+			valid: [{}, { existing: "update" }, { visibility: "public" }],
+			invalid: [{ existing: "replace" }],
+		},
 	},
 	credentials: { accessToken: fakeToken },
 });
