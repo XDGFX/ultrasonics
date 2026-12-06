@@ -1,29 +1,104 @@
-name: Build and publish a Docker image to ghcr.io
+name: Publish v1's image
+
+# v1's last line: a release published with a `v1.Y.Z` tag on a commit in the `v1` branch writes
+# `1.Y.Z`, `1` and, while the repository has no full release of version 2 or later, `latest`.
+# Nothing else publishes, and a push never does (spec #276, decisions 16 and 36; ADR-0033).
 on:
-
-  # publish on releases, e.g. v2.1.13 (image tagged as "2.1.13" - "v" prefix is removed)
   release:
-    types: [ published ]
+    types: [published]
 
-  # publish on pushes to the main branch (image tagged as "latest")
-  push:
-    branches:
-      - master
+permissions:
+  contents: read
+  packages: write
+
+# The group `image.yml` releases in, so a v1 and a v2 release never race for `latest`.
+concurrency:
+  group: image-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/xdgfx/ultrasonics
 
 jobs:
-  docker_publish:
-    runs-on: "ubuntu-24.04"
-
+  publish:
+    name: Build and publish v1 (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v2
+      # Every check runs before the checkout, so a refused release builds nothing.
+      - name: Check the release, and choose its tags
+        id: tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v1\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag $TAG is not v1.Y.Z, and v1's workflow publishes only v1 releases."
+            exit 1
+          fi
+          if [[ "$PRERELEASE" != "false" ]]; then
+            echo "::error::$TAG is published as a pre-release; v1 releases are full releases only."
+            exit 1
+          fi
 
-      # https://github.com/marketplace/actions/push-to-ghcr
-      - name: Build and publish a Docker image for ${{ github.repository }}
-        uses: macbre/push-to-ghcr@master
+          # `behind` or `identical` means the tagged commit is already in `v1`.
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/refs/heads/v1...$GITHUB_SHA" --jq .status)"
+          if [[ "$status" != "behind" && "$status" != "identical" ]]; then
+            echo "::error::The commit $TAG tags is not in the \`v1\` branch (compared: $status)."
+            exit 1
+          fi
+
+          version="${TAG#v}"
+          tags="$version 1"
+          v2_releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '
+            .[] | select((.draft | not) and (.prerelease | not)) | .tag_name
+              | select(test("^v?([2-9]|[1-9][0-9]+)\\."))')"
+          if [[ -z "$v2_releases" ]]; then
+            tags="$tags latest"
+          else
+            echo "Leaving \`latest\` alone: the repository has these full releases of version 2 or later:"
+            echo "$v2_releases"
+          fi
+
+          echo "Publishing $IMAGE as: $tags"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          image_name: ${{ github.repository }}  # it will be lowercased internally
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          # optionally push to the Docker Hub (docker.io)
-          # docker_io_token: ${{ secrets.DOCKER_IO_ACCESS_TOKEN }}  # see https://hub.docker.com/settings/security
-          # customize the username to be used when pushing to the Docker Hub
-          # docker_io_user: foobar  # see https://github.com/macbre/push-to-ghcr/issues/14
+          persist-credentials: false
+
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+
+      - name: Build v1's Dockerfile and push its tags
+        env:
+          VERSION: ${{ steps.tags.outputs.version }}
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          set -euo pipefail
+          tag_args=()
+          for tag in $TAGS; do tag_args+=(--tag "$IMAGE:$tag"); done
+          docker buildx build \
+            --file Dockerfile \
+            --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            "${tag_args[@]}" \
+            --push \
+            .
+
+      - name: Show what was published
+        env:
+          VERSION: ${{ steps.tags.outputs.version }}
+        run: docker buildx imagetools inspect "$IMAGE:$VERSION"

@@ -13,7 +13,7 @@ import os
 from flask import Flask, redirect, render_template, request
 from flask_socketio import SocketIO, emit, send
 
-from ultrasonics import database, logs, plugins
+from ultrasonics import database, logs, notice, plugins
 from ultrasonics.tools import random_words
 
 log = logs.create_log(__name__)
@@ -93,7 +93,7 @@ def html_index():
         Applet.current_plans = copy.deepcopy(Applet.default_plans)
 
         applet_list = plugins.applet_gather()
-        return render_template('index.html', applet_list=applet_list)
+        return render_template('index.html', applet_list=applet_list, notice_html=notice.html())
 
 
 class Applet:
