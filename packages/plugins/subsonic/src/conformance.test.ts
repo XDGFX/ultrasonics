@@ -20,6 +20,10 @@ runConformance(subsonic, {
 				{ source: "starred" },
 			],
 		},
+		outputs: {
+			valid: [{}, { existing: "update" }],
+			invalid: [{ existing: "replace" }],
+		},
 	},
 	credentials: { serverUrl: server.url, username: fakeUsername, secret: fakePassword },
 });

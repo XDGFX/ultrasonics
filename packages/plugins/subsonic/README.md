@@ -1,8 +1,7 @@
 # Subsonic
 
-The `subsonic` plugin reads playlists from a Subsonic-compatible server such as Navidrome. Its
-contract is spec #256. The output that writes playlists is ticket #258, so until that lands the
-plugin has `inputs` only. This file records the rules a user can see that the settings don't
+The `subsonic` plugin reads and writes playlists on a Subsonic-compatible server such as Navidrome.
+Its contract is spec #256. This file records the rules a user can see that the settings don't
 explain.
 
 ## Which servers
@@ -13,7 +12,9 @@ explain.
   it differs (`docs/research/subsonic-api.md`).
 - **Other OpenSubsonic servers** (LMS, Ampache) may work and are untested.
 - **Servers without OpenSubsonic** may work for reading, untested: the input needs only token
-  authentication and JSON. The fake's `legacy` flavour is such a server.
+  authentication and JSON. The fake's `legacy` flavour is such a server. **The output refuses
+  them** as misconfigured before it writes anything, because only an OpenSubsonic server promises
+  the whole-library read it matches against.
 
 **Not yet checked against a real server.** The read-only check against the home server's Navidrome
 waits on #242, so the fixtures in `test/fixtures/` are written from the OpenSubsonic
@@ -103,3 +104,94 @@ the first 16 hex characters of the SHA-256 of `<host>:<port><path>`: the host in
 port given or the scheme's default, the path without a trailing slash. The scheme is left out, so
 `http` and `https` to the same address share a key. Changing the server's address changes the key,
 and ids emitted before then stop matching exactly.
+
+## Which playlist the output writes to
+
+Only playlists the connected user can write are ever targets: not `readonly`, and owned by that
+user. The user's name is the connection's, or with an API key the one `tokenInfo` gives, and is
+compared without regard to case. A smart playlist and another user's playlist are never written
+to. Gonic sends no `readonly` and answers a write to someone else's playlist with success while
+doing nothing, so the owner check is the plugin's own. When the server can't say who the user is,
+or a playlist has no owner, `readonly` alone decides.
+
+Each source playlist is written to the first of these that exists:
+
+1. **Its own playlist on this server**, when it carries an id in this server's ID space: a
+   playlist read from the server is written back to itself, whatever it is now called.
+2. **The playlist this applet linked it to.** A link is recorded whenever a playlist is targeted
+   or created, so a rename on either side keeps writing to the same one. A link to a playlist
+   that is gone or can no longer be written is dropped.
+3. **The writable playlist with exactly its name**, after trimming, case included. A playlist
+   linked to another source playlist of this applet, or already written this run, doesn't count.
+   Two or more with the name skip the source playlist as `ambiguous-playlist`. None creates one.
+
+Two unlinked source playlists that share a name each get their own playlist, and the log warns
+that the name is now shared. Links are kept per applet in
+`playlist-links/applet-<appletId>.json` in the plugin's config directory, under the source
+playlist's id in the ID space that sorts first. A source playlist with no id is found by name
+every run.
+
+## What `append` and `update` do
+
+The song ids written are the matched songs, each once, in source order.
+
+- **A missing playlist** is created with the source's name. Its comment is set from the source's
+  description in one further request, and only then: a comment edited on the server survives
+  later runs. A created playlist gets the server's default visibility.
+- **`append`** (the default) reads what the playlist holds and adds only the tracks it doesn't,
+  at the end. When there are none, no write is sent.
+- **`update`** replaces the playlist's songs in one request, so it ends holding exactly the
+  matched tracks in source order, and tracks that aren't in the source are removed. The request
+  never names the playlist and never goes without a song: Navidrome keeps a playlist sent no
+  songs and Gonic empties it, and Gonic would rename it. A playlist with no matches is skipped
+  before any request, so `update` can't empty a playlist.
+- **Long playlists go in batches** (`batchSizes`): 10,000 song ids a request by form `POST`, or
+  100 a request in a `GET`'s URL on a server without `formPost`. The first batch creates or
+  replaces, and the rest are added in order. A failure on a later batch leaves the playlist
+  holding the first part, reports it `failed`, and the next run completes it.
+- **Every write is read back once.** A matched song the server didn't keep is reported as
+  unmatched, with a warning, and the playlist is still `written`.
+
+A Subsonic error or an HTTP error on one playlist reports that playlist `failed` and the output
+moves on. A refused credential (error 40 or 44) stops the run at once.
+
+## Matching, and what it costs
+
+The server is a file library, not a catalogue. **A song the library doesn't hold is unmatched,
+never an error**, and never changes how a run ends. A playlist where nothing matched is skipped
+as `no-matches`, and nothing is created for it.
+
+`search3` can't look up an ISRC or filter by artist, so the output reads the whole library once
+per call and matches locally. Every song goes into the shared matcher's index (ADR-0032), which
+picks each source song's track: on this server's own id, a shared ISRC or a shared MusicBrainz
+recording id first, else on title, artist, album and length. The plugin has no threshold of its
+own. A track a playlist names twice is written once, and the repeats are reported as unmatched.
+
+- **Requests:** one per 500 songs plus one, so 21 for 10,000 songs and 201 for 100,000, whatever
+  the number of playlists. Nothing is kept between runs, because a retag changes a song's id.
+- **The read ends** at a page with no song it hasn't seen, and advances by what each page held,
+  so a server that caps the page size is still read in full.
+- **Ceiling:** past 500,000 songs (`maxLibrarySongs`) the output throws.
+- **Measured** once by hand on the in-process fake, 2026-12-06 (Apple M4 Pro, Bun 1.4.2,
+  `bun scripts/measure-library-read.ts`): a 100,000-song library of fully tagged songs was read
+  in 0.7 s over 202 requests, and the whole call, which matched and wrote a 1,000-song playlist,
+  took 1.5 s. Resident memory peaked between 430 and 590 MiB over two runs, from 60 MiB before;
+  about 125 MiB of that is the library and its index, and the rest is response garbage not yet
+  collected. A real server adds its own time per request.
+- **The ceiling is looser than the spec took it to be.** Spec #256 set 500,000 songs to keep
+  memory under the container's 1 GB limit. At the measured 125 MiB held per 100,000 songs, a
+  library near the ceiling would hold about 625 MiB before any garbage, so it is unlikely to fit.
+  The ceiling stays where the spec put it, and the measurement is recorded on #258 for a decision.
+
+## Not yet checked against a real server
+
+The output has run only against the fake. Four points wait for the live check on the home
+server's Navidrome (`docs/reference/live-checks.md`), since each needs a server that can be
+written to:
+
+- what Navidrome does with a song id it doesn't know. The read-back reports the truth either way;
+- whether Navidrome overwrites an API edit to a playlist it imported from an `.m3u` file at its
+  next scan;
+- whether Gonic's playlist id changes when a playlist is renamed there. A link to an id that is
+  gone falls back to the name;
+- the URL length a server without `formPost` accepts. 100 ids a request is about 4 kB.
