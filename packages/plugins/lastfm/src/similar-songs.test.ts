@@ -1,99 +1,32 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { match } from "@ultrasonics/matcher";
+import { type Playlist, Song, type SongInput } from "@ultrasonics/plugin-sdk";
 import {
-	createRunContext,
-	type LogEntry,
-	type Playlist,
-	type PlaylistInput,
-	type Plugin,
-	RunPayload,
-	Song,
-	SongDict,
-	type SongInput,
-} from "@ultrasonics/plugin-sdk";
-import {
-	type FakeLastfm,
 	fakeApiKey,
 	lastfmError,
-	type Route,
 	rateLimited,
 	similarTo,
 	similarTrack,
-	startFakeLastfm,
 	times,
 	unknownTrack,
 	unreachableApiBase,
 } from "../test/fake-lastfm.ts";
+import {
+	asked,
+	cleanUp,
+	fakeClock,
+	findSimilar,
+	lines,
+	naming,
+	numbered,
+	serve,
+	tracksAsked,
+} from "../test/modifier-run.ts";
 import { createLastfmPlugin } from "./index.ts";
 import { LastfmError, rateLimit, reenterKey } from "./lastfm-client.ts";
 import { requestCeiling } from "./similar-tracks.ts";
 
-let fake: FakeLastfm | undefined;
-afterEach(async () => {
-	await fake?.stop();
-	fake = undefined;
-});
-
-function serve(...routes: Route[]): FakeLastfm {
-	fake = startFakeLastfm({ routes });
-	return fake;
-}
-
-/** A clock that only `sleep` moves, so pacing and waits are measured, not slept. */
-function fakeClock() {
-	let time = Date.UTC(2026, 11, 6, 12);
-	const sleeps: number[] = [];
-	return {
-		sleeps,
-		now: () => time,
-		sleep: async (ms: number) => {
-			sleeps.push(ms);
-			time += ms;
-		},
-	};
-}
-
-interface Options {
-	apiKey?: string;
-	clock?: ReturnType<typeof fakeClock>;
-}
-
-/** Runs the `modifiers` handler on `playlists` through the SDK harness, as the runner would. */
-async function findSimilar(
-	apiBase: string,
-	playlists: PlaylistInput[],
-	settings: Record<string, unknown> = {},
-	options: Options = {},
-): Promise<{ playlists: Playlist[]; logs: LogEntry[] }> {
-	const clock = options.clock ?? fakeClock();
-	const plugin: Plugin = createLastfmPlugin({ apiBase, sleep: clock.sleep, now: clock.now });
-	const logs: LogEntry[] = [];
-	const payload = RunPayload.parse({
-		component: "modifiers",
-		appletId: "applet",
-		runId: "run",
-		deadlineMs: Date.now() + 60_000,
-		configDir: "/nonexistent",
-		persistent: {},
-		instance: plugin.instanceSettings.modifiers?.parse(settings),
-		songs: { playlists },
-	});
-	const context = createRunContext(
-		payload,
-		{
-			credentials: async () => ({ apiKey: options.apiKey ?? fakeApiKey }),
-			log: (entry) => logs.push(entry),
-		},
-		{ declaresAuth: true },
-	);
-	const songs = await plugin.run.modifiers?.(context);
-	if (songs === undefined) throw new Error("lastfm has no modifiers handler");
-	return { playlists: SongDict.parse(songs).playlists, logs };
-}
-
-/** The `track.getSimilar` requests the fake received. */
-const asked = (server: FakeLastfm) =>
-	server.requests.filter((request) => request.method === "track.getsimilar");
+afterEach(cleanUp);
 
 const believe: SongInput = { title: "Believe", artists: ["Cher"], durationMs: 239_000 };
 
@@ -130,15 +63,8 @@ describe("a playlist of similar songs", () => {
 	});
 });
 
-/** `count` songs by Cher, titled `Song 0` onwards. */
-const numbered = (count: number): SongInput[] =>
-	Array.from({ length: count }, (_, index) => ({ title: `Song ${index}`, artists: ["Cher"] }));
-
 const untagged: SongInput = { title: "Untagged", artists: [] };
 const unknownSong: SongInput = { title: unknownTrack.title, artists: [unknownTrack.artist] };
-
-const tracksAsked = (server: FakeLastfm) =>
-	asked(server).map((request) => request.query.get("track"));
 
 describe("choosing the songs to ask about", () => {
 	test("a playlist longer than `seeds` is asked about that many songs, evenly spaced", async () => {
@@ -425,23 +351,6 @@ describe("the new playlist's name", () => {
 	});
 });
 
-const lines = (logs: LogEntry[], level: LogEntry["level"]) =>
-	logs.filter((entry) => entry.level === level).map((entry) => entry.message);
-
-/** A log line that names each of `values` in order, whatever the words between them. */
-const naming = (...values: (string | number)[]) =>
-	expect.stringMatching(
-		new RegExp(
-			values
-				.map((value) =>
-					typeof value === "number"
-						? `\\b${value}\\b`
-						: `"${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`,
-				)
-				.join('[^\\d"]*'),
-		),
-	);
-
 describe("playlists left out", () => {
 	test.each([
 		["* (similar)", "Gym (similar)"],
@@ -543,8 +452,9 @@ describe("what a run logs", () => {
 		]);
 
 		expect(titles(playlists[0])).toEqual(["Blue Monday", "Midnight City", "Hoppípolla", "Heroes"]);
-		// 5 songs asked about, 2 unknown, 4 similar songs added, 1 dropped; then the run's 5 requests.
-		expect(lines(logs, "info")).toEqual([naming("Gym (similar)", "Gym", 5, 2, 4, 1), naming(5)]);
+		// 5 songs asked about, none from the cache, 2 unknown, 4 similar songs added, 1 dropped; then
+		// the run's 5 requests.
+		expect(lines(logs, "info")).toEqual([naming("Gym (similar)", "Gym", 5, 0, 2, 4, 1), naming(5)]);
 		expect(lines(logs, "warn")).toEqual([]);
 		expect(lines(logs, "debug")).toEqual([naming("Song 2"), naming(unknownTrack.title)]);
 	});

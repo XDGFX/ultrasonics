@@ -2,6 +2,7 @@ import type { Log } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { type LastfmClient, LastfmError } from "./lastfm-client.ts";
 import { similarLimit } from "./modifier-settings.ts";
+import type { SimilarCache } from "./similar-cache.ts";
 import { songOf, trackKey, tracksOf } from "./track.ts";
 
 /** A song Last.fm is asked about: its first artist and its title, as the song dict holds them. */
@@ -10,17 +11,24 @@ export interface Seed {
 	title: string;
 }
 
-/** One track of an answer, as far as the modifier uses it. */
-export interface SimilarTrack {
-	title: string;
-	artist: string;
-	durationMs?: number;
+/** One track of an answer, as far as the modifier uses it and the cache keeps it. */
+export const SimilarTrack = z.object({
+	title: z.string(),
+	artist: z.string(),
+	durationMs: z.number().optional(),
 	/** Last.fm's score of how alike the track and the seed are, on a scale its page doesn't state. */
-	match: number;
-}
+	match: z.number(),
+});
+export type SimilarTrack = z.infer<typeof SimilarTrack>;
 
 /** What Last.fm said of a seed: its similar tracks, or that it doesn't know the seed. */
 export type Answer = SimilarTrack[] | "unknown";
+
+/** A seed's answer in one run, and whether the cache gave it or a request did. */
+export interface Found {
+	answer: Answer;
+	cached: boolean;
+}
 
 const Match = z.object({ match: z.union([z.number(), z.string()]) });
 
@@ -54,15 +62,20 @@ const Similar = z
  */
 export const requestCeiling = 250;
 
-/** Last.fm's similar tracks for each seed of one run, each seed asked about once. */
+/**
+ * Last.fm's similar tracks for each seed of one run. A seed the cache holds costs no request, and
+ * any other is asked about once.
+ */
 export class SimilarAnswers {
 	readonly #client: LastfmClient;
+	readonly #cache: SimilarCache;
 	readonly #log: Log;
-	readonly #answers = new Map<string, Answer>();
+	readonly #found = new Map<string, Found>();
 	readonly #unasked = new Set<string>();
 
-	constructor(client: LastfmClient, log: Log) {
+	constructor(client: LastfmClient, cache: SimilarCache, log: Log) {
 		this.#client = client;
+		this.#cache = cache;
 		this.#log = log;
 	}
 
@@ -77,20 +90,26 @@ export class SimilarAnswers {
 	}
 
 	/**
-	 * What Last.fm says of `seed`, or `"unasked"` once the run has made `requestCeiling` requests.
-	 * Any failure but an unknown track is thrown, and fails the run.
+	 * What Last.fm says of `seed`, from the cache where it holds the seed and from a request where
+	 * it doesn't, or `"unasked"` once the run has made `requestCeiling` requests. Any failure but
+	 * an unknown track is thrown, and fails the run.
 	 */
-	async of(seed: Seed): Promise<Answer | "unasked"> {
+	async of(seed: Seed): Promise<Found | "unasked"> {
 		const key = trackKey(seed.artist, seed.title);
-		const known = this.#answers.get(key);
+		const known = this.#found.get(key);
 		if (known !== undefined) return known;
-		if (this.#client.requests >= requestCeiling) {
+		const kept = this.#cache.get(key);
+		if (kept === undefined && this.#client.requests >= requestCeiling) {
 			this.#unasked.add(key);
 			return "unasked";
 		}
-		const answer = await this.#ask(seed);
-		this.#answers.set(key, answer);
-		return answer;
+		const found = { answer: kept ?? (await this.#ask(seed)), cached: kept !== undefined };
+		if (!found.cached) this.#cache.put(key, found.answer);
+		if (found.answer === "unknown") {
+			this.#log.debug(`Last.fm doesn't know "${seed.title}" by ${seed.artist}`);
+		}
+		this.#found.set(key, found);
+		return found;
 	}
 
 	/** One request, by artist and title and never by `mbid` (spec #271, decision 8). */
@@ -104,7 +123,6 @@ export class SimilarAnswers {
 			});
 		} catch (error) {
 			if (!(error instanceof LastfmError) || error.code !== "track-not-found") throw error;
-			this.#log.debug(`Last.fm doesn't know "${seed.title}" by ${seed.artist}`);
 			return "unknown";
 		}
 	}
