@@ -4,7 +4,8 @@ import { boot } from "./boot.ts";
 import { consoleLogger } from "./logger.ts";
 import { V1_UPGRADE_NOTICE } from "./v1-upgrade.ts";
 
-const booting = boot({ env: process.env, registry: officialPlugins, logger: consoleLogger });
+const logger = consoleLogger(process.env);
+const booting = boot({ env: process.env, registry: officialPlugins, logger });
 
 // Handled before boot settles, because as PID 1 in a container an unhandled signal is ignored and
 // Docker kills the process.
@@ -12,7 +13,7 @@ let stopping = false;
 async function stop(signal: NodeJS.Signals): Promise<void> {
 	if (stopping) return;
 	stopping = true;
-	consoleLogger.info(`Received ${signal}; stopping`);
+	logger.info(`Received ${signal}; stopping`);
 	try {
 		const result = await booting;
 		if (result.ok) await result.stop();

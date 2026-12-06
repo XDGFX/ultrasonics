@@ -1,6 +1,7 @@
 import type { JsonObject } from "@ultrasonics/db";
-import type { InstanceMapping, Mapping } from "../mapping.ts";
-import { convertV1Filter } from "../v1-filter.ts";
+import type { InstanceMapping, Mapping, V1Origin } from "../mapping.ts";
+import { code } from "../report.ts";
+import { type ConvertedFilter, convertV1Filter, type V1FilterSemantics } from "../v1-filter.ts";
 
 /** v1's legacy Plex plugin, which wrote m3u files and asked for both sides' music paths. */
 const LEGACY = new Set(["plex", "plex legacy"]);
@@ -25,15 +26,49 @@ function textOf(settings: JsonObject, name: string): string {
 }
 
 /**
+ * How v1 applied the input's filter: the legacy plugin's `re.match` is anchored at the start of the
+ * title, and the 1.0 plugin's `re.search` is not. `either` where the install does not say which: v1
+ * ran a component by its plugin name alone, so 1.2.0 ran a `plex` 0.1 input with the 1.0 plugin.
+ */
+function filterSemanticsOf(origin: V1Origin): V1FilterSemantics | "either" {
+	if (!isLegacy(origin.name, origin.version)) return "search";
+	if (origin.name === "plex legacy") return "match";
+	// Only 1.2.0 shipped these two, and it wrote a row for each at boot.
+	const ranRelease120 = origin.everLoaded("plex legacy") || origin.everLoaded("plex", "1.0");
+	return ranRelease120 ? "either" : "match";
+}
+
+/** Converts a filter v1 may have applied either way, which is certain only where both agree. */
+function convertEitherWay(pattern: string): ConvertedFilter {
+	const fromStart = convertV1Filter(pattern, "match");
+	const anywhere = convertV1Filter(pattern, "search");
+	if (!fromStart.ok && !anywhere.ok) return anywhere;
+	if (fromStart.ok && anywhere.ok && fromStart.filter === anywhere.filter) return anywhere;
+	const advice = [
+		{ converted: fromStart, where: "from the start of a title" },
+		{ converted: anywhere, where: "anywhere in a title" },
+	].map(({ converted, where }) =>
+		converted.ok
+			? `Use ${code(converted.filter)} to match ${where}.`
+			: `Matching ${where} can't be written with wildcards.`,
+	);
+	return {
+		ok: false,
+		reason: `v1 1.2.0 matched it anywhere in a title and earlier releases from the start, and this install ran both. ${advice.join(" ")}`,
+	};
+}
+
+/**
  * A Plex input reads every playlist when its filter is blank, else the playlists its converted
  * filter chooses. A filter that won't convert is kept as written, so the applet survives and the
  * report asks for an edit (spec #182, decision 1). v1's input never read `section_id`.
  */
-function inputOf(v1: JsonObject): InstanceMapping {
+function inputOf(v1: JsonObject, origin: V1Origin): InstanceMapping {
 	const pattern = typeof v1.filter === "string" ? v1.filter : "";
 	if (pattern.trim() === "") return { settings: { source: "all" } };
-	// v1's Plex input ran `re.search`, so a match anywhere in the title was enough.
-	const converted = convertV1Filter(pattern, "search");
+	const semantics = filterSemanticsOf(origin);
+	const converted =
+		semantics === "either" ? convertEitherWay(pattern) : convertV1Filter(pattern, semantics);
 	return converted.ok
 		? { settings: { source: "chosen", playlists: converted.filter }, notes: converted.notes }
 		: {
@@ -57,8 +92,8 @@ export const plexMapping: Mapping = {
 			},
 		},
 	}),
-	instance: (component, v1, v1Persistent) => {
-		if (component === "inputs") return inputOf(v1);
+	instance: (component, v1, v1Persistent, origin) => {
+		if (component === "inputs") return inputOf(v1, origin);
 		const settings: JsonObject = {};
 		if (typeof v1.section_id === "string" && v1.section_id !== "")
 			settings.library = libraryOf(v1.section_id);

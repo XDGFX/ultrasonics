@@ -65,22 +65,32 @@ interface PersistentRow {
 	settings: JsonObject;
 }
 
-/** Parses each `plugins` blob. A failure is reported by plugin and version, never by value. */
-function readPersistent(v1: V1Database, report: Report): Map<string, PersistentRow> {
+/**
+ * Parses each `plugins` blob. A failure is reported by plugin and version, never by value, and only
+ * for a plugin the importer maps: nothing is imported from the others, so nothing of theirs is lost.
+ */
+function readPersistent(
+	v1: V1Database,
+	report: Report,
+	isMapped: (name: string, version: string) => boolean,
+): Map<string, PersistentRow> {
 	const rows = new Map<string, PersistentRow>();
 	for (const row of v1.plugins) {
 		const { plugin, version } = row;
 		if (plugin === null || version === null || row.settings === null) continue;
-		const settings = (() => {
+		const blob = (() => {
 			try {
-				return JsonObject.safeParse(parseRepr(row.settings)).data;
+				return parseRepr(row.settings);
 			} catch (error) {
 				if (error instanceof ReprError) return undefined;
 				throw error;
 			}
 		})();
+		// v1 carried an unconfigured plugin's settings to its next version as `str(None)`.
+		if (blob === null) continue;
+		const settings = JsonObject.safeParse(blob).data;
 		if (settings) rows.set(key(plugin, version), { row: { ...row, plugin, version }, settings });
-		else
+		else if (isMapped(plugin, version))
 			report.pluginSettings.push(`The saved settings for ${plugin} ${version} could not be read.`);
 	}
 	return rows;
@@ -110,11 +120,19 @@ function checkSchema(
 export function planImport(v1: V1Database, context: PlanContext, report: Report): ImportPlan {
 	const { mappings, plugins } = context;
 	const plan: ImportPlan = { applets: [], pluginSettings: [], grants: [] };
-	const persistent = readPersistent(v1, report);
+	const everLoaded = (name: string, version?: string) =>
+		v1.plugins.some(
+			(row) => row.plugin === name && (version === undefined || row.version === version),
+		);
 	const mappingFor = (name: string, version: string) =>
 		DROPPED_PLUGINS.has(name)
 			? undefined
 			: mappings.find((mapping) => mapping.accepts(name, version) && plugins.has(mapping.plugin));
+	const persistent = readPersistent(
+		v1,
+		report,
+		(name, version) => mappingFor(name, version) !== undefined,
+	);
 
 	/** Which applets used each v1 plugin version, for the report's note on older settings. */
 	const usedBy = new Map<string, string[]>();
@@ -150,6 +168,7 @@ export function planImport(v1: V1Database, context: PlanContext, report: Report)
 						component,
 						v1Component.data,
 						persistent.get(key(v1Component.plugin, v1Component.version))?.settings,
+						{ name: v1Component.plugin, version: v1Component.version, everLoaded },
 					);
 				} catch (error) {
 					throw new Skip(

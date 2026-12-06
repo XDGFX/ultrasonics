@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import { InProcessExecutor } from "@ultrasonics/core";
 import { type AccountStore, openDatabase, resolveEncryptionKey } from "@ultrasonics/db";
 import { defineAuth, definePlugin } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
+import { type FakeGitHub, release, startFakeGitHub } from "../test/fake-github-releases.ts";
 import {
 	exitsEntry,
 	fixtureRegistry,
@@ -16,10 +17,28 @@ import {
 	source,
 } from "../test/fixture-plugins.ts";
 import { EXIT_CODE } from "../test/worker-plugins/exits.ts";
-import { type Applet, type AppletListing, type RunNowResult, RunSummary } from "./api.ts";
+import {
+	type Applet,
+	type AppletListing,
+	InstanceInfo,
+	type RunNowResult,
+	RunSummary,
+} from "./api.ts";
 import { type BootResult, boot, LISTENING } from "./boot.ts";
 import { DATABASE_FILE, HOSTED_LOGIN_REFUSAL, V1_DATABASE_FILE } from "./configuration.ts";
-import { eventually, installAccountOf, recordingLogger, runStreamOf } from "./test-support.ts";
+import {
+	eventually,
+	installAccountOf,
+	NO_GITHUB,
+	recordingLogger,
+	runStreamOf,
+} from "./test-support.ts";
+import {
+	RELEASES_URL,
+	UPDATE_CHECK_DELAYS,
+	UPDATE_CHECK_LINES,
+	type UpdateCheckOptions,
+} from "./update-check.ts";
 import { DEV_VERSION } from "./version.ts";
 
 const KEY = "ab".repeat(32);
@@ -41,10 +60,20 @@ async function bootWith(
 	overrides: Record<string, string | undefined>,
 	registry = fixtureRegistry,
 	logger = recordingLogger(),
+	updateCheck: UpdateCheckOptions = NO_GITHUB,
 ) {
-	booted = await boot({ env: env(overrides), registry, logger });
+	booted = await boot({ env: env(overrides), registry, logger, updateCheck });
 	return booted;
 }
+
+/** A release image's settings: configured, stamped, and so checking for updates. */
+const RELEASE = { ENCRYPTION_KEY: KEY, AUTH_SOURCE: "bootstrapped", ULTRASONICS_VERSION: "2.0.0" };
+
+const instanceOf = async (result: BootResult) => {
+	if (!result.ok) throw new Error(JSON.stringify(result.problems));
+	const response = await fetch(new URL("/api/instance", result.server.url));
+	return InstanceInfo.parse(await response.json());
+};
 
 async function post<T>(url: URL, path: string, body?: object): Promise<T> {
 	const response = await fetch(new URL(path, url), {
@@ -445,7 +474,12 @@ describe("boot", () => {
 		);
 		if (!result.ok) throw new Error(JSON.stringify(result.problems));
 		const response = await fetch(new URL("/api/instance", result.server.url));
-		expect(await response.json()).toEqual({ exposure: null, version: "2.0.0-beta.1" });
+		expect(await response.json()).toEqual({
+			exposure: null,
+			version: "2.0.0-beta.1",
+			updateCheck: true,
+			update: null,
+		});
 		expect(logger.lines[0]).toBe("info: ultrasonics 2.0.0-beta.1");
 	});
 
@@ -454,4 +488,100 @@ describe("boot", () => {
 		await bootWith({}, fixtureRegistry, logger);
 		expect(logger.lines).toEqual([`info: ultrasonics ${DEV_VERSION}`]);
 	});
+});
+
+describe("the update check at boot", () => {
+	let fake: FakeGitHub;
+	beforeEach(() => {
+		fake = startFakeGitHub(RELEASES_URL);
+	});
+	afterEach(() => fake.stop());
+
+	/** Asks the fake as soon as boot has finished, where a real install waits minutes. */
+	const atOnce = (): UpdateCheckOptions => ({
+		releasesUrl: fake.releasesUrl,
+		delays: { ...UPDATE_CHECK_DELAYS, firstMinMs: 0, firstMaxMs: 0 },
+	});
+
+	test("boot listens, serves and stops while GitHub never answers", async () => {
+		fake.hold();
+		const logger = recordingLogger();
+
+		const result = await bootWith(RELEASE, fixtureRegistry, logger, atOnce());
+
+		await eventually(() => expect(fake.requests).toHaveLength(1));
+		expect(await instanceOf(result)).toMatchObject({ updateCheck: true, update: null });
+		if (result.ok) await result.stop();
+		booted = undefined;
+		// The request was aborted, not waited for, and that is not worth an operator's attention.
+		const afterListening = logger.lines.slice(
+			logger.lines.findIndex((line) => line.includes(LISTENING)) + 1,
+		);
+		expect(afterListening.filter((line) => !line.startsWith("info: "))).toEqual([
+			expect.stringMatching(/^debug: /),
+		]);
+	});
+
+	test("a newer release found after boot is reported", async () => {
+		fake.releases = [release("v2.0.1")];
+		const result = await bootWith(RELEASE, fixtureRegistry, recordingLogger(), atOnce());
+		await eventually(async () =>
+			expect((await instanceOf(result)).update).toMatchObject({ version: "2.0.1" }),
+		);
+	});
+
+	test("a restart within a day of the last attempt makes no request", async () => {
+		const logger = recordingLogger();
+		const first = await bootWith(RELEASE, fixtureRegistry, logger, atOnce());
+		await eventually(() => expect(fake.requests).toHaveLength(1));
+		if (first.ok) await first.stop();
+
+		// The same data directory, so the same record.
+		booted = await boot({
+			env: { ...RELEASE, DATA_DIR: dataDir, PORT: "0" },
+			registry: fixtureRegistry,
+			logger,
+			updateCheck: atOnce(),
+		});
+		await instanceOf(booted);
+		await Bun.sleep(50);
+
+		expect(fake.requests).toHaveLength(1);
+	});
+
+	test.each([
+		["on", RELEASE, true],
+		["off-by-setting", { ...RELEASE, UPDATE_CHECK: "off" }, false],
+		["no-version", { ...RELEASE, ULTRASONICS_VERSION: undefined }, false],
+		["no-version", { ...RELEASE, ULTRASONICS_VERSION: "edge" }, false],
+	] as const)("boot says the check is %s, after it is listening", async (state, settings, on) => {
+		const logger = recordingLogger();
+		const result = await bootWith(settings, fixtureRegistry, logger, atOnce());
+
+		const listening = logger.lines.findIndex((line) => line.includes(LISTENING));
+		expect(logger.lines.indexOf(`info: ${UPDATE_CHECK_LINES[state]}`)).toBeGreaterThan(listening);
+		expect((await instanceOf(result)).updateCheck).toBe(on);
+		if (!on) {
+			await Bun.sleep(50);
+			expect(fake.requests).toHaveLength(0);
+		}
+	});
+
+	test.each(["", "on"])("UPDATE_CHECK=%p leaves the check on, as unset does", async (value) => {
+		const result = await bootWith({ ...RELEASE, UPDATE_CHECK: value });
+		expect((await instanceOf(result)).updateCheck).toBe(true);
+	});
+
+	test.each(["false", "OFF", "0"])(
+		"UPDATE_CHECK=%p refuses boot, with the other problems",
+		async (value) => {
+			const result = await bootWith({ AUTH_SOURCE: "bootstrapped", UPDATE_CHECK: value });
+			if (result.ok) throw new Error(`booted with UPDATE_CHECK=${value}`);
+			expect(result.problems.map((problem) => problem.setting)).toEqual([
+				"ENCRYPTION_KEY",
+				"UPDATE_CHECK",
+			]);
+			expect(result.problems[1]?.message).toBe(`UPDATE_CHECK must be on or off, not "${value}"`);
+		},
+	);
 });

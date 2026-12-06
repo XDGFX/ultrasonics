@@ -10,14 +10,17 @@ import {
 	buildV1Database,
 	fixtureMappings,
 	fixturePlugins,
+	originOf,
 	section,
 	useImport,
 } from "../test-support.ts";
 import { lastfmMapping, notes, V1_PLAYLIST_TITLE } from "./lastfm.ts";
 
+const ORIGIN = originOf("lastfm", "0.1");
+
 describe("lastfmMapping.instance", () => {
 	const map = (v1: Record<string, string>) =>
-		lastfmMapping.instance("inputs", v1, { username: "rj" });
+		lastfmMapping.instance("inputs", v1, { username: "rj" }, ORIGIN);
 
 	test.each([
 		["0", {}, notes.notWholeNumber("0")],
@@ -43,7 +46,12 @@ describe("lastfmMapping.instance", () => {
 	});
 
 	test("no v1 username is noted", () => {
-		const mapped = lastfmMapping.instance("inputs", { select: "Loved Tracks", limit: "10" }, {});
+		const mapped = lastfmMapping.instance(
+			"inputs",
+			{ select: "Loved Tracks", limit: "10" },
+			{},
+			ORIGIN,
+		);
 		expect(mapped.settings).toMatchObject({ username: "" });
 		expect(mapped.notes).toEqual([notes.noUsername]);
 	});

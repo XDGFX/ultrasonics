@@ -6,7 +6,7 @@ import type { PluginExecutor, RunQueue } from "@ultrasonics/core";
 import type { OpenDatabase } from "@ultrasonics/db";
 import type { PluginRegistry } from "@ultrasonics/plugin-sdk";
 import { Hono } from "hono";
-import type { InstanceInfo, V1ImportReport } from "./api.ts";
+import { type InstanceInfo, UpdateDismissal, type V1ImportReport } from "./api.ts";
 import type { AppEnv, ClientAddress } from "./app-env.ts";
 import { appletRoutes } from "./applet-routes.ts";
 import { PkceFlow } from "./auth/pkce-flow.ts";
@@ -25,6 +25,13 @@ import { serviceRoutes } from "./service-routes.ts";
 import { sessionMiddleware } from "./session-middleware.ts";
 import { settingsRoutes } from "./settings-routes.ts";
 import { triggerRoutes } from "./trigger-routes.ts";
+import {
+	createUpdateChecker,
+	type UpdateCheckOptions,
+	updateCheckState,
+	updateNotice,
+} from "./update-check.ts";
+import { jsonBody } from "./validation.ts";
 import { WEBHOOK_PATH, webhookRoute } from "./webhook-route.ts";
 
 /** Where `packages/web` builds the UI, relative to this file in the repo and in the image. */
@@ -33,7 +40,7 @@ export const DEFAULT_WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.m
 export interface AppDeps {
 	configuration: Pick<
 		Configuration,
-		"authSource" | "trustedProxies" | "proxyUserHeader" | "dataDir"
+		"authSource" | "trustedProxies" | "proxyUserHeader" | "dataDir" | "updateCheck"
 	>;
 	db: OpenDatabase;
 	/** The registry the catalogue was loaded from; the runner loads plugins through it. */
@@ -51,6 +58,8 @@ export interface AppDeps {
 	executor: PluginExecutor;
 	/** The server's one PKCE flow; the real services' when absent, a fake's in tests. */
 	pkce?: PkceFlow;
+	/** Where and when the update check asks; GitHub's release list, daily, when absent. */
+	updateCheck?: UpdateCheckOptions;
 	/**
 	 * Epoch milliseconds, for the schedule, the scheduler and the run hub's checkpoints and end
 	 * events; `Date.now` when absent.
@@ -60,8 +69,9 @@ export interface AppDeps {
 
 /**
  * The whole HTTP surface as one Hono app, built from its dependencies so tests drive it in-process
- * with `app.request()` (ADR-0024), the scheduler, unstarted, that fires runs beside it, and the run
- * starter they share, which shutdown drains.
+ * with `app.request()` (ADR-0024), the scheduler, unstarted, that fires runs beside it, the run
+ * starter they share, which shutdown drains, and the update checker, unstarted, when this install
+ * checks.
  */
 export async function createApp(deps: AppDeps) {
 	const { configuration, db, registry, catalogue, queue, logger } = deps;
@@ -89,15 +99,44 @@ export async function createApp(deps: AppDeps) {
 		logger,
 		now,
 	});
+	const checksForUpdates =
+		updateCheckState({
+			updateCheck: configuration.updateCheck,
+			authSource: configuration.authSource,
+			version: deps.version,
+		}) === "on";
+	// Its own timer, not the scheduler's tick, which waits for each tick to finish.
+	const updateChecker = checksForUpdates
+		? createUpdateChecker({ running: deps.version, operator, logger, now, ...deps.updateCheck })
+		: undefined;
 
 	const api = new Hono<AppEnv>()
 		.use(requireJson)
 		.use(session)
+		// Reads what the last check stored: no request path ever asks GitHub.
 		.get("/instance", async (c) =>
 			c.json({
 				exposure: (await operator.exposure()) ?? null,
 				version: deps.version,
+				updateCheck: checksForUpdates,
+				update: checksForUpdates
+					? updateNotice(
+							await operator.updateCheckRecord(),
+							await operator.dismissedUpdate(),
+							deps.version,
+						)
+					: null,
 			} satisfies InstanceInfo),
+		)
+		.post(
+			"/instance/update/dismiss",
+			// Before the body is read, so an install that does not check stores nothing.
+			(_, next) => (checksForUpdates ? next() : notFound("The update check")),
+			jsonBody(UpdateDismissal),
+			async (c) => {
+				await operator.dismissUpdate(c.req.valid("json").version);
+				return c.body(null, 204);
+			},
 		)
 		.delete("/instance/exposure", async (c) => {
 			await operator.dismissExposure();
@@ -144,7 +183,7 @@ export async function createApp(deps: AppDeps) {
 	}
 	// Built here because it submits through the same run starter as run now and the webhook.
 	const scheduler = createScheduler({ db, runs, now, logger });
-	return { app, scheduler, runs };
+	return { app, scheduler, runs, updateChecker };
 }
 
 export type App = Awaited<ReturnType<typeof createApp>>["app"];

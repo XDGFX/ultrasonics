@@ -1,0 +1,28 @@
+[
+	{
+		"url": "https://api.github.com/repos/XDGFX/ultrasonics/releases/51912344",
+		"html_url": "https://github.com/XDGFX/ultrasonics/releases/tag/v1.1.0",
+		"id": 51912344,
+		"tag_name": "v1.1.0",
+		"target_commitish": "master",
+		"name": "1.1.0",
+		"draft": false,
+		"prerelease": false,
+		"created_at": "2021-10-23T14:56:55Z",
+		"published_at": "2021-10-23T14:59:55Z",
+		"body": ""
+	},
+	{
+		"url": "https://api.github.com/repos/XDGFX/ultrasonics/releases/31322991",
+		"html_url": "https://github.com/XDGFX/ultrasonics/releases/tag/v1.0.0-rc.1",
+		"id": 31322991,
+		"tag_name": "v1.0.0-rc.1",
+		"target_commitish": "master",
+		"name": "1.0.0-rc.1",
+		"draft": false,
+		"prerelease": true,
+		"created_at": "2020-09-15T11:34:21Z",
+		"published_at": "2020-09-15T11:37:35Z",
+		"body": "The first release candidate for **ultrasonics** 1.0.0.\r\n\r\nThis project has been "
+	}
+]

@@ -29,6 +29,8 @@ export interface Configuration {
 	dataDir: string;
 	databasePath: string;
 	port: number;
+	/** `UPDATE_CHECK`: whether the operator lets the install ask GitHub for newer releases. */
+	updateCheck: boolean;
 }
 
 /** One setting boot cannot accept, with what the operator should do about it. */
@@ -112,6 +114,15 @@ or to "auto" to keep a key file beside the database, which a backup of the data 
 		problems.push({ setting: "PORT", message: `PORT must be a port number, not "${env.PORT}"` });
 	}
 
+	// On by default, and a typo refuses boot: `UPDATE_CHECK=false` must never leave the check on.
+	const updateCheck = setting("UPDATE_CHECK") ?? "on";
+	if (updateCheck !== "on" && updateCheck !== "off") {
+		problems.push({
+			setting: "UPDATE_CHECK",
+			message: `UPDATE_CHECK must be on or off, not "${updateCheck}"`,
+		});
+	}
+
 	if (
 		problems.length > 0 ||
 		!key.ok ||
@@ -131,6 +142,7 @@ or to "auto" to keep a key file beside the database, which a backup of the data 
 			dataDir,
 			databasePath,
 			port: port.data,
+			updateCheck: updateCheck === "on",
 		},
 	};
 }
