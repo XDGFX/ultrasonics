@@ -40,6 +40,7 @@ import {
 	unavailableTrackId,
 } from "../test/fake-tidal.ts";
 import { createTidalPlugin } from "./index.ts";
+import { searchQueryLength } from "./search-query.ts";
 import { rateLimit } from "./tidal-client.ts";
 import { isrcLookupRefused } from "./track-match.ts";
 
@@ -114,6 +115,14 @@ const tracks = {
 	getLucky: { id: "3002", isrc: "USQX91300108", title: "Get Lucky", artist: "Daft Punk" },
 	heroes: { id: "3003", isrc: "USJT11700001", title: '"Heroes"', artist: "David Bowie" },
 	dreams: { id: "3004", isrc: "USWB17700045", title: "Dreams (Live)", artist: "Fleetwood Mac" },
+	letsDance: { id: "3008", isrc: "USJT18300012", title: "Let's Dance", artist: "David Bowie" },
+	starWars: {
+		id: "3009",
+		isrc: "USSM17700321",
+		title: "Star Wars: Main Title",
+		artist: "John Williams",
+	},
+	hoppipolla: { id: "3010", isrc: "GBAAA0500123", title: "Hoppípolla", artist: "Sigur Rós" },
 } as const;
 type Track = (typeof tracks)[keyof typeof tracks];
 
@@ -130,6 +139,9 @@ const byIsrc = (track: Track): SongInput => ({
 	isrc: track.isrc,
 	id: { deezer: `d${track.id}` },
 });
+
+/** A song neither the ISRC lookup nor search finds. */
+const notOnTidal: SongInput = { title: "Not On Tidal", artists: ["Nobody"], isrc: "GBZZZ9999999" };
 
 function playlist(
 	name: string,
@@ -154,6 +166,9 @@ const itemsRead = (server: FakeTidal, id: string): RecordedRequest[] =>
 	);
 const lookups = (server: FakeTidal): RecordedRequest[] =>
 	server.requests.filter((request) => request.path === "/tracks");
+const searches = (server: FakeTidal): RecordedRequest[] =>
+	server.requests.filter((request) => request.path.startsWith("/searchResults"));
+const searchedFor = (request: RecordedRequest) => request.query.get("filter[query]") ?? "";
 /** The track ids a playlist holds, in order. */
 const held = (server: FakeTidal, id: string) => server.items(id)?.map((item) => item.id);
 /** What an add or remove request carried, as `type:id`, or `itemId`s for a remove. */
@@ -589,14 +604,14 @@ describe("finding the Tidal playlist to write to", () => {
 	});
 
 	test("a link to a playlist that is gone is dropped, even when nothing is then written", async () => {
-		const server = serve({ isrcLookup: "empty-200" });
+		const server = serve();
 		mkdirSync(join(configDir, "playlist-links"), { recursive: true });
 		writeFileSync(
 			join(configDir, "playlist-links", "applet-applet.json"),
 			JSON.stringify({ deezer: { "908": "deleted-playlist", "909": playlistIds.gym } }),
 		);
 		await runOutput(server, {
-			playlists: [{ name: "Elsewhere", id: { deezer: "908" }, songs: [byIsrc(tracks.heroes)] }],
+			playlists: [{ name: "Elsewhere", id: { deezer: "908" }, songs: [notOnTidal] }],
 		});
 
 		expect(links()).toEqual({ deezer: { "909": playlistIds.gym } });
@@ -779,7 +794,7 @@ describe("matching", () => {
 	});
 
 	for (const refusal of ["refused-403", "refused-404"] as const) {
-		test(`a lookup Tidal refuses (${refusal}) is off for the rest of the call, with one info line, and its songs unmatched`, async () => {
+		test(`a lookup Tidal refuses (${refusal}) is off for the rest of the call, with one info line, and its songs go to search`, async () => {
 			const server = serve({ isrcLookup: refusal });
 			const { result, logs } = await runOutput(server, {
 				playlists: [
@@ -794,13 +809,13 @@ describe("matching", () => {
 			expect(lookups(server)).toHaveLength(1);
 			expect(lines(logs, "info").filter((line) => line === isrcLookupRefused)).toHaveLength(1);
 			expect(result.playlists).toEqual([
-				{ status: "written", playlist: 0, unmatched: Array.from({ length: 26 }, (_, i) => i + 1) },
-				{ status: "written", playlist: 1, unmatched: [1] },
+				{ status: "written", playlist: 0, unmatched: Array.from({ length: 25 }, (_, i) => i + 2) },
+				{ status: "written", playlist: 1, unmatched: [] },
 			]);
 		});
 	}
 
-	test("a lookup answered with empty data leaves its songs unmatched, and the lookup on", async () => {
+	test("a lookup answered with empty data sends its songs to search, and leaves the lookup on", async () => {
 		const server = serve({ isrcLookup: "empty-200" });
 		const { result, logs } = await runOutput(server, {
 			playlists: [
@@ -812,18 +827,22 @@ describe("matching", () => {
 		expect(lookups(server)).toHaveLength(2);
 		expect(lines(logs, "info")).not.toContain(isrcLookupRefused);
 		expect(result.playlists.map((entry) => entry.status === "written" && entry.unmatched)).toEqual([
-			[1],
-			[1],
+			[],
+			[],
+		]);
+		expect(held(server, server.created()[1]?.id ?? "")).toEqual([
+			tracks.getLucky.id,
+			tracks.dreams.id,
 		]);
 	});
 
-	test("a lookup answered 5xx leaves that batch unmatched with a debug line, and the next batch is still looked up", async () => {
+	test("a lookup answered 5xx sends that batch to search with a debug line, and the next batch is still looked up", async () => {
 		const server = serve({
 			routes: [times(1, "/tracks", () => errorResponse(503, "UNAVAILABLE", "Try later"))],
 		});
 		const { result, logs } = await runOutput(
 			server,
-			playlist("New mix", [...unknownIsrcs(20), byIsrc(tracks.heroes)]),
+			playlist("New mix", [byIsrc(tracks.heroes), ...unknownIsrcs(19), byIsrc(tracks.dreams)]),
 		);
 
 		expect(lookups(server)).toHaveLength(2);
@@ -831,7 +850,162 @@ describe("matching", () => {
 		expect(result.playlists[0]).toEqual({
 			status: "written",
 			playlist: 0,
-			unmatched: Array.from({ length: 20 }, (_, i) => i),
+			unmatched: Array.from({ length: 19 }, (_, i) => i + 1),
+		});
+		expect(searches(server).map(searchedFor)).toContain("Heroes David Bowie");
+	});
+
+	describe("by search", () => {
+		test("with the ISRC lookup refused, songs carrying ISRCs are found by title and first artist, and the ISRC picks the track", async () => {
+			const server = serve({ isrcLookup: "refused-403" });
+			const { result } = await runOutput(
+				server,
+				playlist("New mix", [
+					byIsrc(tracks.midnightCity),
+					byIsrc(tracks.heroes),
+					byIsrc(tracks.getLucky),
+				]),
+			);
+
+			expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [] });
+			// Search ranks another release of Midnight City first; its ISRC is not the song's.
+			expect(held(server, server.created()[0]?.id ?? "")).toEqual([
+				tracks.midnightCity.id,
+				tracks.heroes.id,
+				tracks.getLucky.id,
+			]);
+			const [first] = searches(server);
+			expect(first && searchedFor(first)).toBe("Midnight City M83");
+			expect(first?.query.get("countryCode")).toBe(fakeCountry);
+			expect(first?.query.get("include")).toBe("tracks.artists,tracks.albums");
+		});
+
+		test("a song with no ISRC is found by search with the lookup on", async () => {
+			const server = serve();
+			const { result } = await runOutput(
+				server,
+				playlist("New mix", [
+					{ title: "Dreams (Live)", artists: ["Fleetwood Mac", "Someone Else"] },
+				]),
+			);
+
+			expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [] });
+			expect(lookups(server)).toEqual([]);
+			expect(searches(server).map(searchedFor)).toEqual(["Dreams (Live) Fleetwood Mac"]);
+		});
+
+		test("when the full title finds no match, the title cut before its first bracket, dash or colon is searched", async () => {
+			const server = serve({ isrcLookup: "refused-403" });
+			const { result } = await runOutput(
+				server,
+				playlist("New mix", [
+					{ ...byIsrc(tracks.midnightCity), title: "Midnight City (Extended Mix)" },
+				]),
+			);
+
+			expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [] });
+			expect(searches(server).map(searchedFor)).toEqual([
+				"Midnight City (Extended Mix) M83",
+				"Midnight City M83",
+			]);
+		});
+
+		test("curly and straight quotes, a curly apostrophe, a colon and accented letters all match", async () => {
+			const server = serve();
+			const { result } = await runOutput(
+				server,
+				playlist("New mix", [
+					{ title: "“Heroes”", artists: ["David Bowie"] },
+					{ title: '"Heroes"', artists: ["“David Bowie”"] },
+					{ title: "Let’s Dance", artists: ["David Bowie"] },
+					{ title: "Star Wars: Main Title", artists: ["John Williams"] },
+					{ title: "Hoppípolla", artists: ["Sigur Rós"] },
+				]),
+			);
+
+			expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [1] });
+			expect(held(server, server.created()[0]?.id ?? "")).toEqual([
+				tracks.heroes.id,
+				tracks.letsDance.id,
+				tracks.starWars.id,
+				tracks.hoppipolla.id,
+			]);
+			expect(searches(server).map(searchedFor)).toEqual([
+				"Heroes David Bowie",
+				"Let's Dance David Bowie",
+				"Star Wars: Main Title John Williams",
+				"Hoppípolla Sigur Rós",
+			]);
+		});
+
+		test("an identical query is sent once in a call, across songs and playlists", async () => {
+			const server = serve({ isrcLookup: "refused-404" });
+			await runOutput(server, {
+				playlists: [
+					{ name: "One", songs: [byIsrc(tracks.heroes), notOnTidal] },
+					{ name: "Two", songs: [{ ...byIsrc(tracks.heroes), id: {} }, notOnTidal] },
+				],
+			});
+
+			expect(searches(server).map(searchedFor)).toEqual([
+				"Heroes David Bowie",
+				"Not On Tidal Nobody",
+			]);
+		});
+
+		test(`a query is cut to ${searchQueryLength} characters, counting each emoji as one`, async () => {
+			const server = serve();
+			const title = `${"🎵".repeat(searchQueryLength)} Song`;
+			await runOutput(server, playlist("New mix", [{ title, artists: ["Someone"] }]));
+
+			expect(searches(server).map((request) => [...searchedFor(request)].length)).toEqual([
+				searchQueryLength,
+			]);
+		});
+
+		test("only the first page of a search is read", async () => {
+			const server = serve({ pageSize: 1, isrcLookup: "refused-403" });
+			await runOutput(server, playlist("New mix", [byIsrc(tracks.midnightCity)]));
+
+			expect(searches(server).map((request) => request.path)).toEqual(["/searchResults"]);
+		});
+
+		for (const status of [400, 500, 503]) {
+			test(`a search answered ${status} leaves only the songs that sent it unmatched, each with a debug line`, async () => {
+				const server = serve({
+					routes: [
+						(request) =>
+							searchedFor(request).startsWith("Heroes")
+								? errorResponse(status, "FAILED", "No search")
+								: undefined,
+					],
+				});
+				const { result, logs } = await runOutput(
+					server,
+					playlist("New mix", [
+						{ title: "“Heroes”", artists: ["David Bowie"] },
+						{ title: "Let’s Dance", artists: ["David Bowie"] },
+						{ title: '"Heroes"', artists: ["David Bowie"] },
+					]),
+				);
+
+				expect(result.playlists[0]).toEqual({ status: "written", playlist: 0, unmatched: [0, 2] });
+				expect(lines(logs, "debug")).toEqual([
+					expect.stringContaining(String(status)),
+					expect.stringContaining(String(status)),
+				]);
+				expect(searches(server)).toHaveLength(2);
+			});
+		}
+
+		test("a token refused on a search throws", async () => {
+			const server = serve({
+				routes: [on("/searchResults", () => errorResponse(401, "UNAUTHORIZED", "Expired"))],
+			});
+
+			await expect(
+				runOutput(server, playlist("New mix", [{ title: "Get Lucky", artists: ["Daft Punk"] }])),
+			).rejects.toMatchObject({ code: "invalid-credentials" });
 		});
 	});
 
@@ -861,8 +1035,8 @@ describe("results", () => {
 	});
 
 	test("skips a playlist where nothing matched, with a warning, and creates nothing", async () => {
-		const server = serve({ isrcLookup: "refused-403" });
-		const { result, logs } = await runOutput(server, playlist("New mix", [byIsrc(tracks.heroes)]));
+		const server = serve();
+		const { result, logs } = await runOutput(server, playlist("New mix", [notOnTidal]));
 
 		expect(result.playlists[0]).toMatchObject({ status: "skipped", code: "no-matches" });
 		expect(lines(logs, "warn")).toEqual([expect.stringContaining('"New mix"')]);

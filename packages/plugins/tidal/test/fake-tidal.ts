@@ -1,6 +1,6 @@
 // An in-process Tidal API that answers from `fixtures/` in the JSON:API shapes of Tidal's OpenAPI
-// document (`info.version` 2026.12.04.1), pages by cursor, takes the playlist writes on a copy of
-// the fixtures and records every request it receives.
+// document (`info.version` 2026.12.04.1), pages by cursor, searches the fixtures' tracks by their
+// words, takes the playlist writes on a copy of the fixtures and records every request it receives.
 // Code, so it lives outside `test/fixtures`, where the type-check would not see it.
 import { join } from "node:path";
 import { normaliseIsrc } from "@ultrasonics/plugin-sdk";
@@ -37,6 +37,22 @@ export const isrcsPerRequest = 20;
 
 /** The most items one add or remove may carry, as the document says; more answers `400`. */
 export const itemsPerWrite = 50;
+
+/** The longest `filter[query]` a search takes, as the document says; longer answers `400`. */
+export const searchQueryLength = 256;
+
+/**
+ * The words of a search query or of a track's title, version and artists. Search matches a track
+ * when every word of the query is one of the track's. Like a naive index, it splits on whitespace
+ * and ASCII punctuation but the apostrophe, so `“`, `”` and `’` stay part of their word: `let’s`
+ * finds nothing indexed as `let's`.
+ */
+function searchWords(text: string): string[] {
+	return text
+		.toLowerCase()
+		.split(/[\s!-&(-/:-@[-`{-~]+/)
+		.filter((word) => word !== "");
+}
 
 /** A track Tidal no longer offers: an add reports it in `meta.skipped` as `NOT_FOUND`. */
 export const unavailableTrackId = "3999";
@@ -394,7 +410,66 @@ export function startFakeTidal(options: FakeTidalOptions = {}): FakeTidal {
 			});
 		}
 
+		if (path === "/searchResults") return search(request);
+
 		return errorResponse(404, "NOT_FOUND", "Resource not found");
+	}
+
+	/**
+	 * `GET /searchResults`, as `SearchResults_Multi_Resource_Data_Document`: one `searchResults`
+	 * resource whose `tracks` relationship holds the first page of matching tracks, and the tracks,
+	 * artists and albums the `include` paths ask for.
+	 */
+	function search(request: RecordedRequest): Response {
+		const query = request.query.get("filter[query]") ?? "";
+		const length = [...query].length;
+		if (length < 1 || length > searchQueryLength) {
+			return errorResponse(400, "INVALID_REQUEST", "filter[query] is out of bounds");
+		}
+		const words = searchWords(query);
+		const found = tracks.filter((track) => {
+			const indexed = new Set(
+				searchWords(
+					[
+						track.attributes.title,
+						track.attributes.version,
+						...related(track, "artists").map((artist) => artist.attributes.name),
+					].join(" "),
+				),
+			);
+			return words.length > 0 && words.every((word) => indexed.has(word));
+		});
+		const ranked = found.toSorted(
+			(a, b) => Number(b.attributes.popularity ?? 0) - Number(a.attributes.popularity ?? 0),
+		);
+		const { items, links: tracksLinks } = page(
+			ranked.map((track) => ({ id: track.id, type: track.type })),
+			{ ...request, path: `/searchResults/${encodeURIComponent(query)}/relationships/tracks` },
+		);
+		const include = includeOf(request);
+		const included = new Map<string, Resource>();
+		const add = (resource: Resource) => included.set(`${resource.type}:${resource.id}`, resource);
+		for (const item of items) {
+			const track = find(item.type, item.id);
+			if (!track || !include.some((path) => path.split(".")[0] === "tracks")) continue;
+			add(track);
+			for (const relationship of ["artists", "albums"]) {
+				if (!include.includes(`tracks.${relationship}`)) continue;
+				for (const other of related(track, relationship)) add(other);
+			}
+		}
+		return document({
+			data: [
+				{
+					id: query,
+					type: "searchResults",
+					attributes: { query, trackingId: crypto.randomUUID() },
+					relationships: { tracks: { data: items, links: tracksLinks } },
+				},
+			],
+			included: [...included.values()],
+			links: { self: `${request.path}?${request.query}` },
+		});
 	}
 
 	const server = Bun.serve({

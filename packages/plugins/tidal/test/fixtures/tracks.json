@@ -122,5 +122,78 @@
 			"artists": { "data": [], "links": { "self": "/tracks/3006/relationships/artists" } },
 			"albums": { "data": [{ "id": "2005", "type": "albums" }], "links": { "self": "/tracks/3006/relationships/albums" } }
 		}
+	},
+	{
+		"id": "3007",
+		"type": "tracks",
+		"attributes": {
+			"title": "Midnight City",
+			"isrc": "GBUM71104999",
+			"duration": "PT4M3S",
+			"explicit": false,
+			"key": "UNKNOWN",
+			"keyScale": "UNKNOWN",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.95
+		},
+		"relationships": {
+			"artists": { "data": [{ "id": "1001", "type": "artists" }], "links": { "self": "/tracks/3007/relationships/artists" } },
+			"albums": { "data": [{ "id": "2007", "type": "albums" }], "links": { "self": "/tracks/3007/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3008",
+		"type": "tracks",
+		"attributes": {
+			"title": "Let's Dance",
+			"version": "2018 Remaster",
+			"isrc": "USJT18300012",
+			"duration": "PT7M38S",
+			"explicit": false,
+			"key": "BFlat",
+			"keyScale": "MINOR",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.8
+		},
+		"relationships": {
+			"artists": { "data": [{ "id": "1005", "type": "artists" }], "links": { "self": "/tracks/3008/relationships/artists" } },
+			"albums": { "data": [{ "id": "2006", "type": "albums" }], "links": { "self": "/tracks/3008/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3009",
+		"type": "tracks",
+		"attributes": {
+			"title": "Star Wars: Main Title",
+			"isrc": "USSM17700321",
+			"duration": "PT5M20S",
+			"explicit": false,
+			"key": "BFlat",
+			"keyScale": "MAJOR",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.7
+		},
+		"relationships": {
+			"artists": { "data": [{ "id": "1008", "type": "artists" }], "links": { "self": "/tracks/3009/relationships/artists" } },
+			"albums": { "data": [{ "id": "2008", "type": "albums" }], "links": { "self": "/tracks/3009/relationships/albums" } }
+		}
+	},
+	{
+		"id": "3010",
+		"type": "tracks",
+		"attributes": {
+			"title": "Hoppípolla",
+			"isrc": "GBAAA0500123",
+			"duration": "PT4M28S",
+			"explicit": false,
+			"key": "UNKNOWN",
+			"keyScale": "UNKNOWN",
+			"mediaTags": ["LOSSLESS"],
+			"popularity": 0.7
+		},
+		"relationships": {
+			"artists": { "data": [{ "id": "1009", "type": "artists" }], "links": { "self": "/tracks/3010/relationships/artists" } },
+			"albums": { "data": [{ "id": "2009", "type": "albums" }], "links": { "self": "/tracks/3010/relationships/albums" } }
+		}
 	}
 ]

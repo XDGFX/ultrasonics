@@ -111,8 +111,10 @@ A playlist's description and visibility are set only when the output creates it,
 set on Tidal stay.
 
 **Matching.** A song read from Tidal is written as the same track. A song from elsewhere with an
-ISRC is looked up by it, if Tidal lets your app do so, and ultrasonics' matcher checks the track
-found. A song with no match is listed as unmatched in the run, and a track two songs of one
+ISRC is looked up by it, if Tidal lets your app do so. Any other song, or one its ISRC didn't
+find, is searched for by its title and first artist, then by its title without any part in
+brackets or after a dash or colon. ultrasonics' matcher checks what was found, and prefers a track
+with the song's ISRC. A song with no match is listed as unmatched in the run, and a track two songs of one
 playlist both match is written once. A track Tidal no longer offers is listed as unmatched too.
 
 A playlist with no matched songs is skipped, and nothing is created for it.
@@ -124,5 +126,6 @@ A playlist with no matched songs is skipped, and nothing is created for it.
   Past 15 minutes of waiting in one run, the run fails; running it again later usually works.
 - Tidal reads about 20 items a request, so a large playlist takes a while to read.
 - **Looking up by ISRC.** Tidal may not let an app like yours look tracks up by ISRC. When it
-  refuses, the log says so once, and songs that weren't read from Tidal can't be matched.
+  refuses, the log says so once, and songs are found by search instead. Search takes one or two
+  requests a song, so a large first sync takes longer.
 - A write Tidal refuses fails that playlist only; the output moves on to the next.
