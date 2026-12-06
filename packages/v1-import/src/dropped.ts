@@ -7,7 +7,7 @@ const SAMPLE = "It was a v1 sample, not a feature.";
 export const DROPPED_PLUGINS: ReadonlyMap<string, string> = new Map([
 	[
 		"spotify mixer",
-		"Spotify closed its recommendations endpoint to apps created after 27 November 2024, so v2 can't build it.",
+		"Spotify closed its recommendations endpoint to apps created after 27 November 2024, so v2 can't build it. v2's Last.fm plugin has a similar-songs modifier: rebuild the applet with it if that fits.",
 	],
 	[
 		"deezer",
