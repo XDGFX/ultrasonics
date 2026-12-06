@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, appendFile, open, rename, rm, stat, writeFile } from "node:fs/promises";
+import fs from "node:fs/promises";
 import { join } from "node:path";
 import type { Log, OutputResult, PlaylistResult, SongDict } from "@ultrasonics/plugin-sdk";
 import { FileNamePattern } from "./file-name.ts";
@@ -19,7 +19,7 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
 async function assertFolder(dir: string): Promise<void> {
 	let isFolder: boolean;
 	try {
-		isFolder = (await stat(dir)).isDirectory();
+		isFolder = (await fs.stat(dir)).isDirectory();
 	} catch (error) {
 		throw new Error(`The folder ${dir} can't be read: ${reasonOf(error)}`);
 	}
@@ -28,9 +28,9 @@ async function assertFolder(dir: string): Promise<void> {
 
 /** Whether the file ends in anything but a newline, so appended lines would join its last line. */
 async function lacksFinalNewline(path: string): Promise<boolean> {
-	let handle: Awaited<ReturnType<typeof open>>;
+	let handle: fs.FileHandle;
 	try {
-		handle = await open(path, "r");
+		handle = await fs.open(path, "r");
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
 		throw error;
@@ -46,25 +46,32 @@ async function lacksFinalNewline(path: string): Promise<boolean> {
 	}
 }
 
+function unlessMissing(error: NodeJS.ErrnoException): undefined {
+	if (error.code !== "ENOENT") throw error;
+}
+
+/** Throws when a file at `path` has no write bit or may not be written; root passes any `access`. */
+async function assertWritable(path: string): Promise<void> {
+	const mode = (await fs.stat(path).catch(unlessMissing))?.mode;
+	if (mode !== undefined && (mode & 0o222) === 0) throw new Error("it is a read-only file");
+	await fs.access(path, constants.W_OK).catch(unlessMissing);
+}
+
 /** Replaces the file through a temporary one beside it, so a failed write leaves the old file whole. */
 async function overwrite(path: string, dir: string, content: string): Promise<void> {
-	// A read-only file stays unchanged, though the rename alone would replace it.
-	await access(path, constants.W_OK).catch((error: NodeJS.ErrnoException) => {
-		if (error.code !== "ENOENT") throw error;
-	});
 	const temporary = join(dir, `.ultrasonics-${randomUUID()}.tmp`);
 	try {
-		await writeFile(temporary, content, { flag: "wx" });
-		await rename(temporary, path);
+		await fs.writeFile(temporary, content, { flag: "wx" });
+		await fs.rename(temporary, path);
 	} catch (error) {
-		await rm(temporary, { force: true });
+		await fs.rm(temporary, { force: true });
 		throw error;
 	}
 }
 
 async function append(path: string, content: string): Promise<void> {
 	const separator = (await lacksFinalNewline(path)) ? "\n" : "";
-	await appendFile(path, separator + content);
+	await fs.appendFile(path, separator + content);
 }
 
 /**
@@ -127,6 +134,7 @@ export async function writePlaylists(
 		const path = join(settings.dir, group.file);
 		const content = `${group.playlists.flatMap((playlist) => playlist.lines).join("\n")}\n`;
 		try {
+			await assertWritable(path);
 			if (settings.existing === "append") await append(path, content);
 			else await overwrite(path, settings.dir, content);
 			for (const { position, unmatched } of group.playlists) {

@@ -93,6 +93,7 @@ Two keys in `instance_settings`, read and written only through `operator-setting
 otherwise.
 
 `POST /api/instance/update/dismiss` with `{ "version": "2.0.1" }` hides the notice for that
-version and every older one. It answers `404` on an install that does not check.
+version and every older one. A version older than the one already dismissed changes nothing and
+still answers `204`. It answers `404` on an install that does not check.
 
 A newly found version is also logged once at `info`.

@@ -164,13 +164,17 @@ export function updateNotice(
 ): UpdateNotice | null {
 	const latest = ownRecord(record, running)?.latest;
 	if (!latest || !isNewer(latest.version, running)) return null;
-	if (dismissed !== undefined && !isNewer(latest.version, dismissed)) return null;
+	if (!replacesDismissal(latest.version, dismissed)) return null;
 	return {
 		version: latest.version,
 		url: releaseNotesUrl(latest.tag),
 		publishedAt: latest.publishedAt,
 	};
 }
+
+/** Whether `version` is past the dismissed one, so its notice shows and a dismissal of it is kept. */
+export const replacesDismissal = (version: string, dismissed: string | undefined) =>
+	dismissed === undefined || isNewer(version, dismissed);
 
 /** Where and when the check asks; the real release list, clock and delays when absent. */
 export interface UpdateCheckOptions {
