@@ -32,7 +32,7 @@ jobs:
       - name: Install (frozen lockfile)
         run: bun install --frozen-lockfile
 
-      # Runs `generate` first. VitePress itself fails the build on a link to a page that isn't there.
+      # VitePress itself fails the build on a link to a page that isn't there.
       - name: Build
         run: bun run --cwd packages/docs-site build
 
@@ -65,12 +65,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          status=$(curl --silent --show-error --output pages.json --write-out '%{http_code}' \
+          status=$(curl --silent --show-error --retry 3 \
+            --output "$RUNNER_TEMP/pages.json" --write-out '%{http_code}' \
             --header "Authorization: Bearer $GH_TOKEN" \
             --header "Accept: application/vnd.github+json" \
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages")
           case "$status" in
-            200) build_type=$(jq --raw-output .build_type pages.json) ;;
+            200) build_type=$(jq --raw-output .build_type "$RUNNER_TEMP/pages.json") ;;
             404) build_type=off ;;
             *)
               echo "::error::Asking whether Pages is on answered HTTP $status."
@@ -79,7 +80,7 @@ jobs:
           esac
           echo "build-type=$build_type" >> "$GITHUB_OUTPUT"
           if [ "$build_type" != workflow ]; then
-            echo "::notice::Not deployed: GitHub Pages is not set to build from GitHub Actions (it is '$build_type'). Set Settings → Pages → Source to 'GitHub Actions', then let Settings → Environments → github-pages deploy from 'revival' and 'master'."
+            echo "::notice::Not deployed: GitHub Pages is not set to build from GitHub Actions (it is '$build_type'). First let Settings → Environments → github-pages (create it if it isn't there) deploy from 'revival' and 'master', then set Settings → Pages → Source to 'GitHub Actions'."
           fi
 
   deploy:

@@ -1,5 +1,5 @@
 // Writes everything under `pages/` that is built rather than hand-written: `bun src/generate.ts`.
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 // Each is published under its own file name, from the one copy the repository keeps.
@@ -17,13 +17,17 @@ This page is being written.
 
 export async function generate(options: { repoRoot: string; pagesDir: string }): Promise<void> {
 	const publicDir = join(options.pagesDir, "public");
-	await mkdir(publicDir, { recursive: true });
+	const pluginsDir = join(options.pagesDir, "plugins");
+	// Both are wholly generated, so each run starts them empty and nothing stale is built.
+	for (const generatedDir of [publicDir, pluginsDir]) {
+		await rm(generatedDir, { recursive: true, force: true });
+		await mkdir(generatedDir, { recursive: true });
+	}
+
 	for (const asset of publishedAssets) {
 		await copyFile(join(options.repoRoot, asset), join(publicDir, basename(asset)));
 	}
 
-	const pluginsDir = join(options.pagesDir, "plugins");
-	await mkdir(pluginsDir, { recursive: true });
 	await writeFile(join(pluginsDir, "index.md"), pluginsIndex);
 }
 

@@ -1,6 +1,6 @@
 import { defineConfig } from "vitepress";
 
-// The repository's GitHub Pages path. A published URL is kept, so this never changes.
+// The repository's GitHub Pages path, which never changes because a published URL is kept.
 const base = "/ultrasonics/";
 
 export default defineConfig({

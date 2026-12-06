@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generate } from "./generate.ts";
@@ -33,4 +33,17 @@ describe("generate", () => {
 
 		expect(await Bun.file(join(pagesDir, "plugins/index.md")).exists()).toBe(true);
 	});
+
+	test.each(["public", "plugins"])(
+		"leaves nothing in %s that an earlier run wrote and this one doesn't",
+		async (generatedDir) => {
+			const leftOver = join(pagesDir, generatedDir, "no-longer-generated.md");
+			await mkdir(join(pagesDir, generatedDir), { recursive: true });
+			await writeFile(leftOver, "");
+
+			await generate({ repoRoot, pagesDir });
+
+			expect(await Bun.file(leftOver).exists()).toBe(false);
+		},
+	);
 });
