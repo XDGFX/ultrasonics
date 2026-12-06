@@ -13,6 +13,7 @@ User documentation lives in `packages/docs-site`, not in `docs/`: nothing here i
 | `proposals/` | Thorough design write-ups for work not yet decided/started | Agents / Cal | Living; edited in place through to `Implemented`, never deleted |
 | `plans/` | `roadmap.md`: the phases, in order, with each one's exit gate | Agents | Living |
 | `reference/` | Durable facts (e.g. the v1 architecture the port targets) | Agents | Updated as facts change |
+| `release/` | Release material: release notes, pinned-issue texts and the replies to v1 issues | Agents write; Cal reads and posts | Living |
 
 **Where planning lives.** `roadmap.md` = what to build and in what order. Everything else is a
 GitHub issue (`agents/issue-tracker.md`): a wayfinder map and its decision tickets while the way is
