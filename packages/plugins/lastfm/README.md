@@ -74,9 +74,8 @@ the run made.
   minutes in all per run. Past that the run fails.
 - **The modifier's ceiling.** A run of the modifier makes at most 250 requests, across all its
   playlists. Past that, only songs whose answers are kept are answered, and the log says how many
-  went unasked. Last.fm's terms allow
-  50,000 requests a month: a run a day stays well inside them, but a schedule that runs the
-  modifier every hour may not.
+  went unasked. Last.fm's terms allow 50,000 requests a month: a run a day stays well inside them,
+  but a schedule that runs the modifier every hour may not.
 - **A username Last.fm doesn't know** fails the input's run.
 
 ## Coming from v1
