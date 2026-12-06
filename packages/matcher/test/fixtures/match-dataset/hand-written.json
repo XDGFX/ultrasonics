@@ -236,5 +236,229 @@
 		"label": "match",
 		"category": "plain",
 		"provenance": { "source": "hand-written", "name": "a mathematical sign as the title", "covers": ["symbols-only"] }
+	},
+	{
+		"a": { "title": "しょうねんのゆめ", "artists": ["くもさんぽ"], "durationMs": 241000 },
+		"b": { "title": "Shōnen no Yume", "artists": ["Kumo Sanpo"], "durationMs": 243000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "a hiragana title with a contracted sound and a long vowel, against Hepburn with a macron", "covers": ["transliteration", "accents"] }
+	},
+	{
+		"a": { "title": "いっしょにかえろう", "artists": ["ゆきみだいふく"], "durationMs": 225000 },
+		"b": { "title": "Issho ni Kaero", "artists": ["Yukimi Daifuku"], "durationMs": 227000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "a doubled consonant from a small tsu, against romaji", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "ちょうちょうのおどり", "artists": ["みずいろ"], "durationMs": 176000 },
+		"b": { "title": "Chocho no Odori", "artists": ["Mizuiro"], "durationMs": 178000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "kana long vowels written short in romaji", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "ひかりのみち", "artists": ["ほしのあかり"], "durationMs": 198000 },
+		"b": { "title": "Hikari no Michi", "artists": ["Akari Hoshino"], "durationMs": 199000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "a kana name family first, against romaji given name first", "covers": ["transliteration", "name-order"] }
+	},
+	{
+		"a": { "title": "チョコレートのひ", "artists": ["モモロケット"], "durationMs": 201000 },
+		"b": { "title": "Chokoreto no Hi", "artists": ["Momo Rocket"], "durationMs": 202000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "a katakana long-vowel mark and contracted sound, against romaji", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "きみはともだち", "artists": ["しろくま"], "durationMs": 187000 },
+		"b": { "title": "Kimi wa Tomodachi", "artists": ["Shirokuma"], "durationMs": 189000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "the particle ha written wa in romaji", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "夏のひかり", "artists": ["Aozora Trio"], "durationMs": 205000 },
+		"b": { "title": "Natsu no Hikari", "artists": ["Aozora Trio"], "durationMs": 206000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "kanji and kana against romaji, carried by the kana", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "夏のひかり", "artists": ["Aozora Trio"], "durationMs": 205000 },
+		"b": { "title": "Natsu no Hikari", "artists": ["Haruka Minato"], "durationMs": 231000 },
+		"label": "no-match",
+		"category": "same-title",
+		"provenance": { "source": "hand-written", "name": "a kanji and kana title romanised, by another artist", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "しょうねんのゆめ", "artists": ["くもさんぽ"], "durationMs": 241000 },
+		"b": { "title": "Shōnen no Yume (Live)", "artists": ["Kumo Sanpo"], "durationMs": 262000 },
+		"label": "no-match",
+		"category": "live",
+		"provenance": { "source": "hand-written", "name": "a live take of a kana title, in romaji", "covers": ["transliteration", "live-marker"] }
+	},
+	{
+		"a": { "title": "별빛 아래서", "artists": ["하늘소리"], "durationMs": 213000 },
+		"b": { "title": "Byeolbit Araeseo", "artists": ["Haneulsori"], "durationMs": 215000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "hangul against Revised Romanisation, with a final consonant and an initial r", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "기억 속으로", "artists": ["민트시그널"], "durationMs": 230000 },
+		"b": { "title": "Gieok Sogeuro", "artists": ["Mint Signal"], "durationMs": 231000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "hangul with a final k and a carried-over consonant", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "달빛 버스", "artists": ["하람"], "durationMs": 221000 },
+		"b": { "title": "Dalbit Beoseu", "artists": ["Haram"], "durationMs": 223000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "a hangul artist whose r is between vowels", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "같이 걸어요", "artists": ["은하수 밴드"], "durationMs": 207000 },
+		"b": { "title": "Gachi Georeoyo", "artists": ["Eunhasu Band"], "durationMs": 208000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "hangul where t before i is read ch", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "사랑의 노래", "artists": ["Haneulsori"], "durationMs": 199000 },
+		"b": { "title": "Sarang-ui Norae", "artists": ["Haneulsori"], "durationMs": 200000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "a hyphenated Revised Romanisation", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "별빛 아래서", "artists": ["하늘소리"], "durationMs": 213000 },
+		"b": { "title": "Byeolbit Araeseo", "artists": ["Dalbit Sonyeon"], "durationMs": 196000 },
+		"label": "no-match",
+		"category": "same-title",
+		"provenance": { "source": "hand-written", "name": "a hangul title romanised, by another artist", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "달빛 버스", "artists": ["하람"], "durationMs": 221000 },
+		"b": { "title": "Dalbit Beoseu (Remix)", "artists": ["Haram"], "durationMs": 222000 },
+		"label": "no-match",
+		"category": "remix",
+		"provenance": { "source": "hand-written", "name": "a remix of a hangul title, in romanisation", "covers": ["transliteration", "remix-marker"] }
+	},
+	{
+		"a": { "title": "Ёлочка у окна", "artists": ["Звёздный город"], "durationMs": 190000 },
+		"b": { "title": "Yolochka u okna", "artists": ["Zvyozdny Gorod"], "durationMs": 192000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "a Cyrillic yo, and a final y dropped from the romanisation", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Майский дождь", "artists": ["Лунный свет"], "durationMs": 208000 },
+		"b": { "title": "Majskij dozhd'", "artists": ["Lunnyj svet"], "durationMs": 210000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "Cyrillic short i romanised as j", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Тихая гавань", "artists": ["Хрустальный цветок"], "durationMs": 245000 },
+		"b": { "title": "Tihaya gavan", "artists": ["Hrustalny Tsvetok"], "durationMs": 247000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "Cyrillic kh romanised as h", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Моя весна", "artists": ["Ангелина Миронова"], "durationMs": 201000 },
+		"b": { "title": "Moia vesna", "artists": ["Angelina Mironova"], "durationMs": 201000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "Cyrillic ya romanised as ia", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Зоряне небо", "artists": ["Вітер змін"], "durationMs": 200000 },
+		"b": { "title": "Zoriane nebo", "artists": ["Viter Zmin"], "durationMs": 201000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "Ukrainian Cyrillic against its national romanisation", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Белые ночи", "artists": ["Северный ветер"], "durationMs": 236000 },
+		"b": { "title": "Belye nochi", "artists": ["Severny Veter"], "durationMs": 237000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "Cyrillic title and artist against a popular romanisation", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Белые ночи", "artists": ["Северный ветер"], "durationMs": 236000 },
+		"b": { "title": "Belye nochi", "artists": ["Polar Lights"], "durationMs": 219000 },
+		"label": "no-match",
+		"category": "same-title",
+		"provenance": { "source": "hand-written", "name": "a Cyrillic title romanised, by another artist", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Тихая гавань", "artists": ["Хрустальный цветок"], "durationMs": 245000 },
+		"b": { "title": "Tikhaya Gavan", "artists": ["Northbound Choir"], "durationMs": 251000 },
+		"label": "no-match",
+		"category": "cover",
+		"provenance": { "source": "hand-written", "name": "a Cyrillic song covered under its romanised title", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "月亮河边", "artists": ["蓝风"], "durationMs": 214000 },
+		"b": { "title": "Yue Liang He Bian", "artists": ["Lan Feng"], "durationMs": 214000 },
+		"label": "match",
+		"category": "plain",
+		"provenance": { "source": "hand-written", "name": "Chinese against pinyin", "covers": ["transliteration"] }
+	},
+	{
+		"a": { "title": "Glass Harbour", "artists": ["Neon Arcade"], "durationMs": 214000 },
+		"b": { "title": "Glass Harbour (Single Edit)", "artists": ["Neon Arcade"], "durationMs": 211000 },
+		"label": "no-match",
+		"category": "edit",
+		"provenance": { "source": "hand-written", "name": "a single edit, close in length", "covers": ["edit-marker"] }
+	},
+	{
+		"a": { "title": "Glass Harbour", "artists": ["Neon Arcade"], "durationMs": 214000 },
+		"b": { "title": "Glass Harbour [Radio Edit]", "artists": ["Neon Arcade"], "durationMs": 212000 },
+		"label": "no-match",
+		"category": "edit",
+		"provenance": { "source": "hand-written", "name": "a radio edit in square brackets", "covers": ["edit-marker", "bracketed-noise"] }
+	},
+	{
+		"a": { "title": "Paper Lanterns (Album Version)", "artists": ["The Hollow Pines"], "durationMs": 245000 },
+		"b": { "title": "Paper Lanterns (Radio Edit)", "artists": ["The Hollow Pines"], "durationMs": 243000 },
+		"label": "no-match",
+		"category": "edit",
+		"provenance": { "source": "hand-written", "name": "an album version against a radio edit", "covers": ["edit-marker"] }
+	},
+	{
+		"a": { "title": "Copper Sky - Edit", "artists": ["Mara Vell"], "durationMs": 199000 },
+		"b": { "title": "Copper Sky", "artists": ["Mara Vell"], "durationMs": 200000 },
+		"label": "no-match",
+		"category": "edit",
+		"provenance": { "source": "hand-written", "name": "a bare edit after a dash", "covers": ["edit-marker"] }
+	},
+	{
+		"a": { "title": "Fast Lane", "artists": ["Kid Static"], "durationMs": 189000, "explicit": true },
+		"b": { "title": "Fast Lane (Clean)", "artists": ["Kid Static"], "durationMs": 189000, "explicit": false },
+		"label": "match",
+		"category": "clean-explicit",
+		"provenance": { "source": "hand-written", "name": "a clean version marked in the title", "covers": ["explicit-flag", "bracketed-noise"] }
+	},
+	{
+		"a": { "title": "Fast Lane [Explicit]", "artists": ["Kid Static"], "durationMs": 189000, "explicit": true },
+		"b": { "title": "Fast Lane", "artists": ["Kid Static"], "durationMs": 189000, "explicit": false },
+		"label": "match",
+		"category": "clean-explicit",
+		"provenance": { "source": "hand-written", "name": "an explicit version marked in the title", "covers": ["explicit-flag", "bracketed-noise"] }
+	},
+	{
+		"a": { "title": "Night Shift (Clean Version)", "artists": ["Dot Matrix Crew"], "durationMs": 176000, "explicit": false },
+		"b": { "title": "Night Shift - Explicit Version", "artists": ["Dot Matrix Crew"], "durationMs": 177000, "explicit": true },
+		"label": "match",
+		"category": "clean-explicit",
+		"provenance": { "source": "hand-written", "name": "a clean version against an explicit version, both named", "covers": ["explicit-flag"] }
 	}
 ]

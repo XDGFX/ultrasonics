@@ -4,14 +4,14 @@ import type { Fitted } from "./fellegi-sunter.ts";
 export const fitted: Fitted = {
 	weights: {
 		title: {
-			"0.5": 4.254,
+			"0.5": 4.357,
 			"0.75": 6.699,
 			"0.9": 6.555,
-			below: -3.575,
+			below: -3.615,
 			equal: 9.017,
 		},
 		artist: {
-			"0.5": 2.066,
+			"0.5": 2.307,
 			"0.75": 5.766,
 			"0.9": 5.114,
 			below: -4.55,

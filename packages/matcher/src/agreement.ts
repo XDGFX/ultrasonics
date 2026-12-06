@@ -1,6 +1,6 @@
 import type { Song } from "@ultrasonics/plugin-sdk";
-import anyAscii from "any-ascii";
 import { artistNames, coreTitle, normalise, normaliseName, parseTitle } from "./normalise.ts";
+import { romanisations, romanise, spellingKey } from "./romanise.ts";
 import { byLength, containsWords, opens, similarity } from "./similarity.ts";
 
 /**
@@ -28,10 +28,13 @@ export const partScore = 0.9;
 /** Letters in any script but Latin, read after NFKC, so `Что` and `譚詠麟` count and `é` doesn't. */
 export const nonLatin = /(?![\p{Script=Latin}])\p{L}/u;
 
-/** Folds every script to ASCII with the any-ascii table, then the matcher's own folding. */
+/** Folds every script to Latin letters (`romanise`), then the matcher's own folding. */
 function fold(text: string): string {
-	return normaliseName(anyAscii(text.normalize("NFKC")));
+	return normaliseName(romanise(text));
 }
+
+/** As `fold`, once for each common romanisation. */
+const readings = (text: string): string[] => romanisations(text).map(normaliseName);
 
 /** Symbols alone are too few to be near one another, so they agree exactly or not at all (#162). */
 function nameSimilarity(a: string, b: string): number {
@@ -42,20 +45,43 @@ function nameSimilarity(a: string, b: string): number {
 /** any-ascii spaces some scripts syllable by syllable, so folded text is compared unspaced. */
 const squash = (text: string) => text.replace(/ /g, "");
 
+/** Two folded names compared unspaced, and as keys that two romanisation systems share. */
+function romanisedSimilarity(a: string, b: string): number {
+	const [left, right] = [spellingKey(a), spellingKey(b)];
+	const keyed = left === "" || right === "" ? 0 : similarity(left, right);
+	return Math.max(nameSimilarity(squash(a), squash(b)), keyed);
+}
+
+const reversed = (name: string) => name.split(" ").reverse().join(" ");
+
+/** As `romanisedSimilarity`, either name read in the other order, as Japanese names put the family first. */
+const romanisedNameSimilarity = (a: string, b: string): number =>
+	Math.max(
+		romanisedSimilarity(a, b),
+		romanisedSimilarity(reversed(a), b),
+		romanisedSimilarity(a, reversed(b)),
+	);
+
 // `match-index.ts` bounds this and `artistSimilarity` from above; a change here must keep its bounds sound.
 export function titleSimilarity(a: Song, b: Song): number {
 	const [left, right] = [coreTitle(a.title), coreTitle(b.title)];
 	const plain = Math.max(nameSimilarity(left, right), opens(left, right) ? partScore : 0);
 	if (!nonLatin.test(a.title) && !nonLatin.test(b.title)) return plain;
-	const [l, r] = [fold(left), fold(right)];
-	return Math.max(plain, nameSimilarity(squash(l), squash(r)), opens(l, r) ? partScore : 0);
+	const romanised = readings(left).flatMap((l) =>
+		readings(right).map((r) => Math.max(romanisedSimilarity(l, r), opens(l, r) ? partScore : 0)),
+	);
+	return Math.max(plain, ...romanised);
 }
 
 /** How well the shorter list is found in the longer, so a guest on one side only costs nothing. */
-function listSimilarity(left: readonly string[], right: readonly string[]): number {
+function listSimilarity(
+	left: readonly string[],
+	right: readonly string[],
+	compare: (a: string, b: string) => number = nameSimilarity,
+): number {
 	const [fewer, more] = byLength(left, right);
 	if (fewer.length === 0) return 0;
-	const found = fewer.map((name) => Math.max(...more.map((other) => nameSimilarity(name, other))));
+	const found = fewer.map((name) => Math.max(...more.map((other) => compare(name, other))));
 	const listed = found.reduce((sum, s) => sum + s, 0) / fewer.length;
 	return Math.max(listed, containsWords(fewer.join(" "), more.join(" ")) ? partScore : 0);
 }
@@ -63,8 +89,17 @@ function listSimilarity(left: readonly string[], right: readonly string[]): numb
 export function artistSimilarity(a: Song, b: Song): number {
 	const plain = listSimilarity(artistNames(a.artists), artistNames(b.artists));
 	if (!nonLatin.test(`${a.artists.join(" ")} ${b.artists.join(" ")}`)) return plain;
-	const folded = (song: Song) => artistNames(song.artists.map((x) => anyAscii(x))).map(squash);
-	return Math.max(plain, listSimilarity(folded(a), folded(b)));
+	const romanised = romanisedArtists(a).flatMap((left) =>
+		romanisedArtists(b).map((right) => listSimilarity(left, right, romanisedNameSimilarity)),
+	);
+	return Math.max(plain, ...romanised);
+}
+
+/** The song's artist names in Latin letters, once for each common romanisation. */
+function romanisedArtists(song: Song): string[][] {
+	const each = song.artists.map(romanisations);
+	const count = Math.max(1, ...each.map((r) => r.length));
+	return Array.from({ length: count }, (_, i) => artistNames(each.map((r) => r[i] ?? r[0] ?? "")));
 }
 
 export function lengthGapMs(a: Song, b: Song): number | undefined {
