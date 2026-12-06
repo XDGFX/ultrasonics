@@ -16,6 +16,7 @@ test("each entry loads the plugin registered under its name", async () => {
 		"playlist-merger",
 		"plex",
 		"spotify",
+		"subsonic",
 	]);
 });
 
