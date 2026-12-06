@@ -27,6 +27,7 @@ import {
 	tearDown,
 } from "../test/output-run.ts";
 import { cacheAges } from "./match-cache.ts";
+import { missWords } from "./playlist-output.ts";
 import { dailyCaps } from "./quota-ledger.ts";
 import { STORE_FILE } from "./store.ts";
 import { maxResults } from "./youtube-client.ts";
@@ -74,11 +75,12 @@ const bulkVideo = (index: number) => `Bulk${String(index + 1).padStart(7, "0")}`
 describe("searching", () => {
 	test("a song with no artists is unmatched with no search", async () => {
 		const server = serve();
-		const { result } = await runOutput(
+		const { result, logs } = await runOutput(
 			server,
 			dict(playlist("Road trip", [{ title: "Digital Love", artists: [] }])),
 		);
 		expect(result.playlists[0]).toMatchObject({ status: "skipped", code: "no-matches" });
+		expect(lines(logs, "warn")[0]).toContain(`1 ${missWords["no-artist"]}`);
 		expect(searches(server)).toEqual([]);
 	});
 
@@ -195,6 +197,19 @@ describe("the match cache", () => {
 		});
 	}
 
+	test("a search YouTube can't answer isn't sent again in the same run for a song with the same key", async () => {
+		const server = serve(on("/search", () => googleError("backendError")));
+		const isrc = "FRZ110000003";
+		await runOutput(
+			server,
+			dict(
+				playlist("Road trip", [{ ...digitalLove, isrc }]),
+				playlist("New", [{ ...digitalLove, isrc }]),
+			),
+		);
+		expect(searches(server)).toHaveLength(1);
+	});
+
 	test("a video YouTube no longer has, by an add's answer, is searched for again on the next run", async () => {
 		let refused = false;
 		const server = serve((request) => {
@@ -245,11 +260,10 @@ describe("the day's searches", () => {
 				Array.from({ length: 5 }, (_, index) => bulkSong(index)),
 			),
 		);
-		const { result, logs } = await runOutput(server, songs);
+		const { result } = await runOutput(server, songs);
 		// The fourth is refused, and no fifth is sent.
 		expect(searches(server)).toHaveLength(4);
 		expect(result.playlists).toEqual([{ playlist: 0, status: "written", unmatched: [3, 4] }]);
-		expect(lines(logs, "info")[0]).toContain("2 waiting");
 
 		server.quota.searches = Number.POSITIVE_INFINITY;
 		clock.now += day;

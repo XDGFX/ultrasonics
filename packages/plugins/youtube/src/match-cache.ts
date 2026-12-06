@@ -22,7 +22,7 @@ export function songKey(song: Song): string {
 	return `text:${JSON.stringify([song.title, ...song.artists].map(plain))}`;
 }
 
-const Ids = z.object({ items: z.array(z.object({ id: z.string() })).nullish() });
+const VideoIds = z.object({ items: z.array(z.object({ id: z.string() })).nullish() });
 
 /**
  * The account's song → video matches, in the store's `matches` table. A row records a video, or
@@ -32,6 +32,8 @@ const Ids = z.object({ items: z.array(z.object({ id: z.string() })).nullish() })
 export class MatchCache {
 	readonly #db: Database;
 	readonly #now: () => number;
+	/** Keys whose search couldn't be made or answered in this run, so it isn't spent on them twice. */
+	readonly #unanswered = new Set<string>();
 
 	constructor(db: Database, now: () => number) {
 		this.#db = db;
@@ -60,6 +62,16 @@ export class MatchCache {
 		);
 	}
 
+	/** Whether a search for `key` has already gone unanswered in this run. */
+	unanswered(key: string): boolean {
+		return this.#unanswered.has(key);
+	}
+
+	/** Records that no answer for `key` could be had in this run; nothing is stored. */
+	leaveUnanswered(key: string): void {
+		this.#unanswered.add(key);
+	}
+
 	/** Deletes `key`'s match to `videoId`, which YouTube no longer has, so the song is searched again. */
 	forget(key: string, videoId: string): void {
 		this.#db.run("DELETE FROM matches WHERE song_key = ? AND video_id = ?", [key, videoId]);
@@ -81,9 +93,9 @@ export class MatchCache {
 		for (let start = 0; start < stale.length; start += maxResults) {
 			if (ledger.unitsExhausted()) return;
 			const batch = stale.slice(start, start + maxResults);
-			let found: z.output<typeof Ids>;
+			let found: z.output<typeof VideoIds>;
 			try {
-				found = await client.get(Ids, "/videos", { part: "id", id: batch.join(",") });
+				found = await client.get(VideoIds, "/videos", { part: "id", id: batch.join(",") });
 			} catch (error) {
 				if (!(error instanceof YouTubeError)) throw error;
 				if (error.code === "invalid-credentials" || error.code === "rate-limited") throw error;

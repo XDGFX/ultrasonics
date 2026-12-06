@@ -96,10 +96,10 @@ export async function writePlaylists(
 					: await writeOne(call, targets, playlist);
 		results.push({ ...outcome, playlist: position } as PlaylistResult);
 	}
-	const count = (used: number, cap: number) =>
+	const ofCap = (used: number, cap: number) =>
 		`${used.toLocaleString("en-GB")} of ${cap.toLocaleString("en-GB")}`;
 	log.info(
-		`YouTube used today: ${count(ledger.searches(), dailyCaps.searches)} searches, ${count(ledger.writeUnits(), dailyCaps.writeUnits)} write units`,
+		`YouTube used today: ${ofCap(ledger.searches(), dailyCaps.searches)} searches, ${ofCap(ledger.writeUnits(), dailyCaps.writeUnits)} write units`,
 	);
 	return { playlists: results };
 }
@@ -161,34 +161,33 @@ async function resolve(
 	const resolved: Resolved[] = [];
 	const seen = new Set<string>();
 	for (const [position, song] of songs.entries()) {
-		let video = ownVideo(song);
-		const key = cacheKey(song);
-		if (video === undefined && key === undefined) {
-			misses.set(position, "no-artist");
-			continue;
-		}
-		if (key !== undefined) {
-			let found = call.cache.lookup(key);
-			if (found === undefined) {
-				found = await searchVideo(call.client, call.ledger, song, call.log);
-				if (found !== undefined) call.cache.remember(key, found);
-			}
-			if (found === undefined) {
-				misses.set(position, "unsearched");
-				continue;
-			}
-			if (found === null) {
-				misses.set(position, "no-match");
-				continue;
-			}
-			video = found;
-		}
-		if (video === undefined) continue;
-		if (seen.has(video)) misses.set(position, "repeat");
-		else resolved.push({ position, videoId: video, ...(key === undefined ? {} : { key }) });
-		seen.add(video);
+		const found = await find(call, song);
+		if ("miss" in found) misses.set(position, found.miss);
+		else if (seen.has(found.videoId)) misses.set(position, "repeat");
+		else resolved.push({ position, ...found });
+		if ("videoId" in found) seen.add(found.videoId);
 	}
 	return resolved;
+}
+
+/** One song's video, with the key it was cached under, or why it has none. */
+async function find(
+	call: OutputCall,
+	song: Song,
+): Promise<{ videoId: string; key?: string } | { miss: Miss }> {
+	const own = ownVideo(song);
+	if (own !== undefined) return { videoId: own };
+	const key = cacheKey(song);
+	if (key === undefined) return { miss: "no-artist" };
+	let found = call.cache.lookup(key);
+	if (found === undefined && !call.cache.unanswered(key)) {
+		found = await searchVideo(call.client, call.ledger, song, call.log);
+		if (found === undefined) call.cache.leaveUnanswered(key);
+		else call.cache.remember(key, found);
+	}
+	if (found === undefined) return { miss: "unsearched" };
+	if (found === null) return { miss: "no-match" };
+	return { videoId: found, key };
 }
 
 async function writeOne(call: OutputCall, targets: Targets, playlist: Playlist): Promise<Outcome> {

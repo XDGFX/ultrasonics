@@ -14,7 +14,7 @@ const musicCategory = "10";
 const SearchResults = z.object({
 	items: z.array(z.object({ id: z.object({ videoId: z.string().nullish() }).nullish() })).nullish(),
 });
-const Videos = z.object({ items: z.array(z.unknown()).nullish() });
+const VideoList = z.object({ items: z.array(z.unknown()).nullish() });
 
 /**
  * What one search for `song` sends as `q`: its first artist and its title, with `"`, `“`, `”` and
@@ -50,7 +50,7 @@ export async function searchVideo(
 		});
 		const ids = [...new Set((found.items ?? []).flatMap((item) => item.id?.videoId ?? []))];
 		if (ids.length === 0) return null;
-		const answer = await client.get(Videos, "/videos", {
+		const answer = await client.get(VideoList, "/videos", {
 			part: "snippet,contentDetails",
 			id: ids.join(","),
 		});
