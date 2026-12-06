@@ -115,12 +115,20 @@ function registryOf(...plugins: Plugin[]): PluginRegistry {
 
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
 
+/** A server stamped as a release, and the release list its update check is answered with. */
+export interface ContractRelease {
+	version: string;
+	/** GitHub's list, in the fields the check reads. */
+	listed: { tag_name: string; prerelease: boolean; draft: boolean; published_at: string }[];
+}
+
 /**
  * Boots the server for each test that asks, on a fresh data directory, and stops it afterwards, with
  * an `EventSource` to read its run streams. happy-dom's globals stand down meanwhile: `Bun.serve`
- * accepts only Bun's own `Response`.
+ * accepts only Bun's own `Response`. Given a `release`, the server is stamped with its version and
+ * checks for updates as soon as it has booted, against an in-process stand-in for GitHub.
  */
-export function useContractServer(): () => Promise<{
+export function useContractServer(): (release?: ContractRelease) => Promise<{
 	origin: string;
 	EventSource: typeof import("eventsource").EventSource;
 }> {
@@ -133,23 +141,40 @@ export function useContractServer(): () => Promise<{
 			rmSync(dir, { recursive: true, force: true });
 		}
 	});
-	return async () => {
+	return async (release) => {
 		const dir = mkdtempSync(join(tmpdir(), "ultrasonics-contract-"));
+		const github = release && Bun.serve({ port: 0, fetch: () => Response.json(release.listed) });
 		const result = await boot({
 			env: {
 				ENCRYPTION_KEY: "0".repeat(64),
 				AUTH_SOURCE: "bootstrapped",
 				DATA_DIR: dir,
 				PORT: "0",
+				...(release ? { ULTRASONICS_VERSION: release.version } : {}),
 			},
+			...(github
+				? {
+						updateCheck: {
+							releasesUrl: github.url.href,
+							delays: { firstMinMs: 0, firstMaxMs: 0, intervalMs: 86_400_000, jitterMs: 0 },
+						},
+					}
+				: {}),
 			registry: registryOf(source, sink, plex, spotify),
 			// The fixtures' paths are made up, so they run in-process rather than in workers.
 			executor: new InProcessExecutor(),
 			logger: silent,
 			webRoot: join(dir, "no-web-root"),
 		});
-		if (!result.ok) throw new Error(JSON.stringify(result.problems));
-		running.push({ stop: result.stop, dir });
+		if (!result.ok) {
+			await github?.stop(true);
+			throw new Error(JSON.stringify(result.problems));
+		}
+		const stop = async () => {
+			await result.stop();
+			await github?.stop(true);
+		};
+		running.push({ stop, dir });
 		// Imported only now, so its events extend Bun's `Event` rather than happy-dom's.
 		const { EventSource } = await import("eventsource");
 		return { origin: result.server.url.origin, EventSource };
