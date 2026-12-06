@@ -12,5 +12,10 @@ Written by hand from the schemas in Tidal's published OpenAPI document,
 - `user-collection-tracks.json`: the user's favourite tracks as
   `UserCollectionTracks_Items_Resource_Identifier`s, in no particular order.
 
+`tracks.json` is also the catalogue the fake searches. It answers `GET /searchResults` as the
+document's `SearchResults_Multi_Resource_Data_Document`: one `searchResults` resource whose
+`tracks` relationship holds the first page of matching track identifiers, most popular first.
+Track `3007` is another release of Midnight City, with its own ISRC, ranked above `3001`.
+
 The fake builds each answer's `links` (with `meta.nextCursor`) and `included` from these, as the
 document's `Links` and `Top_Level_Included` describe.

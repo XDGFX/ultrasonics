@@ -72,5 +72,65 @@
 			"numberOfVolumes": 1,
 			"popularity": 0.0
 		}
+	},
+	{
+		"id": "2006",
+		"type": "albums",
+		"attributes": {
+			"title": "Let's Dance (2018 Remaster)",
+			"albumType": "ALBUM",
+			"releaseDate": "1983-04-14",
+			"duration": "PT39M27S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 8,
+			"numberOfVolumes": 1,
+			"popularity": 0.7
+		}
+	},
+	{
+		"id": "2007",
+		"type": "albums",
+		"attributes": {
+			"title": "Electronic Anthems 2011",
+			"albumType": "COMPILATION",
+			"releaseDate": "2011-12-02",
+			"duration": "PT78M10S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 20,
+			"numberOfVolumes": 1,
+			"popularity": 0.4
+		}
+	},
+	{
+		"id": "2008",
+		"type": "albums",
+		"attributes": {
+			"title": "Star Wars (Original Motion Picture Soundtrack)",
+			"albumType": "ALBUM",
+			"releaseDate": "1977-05-25",
+			"duration": "PT75M12S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 16,
+			"numberOfVolumes": 2,
+			"popularity": 0.6
+		}
+	},
+	{
+		"id": "2009",
+		"type": "albums",
+		"attributes": {
+			"title": "Takk...",
+			"albumType": "ALBUM",
+			"releaseDate": "2005-09-12",
+			"duration": "PT65M33S",
+			"explicit": false,
+			"mediaTags": ["LOSSLESS"],
+			"numberOfItems": 11,
+			"numberOfVolumes": 1,
+			"popularity": 0.6
+		}
 	}
 ]

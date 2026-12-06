@@ -74,6 +74,21 @@ export type IsrcLookup =
 
 const IsrcAnswer = z.object({ data: z.array(z.unknown()), included: Included });
 
+/** A `searchResults` resource, read for its `tracks` relationship only. */
+const SearchResult = z.object({
+	relationships: z
+		.object({
+			tracks: z
+				.object({ data: z.array(z.object({ id: z.string(), type: z.string() })).nullish() })
+				.nullish(),
+		})
+		.nullish(),
+});
+const SearchAnswer = z.object({
+	data: z.array(SearchResult),
+	included: Included,
+});
+
 /**
  * The Tidal API for one handler call. Requests are sequential; the token travels only in the
  * `Authorization` header and never follows a redirect, so no other host, URL, log line or error
@@ -157,6 +172,24 @@ export class TidalClient {
 			return track.success ? (mapTrack(track.data, index) ?? []) : [];
 		});
 		return { available: true, songs };
+	}
+
+	/**
+	 * The tracks on the first page of a free-text search, in Tidal's order, as songs. Later pages
+	 * are never read.
+	 */
+	async search(query: string, countryCode: string): Promise<SongInput[]> {
+		const found = await this.get(SearchAnswer, "/searchResults", {
+			"filter[query]": query,
+			countryCode,
+			include: "tracks.artists,tracks.albums",
+		});
+		const [result] = found.data;
+		const index = includedIndex(found.included);
+		return (result?.relationships?.tracks?.data ?? []).flatMap((ref) => {
+			const track = TrackResource.safeParse(index.get(`${ref.type}:${ref.id}`));
+			return track.success ? (mapTrack(track.data, index) ?? []) : [];
+		});
 	}
 
 	/**
