@@ -1,0 +1,608 @@
+{
+	"PLa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6": [
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExhMWIyYzNkNGU1ZjZhN2I4Yzl",
+			"id": "UExhMWIyYzNkNGU1ZjZhN2I4YzlkMGUxZjJhM2I0YzVkNi5BcnRUcmFjazAwMS4w",
+			"snippet": {
+				"publishedAt": "2025-02-10T09:31:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Digital Love",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+				"position": 0,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack001"
+				},
+				"videoOwnerChannelTitle": "Daft Punk - Topic",
+				"videoOwnerChannelId": "UCArtTrack001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExhMWIyYzNkNGU1ZjZhN2I4Yzl",
+			"id": "UExhMWIyYzNkNGU1ZjZhN2I4YzlkMGUxZjJhM2I0YzVkNi5BcnRUcmFjazAwMi4x",
+			"snippet": {
+				"publishedAt": "2025-02-10T09:32:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "One Kiss",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+				"position": 1,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack002"
+				},
+				"videoOwnerChannelTitle": "Calvin Harris - Topic",
+				"videoOwnerChannelId": "UCArtTrack002xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack002",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExhMWIyYzNkNGU1ZjZhN2I4Yzl",
+			"id": "UExhMWIyYzNkNGU1ZjZhN2I4YzlkMGUxZjJhM2I0YzVkNi5BcnRUcmFjazAwMy4y",
+			"snippet": {
+				"publishedAt": "2025-02-10T09:33:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Says",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+				"position": 2,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack003"
+				},
+				"videoOwnerChannelTitle": "Nils Frahm - Topic",
+				"videoOwnerChannelId": "UCArtTrack003xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack003",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExhMWIyYzNkNGU1ZjZhN2I4Yzl",
+			"id": "UExhMWIyYzNkNGU1ZjZhN2I4YzlkMGUxZjJhM2I0YzVkNi5BcnRUcmFjazAwNC4z",
+			"snippet": {
+				"publishedAt": "2025-02-10T09:34:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Kerala",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+				"position": 3,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack004"
+				},
+				"videoOwnerChannelTitle": "Bonobo - Topic",
+				"videoOwnerChannelId": "UCArtTrack004xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack004",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExhMWIyYzNkNGU1ZjZhN2I4Yzl",
+			"id": "UExhMWIyYzNkNGU1ZjZhN2I4YzlkMGUxZjJhM2I0YzVkNi5BcnRUcmFjazAwMS40",
+			"snippet": {
+				"publishedAt": "2025-03-01T08:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Digital Love",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+				"position": 4,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack001"
+				},
+				"videoOwnerChannelTitle": "Daft Punk - Topic",
+				"videoOwnerChannelId": "UCArtTrack001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		}
+	],
+	"PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7": [
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExiMmMzZDRlNWY2YTdiOGM5ZDB",
+			"id": "UExiMmMzZDRlNWY2YTdiOGM5ZDBlMWYyYTNiNGM1ZDZlNy5NdXNpY1ZpZDAwMS4w",
+			"snippet": {
+				"publishedAt": "2025-05-01T18:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Arctic Monkeys - Do I Wanna Know? (Official Video)",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+				"position": 0,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid001"
+				},
+				"videoOwnerChannelTitle": "Arctic Monkeys",
+				"videoOwnerChannelId": "UCMusicVid001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExiMmMzZDRlNWY2YTdiOGM5ZDB",
+			"id": "UExiMmMzZDRlNWY2YTdiOGM5ZDBlMWYyYTNiNGM1ZDZlNy5NdXNpY1ZpZDAwMi4x",
+			"snippet": {
+				"publishedAt": "2025-05-02T18:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Radiohead – Karma Police [Official Music Video]",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+				"position": 1,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid002"
+				},
+				"videoOwnerChannelTitle": "RadioheadVEVO",
+				"videoOwnerChannelId": "UCMusicVid002xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid002",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExiMmMzZDRlNWY2YTdiOGM5ZDB",
+			"id": "UExiMmMzZDRlNWY2YTdiOGM5ZDBlMWYyYTNiNGM1ZDZlNy5NdXNpY1ZpZDAwMy4y",
+			"snippet": {
+				"publishedAt": "2025-05-03T18:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Take Me to Church - Hozier",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+				"position": 2,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid003"
+				},
+				"videoOwnerChannelTitle": "Hozier",
+				"videoOwnerChannelId": "UCMusicVid003xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid003",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExiMmMzZDRlNWY2YTdiOGM5ZDB",
+			"id": "UExiMmMzZDRlNWY2YTdiOGM5ZDBlMWYyYTNiNGM1ZDZlNy5NdXNpY1ZpZDAwNC4z",
+			"snippet": {
+				"publishedAt": "2025-05-04T18:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Hello (Official Music Video)",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+				"position": 3,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid004"
+				},
+				"videoOwnerChannelTitle": "AdeleVEVO",
+				"videoOwnerChannelId": "UCMusicVid004xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid004",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExiMmMzZDRlNWY2YTdiOGM5ZDB",
+			"id": "UExiMmMzZDRlNWY2YTdiOGM5ZDBlMWYyYTNiNGM1ZDZlNy5NdXNpY1ZpZDAwNS40",
+			"snippet": {
+				"publishedAt": "2025-05-05T18:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Queen - Bohemian Rhapsody (Live at Wembley) [HD]",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+				"position": 4,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid005"
+				},
+				"videoOwnerChannelTitle": "Queen Official",
+				"videoOwnerChannelId": "UCMusicVid005xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid005",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExiMmMzZDRlNWY2YTdiOGM5ZDB",
+			"id": "UExiMmMzZDRlNWY2YTdiOGM5ZDBlMWYyYTNiNGM1ZDZlNy5NdXNpY1ZpZDAwNi41",
+			"snippet": {
+				"publishedAt": "2025-05-06T18:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Mark Ronson — Uptown Funk (feat. Bruno Mars) (Official Video)",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+				"position": 5,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid006"
+				},
+				"videoOwnerChannelTitle": "Mark Ronson",
+				"videoOwnerChannelId": "UCMusicVid006xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid006",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		}
+	],
+	"PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8": [
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExjM2Q0ZTVmNmE3YjhjOWQwZTF",
+			"id": "UExjM2Q0ZTVmNmE3YjhjOWQwZTFmMmEzYjRjNWQ2ZTdmOC5Ob3RNdXNpYzAwMS4w",
+			"snippet": {
+				"publishedAt": "2026-01-11T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "How to tune a guitar",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+				"position": 0,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "NotMusic001"
+				},
+				"videoOwnerChannelTitle": "Guitar Lessons",
+				"videoOwnerChannelId": "UCNotMusic001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "NotMusic001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExjM2Q0ZTVmNmE3YjhjOWQwZTF",
+			"id": "UExjM2Q0ZTVmNmE3YjhjOWQwZTFmMmEzYjRjNWQ2ZTdmOC5MaXZlU3RyZWFtMS4x",
+			"snippet": {
+				"publishedAt": "2026-01-12T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Chillhop Radio 24/7",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+				"position": 1,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "LiveStream1"
+				},
+				"videoOwnerChannelTitle": "Chillhop Music",
+				"videoOwnerChannelId": "UCLiveStream1xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "LiveStream1",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExjM2Q0ZTVmNmE3YjhjOWQwZTF",
+			"id": "UExjM2Q0ZTVmNmE3YjhjOWQwZTFmMmEzYjRjNWQ2ZTdmOC5VbnRpdGxlZDAwMS4y",
+			"snippet": {
+				"publishedAt": "2026-01-13T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "(Official Video)",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+				"position": 2,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "Untitled001"
+				},
+				"videoOwnerChannelTitle": "Someone",
+				"videoOwnerChannelId": "UCUntitled001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "Untitled001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExjM2Q0ZTVmNmE3YjhjOWQwZTF",
+			"id": "UExjM2Q0ZTVmNmE3YjhjOWQwZTFmMmEzYjRjNWQ2ZTdmOC5EZWxldGVkVmlkMS4z",
+			"snippet": {
+				"publishedAt": "2026-01-14T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Deleted video",
+				"description": "This video is unavailable.",
+				"thumbnails": {},
+				"playlistId": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+				"position": 3,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "DeletedVid1"
+				}
+			},
+			"contentDetails": {
+				"videoId": "DeletedVid1"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExjM2Q0ZTVmNmE3YjhjOWQwZTF",
+			"id": "UExjM2Q0ZTVmNmE3YjhjOWQwZTFmMmEzYjRjNWQ2ZTdmOC5Qcml2YXRlVmlkMS40",
+			"snippet": {
+				"publishedAt": "2026-01-15T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Private video",
+				"description": "This video is private.",
+				"thumbnails": {},
+				"playlistId": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+				"position": 4,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "PrivateVid1"
+				}
+			},
+			"contentDetails": {
+				"videoId": "PrivateVid1"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExjM2Q0ZTVmNmE3YjhjOWQwZTF",
+			"id": "UExjM2Q0ZTVmNmE3YjhjOWQwZTFmMmEzYjRjNWQ2ZTdmOC5BcnRUcmFjazAwMi41",
+			"snippet": {
+				"publishedAt": "2026-01-16T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "One Kiss",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+				"position": 5,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack002"
+				},
+				"videoOwnerChannelTitle": "Calvin Harris - Topic",
+				"videoOwnerChannelId": "UCArtTrack002xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack002",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExjM2Q0ZTVmNmE3YjhjOWQwZTF",
+			"id": "UExjM2Q0ZTVmNmE3YjhjOWQwZTFmMmEzYjRjNWQ2ZTdmOC5QcmVtaWVyZTAwMS42",
+			"snippet": {
+				"publishedAt": "2026-01-17T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Day",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+				"position": 6,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "Premiere001"
+				},
+				"videoOwnerChannelTitle": "Nils Frahm - Topic",
+				"videoOwnerChannelId": "UCPremiere001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "Premiere001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		}
+	],
+	"PLd4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9": [
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExkNGU1ZjZhN2I4YzlkMGUxZjJ",
+			"id": "UExkNGU1ZjZhN2I4YzlkMGUxZjJhM2I0YzVkNmU3ZjhhOS5NdXNpY1ZpZDAwMy4w",
+			"snippet": {
+				"publishedAt": "2024-11-03T12:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Take Me to Church - Hozier",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLd4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9",
+				"position": 0,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid003"
+				},
+				"videoOwnerChannelTitle": "Hozier",
+				"videoOwnerChannelId": "UCMusicVid003xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid003",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "UExkNGU1ZjZhN2I4YzlkMGUxZjJ",
+			"id": "UExkNGU1ZjZhN2I4YzlkMGUxZjJhM2I0YzVkNmU3ZjhhOS5BcnRUcmFjazAwMy4x",
+			"snippet": {
+				"publishedAt": "2024-11-04T12:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Says",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "PLd4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9",
+				"position": 1,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack003"
+				},
+				"videoOwnerChannelTitle": "Nils Frahm - Topic",
+				"videoOwnerChannelId": "UCArtTrack003xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack003",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		}
+	],
+	"OLAK5uy_kAbCdEfGhIjKlMnOpQrStUvWxYz012345": [
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "T0xBSzV1eV9rQWJDZEVmR2hJakt",
+			"id": "T0xBSzV1eV9rQWJDZEVmR2hJaktsTW5PcFFyU3RVdld4WXowMTIzNDUuQXJ0VHJhY2swMDIuMA",
+			"snippet": {
+				"publishedAt": "2018-04-06T07:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "One Kiss",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "OLAK5uy_kAbCdEfGhIjKlMnOpQrStUvWxYz012345",
+				"position": 0,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack002"
+				},
+				"videoOwnerChannelTitle": "Calvin Harris - Topic",
+				"videoOwnerChannelId": "UCArtTrack002xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack002",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		}
+	],
+	"LL": [
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "TEwuQXJ0VHJhY2swMDMuMA",
+			"id": "TEwuQXJ0VHJhY2swMDMuMA",
+			"snippet": {
+				"publishedAt": "2026-03-01T10:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Says",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "LL",
+				"position": 0,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack003"
+				},
+				"videoOwnerChannelTitle": "Nils Frahm - Topic",
+				"videoOwnerChannelId": "UCArtTrack003xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack003",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "TEwuQXJ0VHJhY2swMDEuMQ",
+			"id": "TEwuQXJ0VHJhY2swMDEuMQ",
+			"snippet": {
+				"publishedAt": "2026-11-20T21:15:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Digital Love",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "LL",
+				"position": 1,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "ArtTrack001"
+				},
+				"videoOwnerChannelTitle": "Daft Punk - Topic",
+				"videoOwnerChannelId": "UCArtTrack001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "ArtTrack001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		},
+		{
+			"kind": "youtube#playlistItem",
+			"etag": "TEwuTXVzaWNWaWQwMDEuMg",
+			"id": "TEwuTXVzaWNWaWQwMDEuMg",
+			"snippet": {
+				"publishedAt": "2026-06-15T13:45:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"channelTitle": "Cal",
+				"title": "Arctic Monkeys - Do I Wanna Know? (Official Video)",
+				"description": "",
+				"thumbnails": {},
+				"playlistId": "LL",
+				"position": 2,
+				"resourceId": {
+					"kind": "youtube#video",
+					"videoId": "MusicVid001"
+				},
+				"videoOwnerChannelTitle": "Arctic Monkeys",
+				"videoOwnerChannelId": "UCMusicVid001xxxxxxxxxx"
+			},
+			"contentDetails": {
+				"videoId": "MusicVid001",
+				"videoPublishedAt": "2020-01-01T00:00:00Z"
+			}
+		}
+	]
+}

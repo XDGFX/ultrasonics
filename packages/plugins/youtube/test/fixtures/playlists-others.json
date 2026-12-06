@@ -1,0 +1,77 @@
+{
+	"kind": "youtube#playlistListResponse",
+	"etag": "c9QeV8b1n2m3k4j5h6g7f8d9s0A",
+	"pageInfo": { "totalResults": 5, "resultsPerPage": 5 },
+	"items": [
+		{
+			"kind": "youtube#playlist",
+			"etag": "Hh7Gg6Ff5Ee4Dd3Cc2Bb1Aa0ZzY",
+			"id": "PLd4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9",
+			"snippet": {
+				"publishedAt": "2024-11-03T12:00:00Z",
+				"channelId": "UCz9y8x7w6v5u4t3s2r1q0pO",
+				"title": "Someone else's mix",
+				"description": "Saved from a friend",
+				"thumbnails": {},
+				"channelTitle": "A friend",
+				"localized": { "title": "Someone else's mix", "description": "Saved from a friend" }
+			}
+		},
+		{
+			"kind": "youtube#playlist",
+			"etag": "Jj9Ii8Hh7Gg6Ff5Ee4Dd3Cc2BbA",
+			"id": "OLAK5uy_kAbCdEfGhIjKlMnOpQrStUvWxYz012345",
+			"snippet": {
+				"publishedAt": "2018-04-06T07:00:00Z",
+				"channelId": "UCc4l5v6i7n8h9a0r1r2i3s4",
+				"title": "Album - One Kiss",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "Calvin Harris - Topic",
+				"localized": { "title": "Album - One Kiss", "description": "" }
+			}
+		},
+		{
+			"kind": "youtube#playlist",
+			"etag": "Ll1Kk0Jj9Ii8Hh7Gg6Ff5Ee4DdC",
+			"id": "PLe5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+			"snippet": {
+				"publishedAt": "2023-08-20T20:00:00Z",
+				"channelId": "UCz9y8x7w6v5u4t3s2r1q0pO",
+				"title": "Locked away",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "A friend",
+				"localized": { "title": "Locked away", "description": "" }
+			}
+		},
+		{
+			"kind": "youtube#playlist",
+			"etag": "Nn3Mm2Ll1Kk0Jj9Ii8Hh7Gg6FfE",
+			"id": "PLf6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1",
+			"snippet": {
+				"publishedAt": "2023-09-01T20:00:00Z",
+				"channelId": "UCz9y8x7w6v5u4t3s2r1q0pO",
+				"title": "Gone since",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "A friend",
+				"localized": { "title": "Gone since", "description": "" }
+			}
+		},
+		{
+			"kind": "youtube#playlist",
+			"etag": "Pp5Oo4Nn3Mm2Ll1Kk0Jj9Ii8HhG",
+			"id": "PL1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d",
+			"snippet": {
+				"publishedAt": "2022-01-01T00:00:00Z",
+				"channelId": "UCq1w2e3r4t5y6u7i8o9p0aZ",
+				"title": "Everything",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "Cal",
+				"localized": { "title": "Everything", "description": "" }
+			}
+		}
+	]
+}
