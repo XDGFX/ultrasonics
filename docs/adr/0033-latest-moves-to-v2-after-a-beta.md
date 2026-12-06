@@ -18,8 +18,9 @@ each service. Spotify now needs the user's own app.
 
 - Before 2.0.0, v2 is published only as `2.0.0-beta.N` and `beta`. `latest` stays on v1 throughout.
 - At 2.0.0 the tags are `2.0.0`, `2.0`, `2` and `latest`.
-- v1 stays available as `1` and as its existing `X.Y.Z` tags. Rolling back is a tag change, since
-  the importer never touches v1's file (ADR-0017, Consequences).
+- v1 stays available as `1` and as `1.1.1`, the tag of its last release. ghcr.io holds no earlier
+  v1 version tag. Rolling back is a tag change, since the importer never touches v1's file
+  (ADR-0017, Consequences).
 - v1 gets one last release before 2.0.0. Its UI and log say that `latest` is about to become v2 and
   that pinning `:1` stays on v1.
 

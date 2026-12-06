@@ -156,9 +156,10 @@ conformance + a smoke test · every plugin's v1 import mapping tested against a 
 
 **The smoke test** is one real run of each plugin on the home-server install
 ([#241](https://github.com/XDGFX/ultrasonics/issues/241)). A plugin whose service is unavailable
-that day is recorded as *not yet live-checked* and does not hold the gate (Cal, 2026-12-06). Only
-the Spotify output is unbuilt ([#183](https://github.com/XDGFX/ultrasonics/issues/183)); its live
-check moved from the first step of its build to the last.
+that day is recorded as *not yet live-checked* and does not hold the gate (Cal, 2026-12-06). Every
+plugin is built: the Spotify output, the last, landed on 2026-12-06
+([#183](https://github.com/XDGFX/ultrasonics/issues/183)). The gate now waits only on
+[the home-server run](https://github.com/XDGFX/ultrasonics/issues/244).
 
 ## Phase 3 — Beyond v1 (requested services + AI seams)
 **Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 4. Specs on the
