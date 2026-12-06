@@ -1,8 +1,8 @@
 # Instructions for AI agents
 
 Repo-wide rules for the **ultrasonics 2.0** revival. File-specific constraints live as
-comments at their edit sites. The rewrite is in Phase 0. Read `GLOSSARY.md` for the domain
-glossary and `docs/plans/roadmap.md` for where the work is heading.
+comments at their edit sites. Read `GLOSSARY.md` for the domain glossary and
+`docs/plans/roadmap.md` for which phases are open and where the work is heading.
 
 ## Read before you write
 

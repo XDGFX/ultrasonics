@@ -4,6 +4,13 @@ Living plan. Five phases, each with a hard **exit gate**; a phase isn't done unt
 green. Sequential where correctness demands it, parallel where work is independent. Every phase
 boundary is a checkpoint for Cal (AGENTS.md). Update the **Status** lines as work lands.
 
+**No live check against a third-party service gates a phase** (Cal, 2026-12-06). A plugin is built,
+reviewed and merged on fixtures and fakes. Seeing it work against the real service is a **live
+check**: tracked per plugin in [Spec: the home-server install and the live checks](https://github.com/XDGFX/ultrasonics/issues/241),
+run when the service allows, and never a reason to hold other work. Spotify's limits held Phase 1's
+gate for three weeks, and one plugin must not block the app. The checks that *do* gate a phase run
+on Cal's home server, against services with no gatekeeper.
+
 Decisions this plan rests on: ADR-0001 (stack), 0002 (revenue), 0003 (multi-tenancy), 0004 (plugin
 SDK), 0005 (auth), 0022 (design the song dict and matcher fresh).
 
@@ -56,7 +63,7 @@ model + initial account-scoped schema decided (ADR'd) · trigger model settled �
 + its tests merged · docs skeleton and ADRs in place · **the Phase 0 contracts map is closed**.
 
 ## Phase 1 — Vertical slice (prove the whole pipe)
-**Status:** built 2026-11-16 — all eight specs on the [Phase 1 specs](https://github.com/XDGFX/ultrasonics/issues/100) map are delivered. The exit gate is pending two checks: the Spotify half of the end-to-end `/verify` ([#126](https://github.com/XDGFX/ultrasonics/issues/126): connect, a real Spotify → Plex sync, and a revoked grant; the first-run and Plex criteria have passed), and the matcher's service-tier figure ([#121](https://github.com/XDGFX/ultrasonics/issues/121)). Both wait on Spotify lifting a rate limit on the development app, expected 2026-11-17 · **Owner mix:** agents build; Cal reviews the slice end-to-end
+**Status:** built 2026-11-16 — all eight specs on the [Phase 1 specs](https://github.com/XDGFX/ultrasonics/issues/100) map are delivered. The exit gate was re-pointed on 2026-12-06 (below) and is pending its two home-server checks: a real Deezer → Plex sync through the UI, and the matcher's service-tier figure reported from the lookups already cached ([#121](https://github.com/XDGFX/ultrasonics/issues/121)) · **Owner mix:** agents build; Cal reviews the slice end-to-end
 
 The make-or-break phase. Build the **matcher**, designed fresh and measured against a labelled
 **match dataset** (ADR-0022),
@@ -78,11 +85,17 @@ Not a live question — do not re-raise it. Since 2026-11-16 there is a Plex tes
 ([#116](https://github.com/XDGFX/ultrasonics/issues/116)), and the Plex plugin's fixtures are
 recorded from it.
 
-**Exit gate:** a real Spotify playlist syncs to Plex through the UI (`/verify`) · the matcher holds
-its accepted baseline on the match dataset's CC0 tier
+**Exit gate:** a real playlist from a streaming service syncs to Plex through the UI (`/verify`) ·
+the matcher holds its accepted baseline on the match dataset's CC0 tier
 ([#132](https://github.com/XDGFX/ultrasonics/issues/132)) · the matcher's service-tier figure is
 reported ([#121](https://github.com/XDGFX/ultrasonics/issues/121)) · self-host first run reaches a
 working applet without a login prompt.
+
+**The gate no longer names Spotify** (Cal, 2026-12-06). The sync is a Deezer public playlist to the
+Plex on Cal's home server, which needs no service auth. The service-tier figure is reported from
+what the collector cached before Spotify's daily cap stopped it: Deezer complete, Spotify about
+1,400 of 1,790 lookups. The Spotify half of [#126](https://github.com/XDGFX/ultrasonics/issues/126)
+(connect, a real Spotify → Plex sync, a revoked grant) is now a live check.
 
 **Note on the matcher's gate.** The staged-rules matcher missed #117's targets (recall ≥ 95%,
 precision ≥ 99%, rejection ≥ 95% per trap), and Cal accepted its figures as a baseline on
@@ -141,28 +154,68 @@ don't wait for it.
 conformance + a smoke test · every plugin's v1 import mapping tested against a v1 fixture (ADR-0017
 §5) · parity matrix in docs marked complete.
 
+**The smoke test** is one real run of each plugin on the home-server install
+([#241](https://github.com/XDGFX/ultrasonics/issues/241)). A plugin whose service is unavailable
+that day is recorded as *not yet live-checked* and does not hold the gate (Cal, 2026-12-06). Only
+the Spotify output is unbuilt ([#183](https://github.com/XDGFX/ultrasonics/issues/183)); its live
+check moved from the first step of its build to the last.
+
 ## Phase 3 — Beyond v1 (requested services + AI seams)
-**Status:** not started · **Owner mix:** agents build; Cal prioritises from the issue backlog
+**Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 4. Specs on the
+[Phase 3 specs](https://github.com/XDGFX/ultrasonics/issues/239) map · **Owner mix:** agents build;
+Cal prioritises from the issue backlog
 
-Ship what people keep asking for and v1 never delivered: **YouTube Music** (#43), **Tidal** (#44),
-**Apple Music** (#55), **Subsonic**. Reserve — don't fill — the AI seams:
-`matcher.strategy = "fuzzy" | "llm"` and a natural-language playlist plugin. Opt-in only (ADR-0002).
+Ship what people keep asking for and v1 never delivered. What each service allows was researched on
+2026-12-06 (`../research/subsonic-api.md`, `youtube-api.md`, `tidal-api.md`, `apple-music-api.md`),
+and Cal set the scope from it:
 
-**Idea, not yet planned:** a Last.fm `track.getSimilar` modifier, to stand in for the dropped
-`spotify-mixer` (see Dropped).
+- **Subsonic**, input and output, first. It talks to the user's own server, so there is no
+  gatekeeper, quota or developer agreement. Tested against Navidrome on the home server.
+- **YouTube** (#43), on the official Data API only, with the user's own Google Cloud project. The
+  input comes first. The output is its own spec: the API allows about 100 searches and 200 inserts
+  a day, so a write has to resume across days. The cookie-based unofficial route breaches YouTube's
+  terms and is not built.
+- **Tidal** (#44), input and output, **self-host only**, with the user's own client ID. Tidal's
+  developer guidelines prohibit moving data to another service without approval, so the setup
+  wizard shows those terms, the hosted catalogue excludes the plugin, and Cal asks Tidal for
+  approval in parallel.
+- **Apple Music** (#55), as a **shared-playlist input only**: paste a link, no account and no key.
+  Reading a user's library or writing a playlist needs a paid Apple Developer Program membership
+  for every self-hoster, and the only free writer puts the user's Apple Account at risk. Both are
+  left out until someone who already pays asks.
+- **The Last.fm similar-songs modifier**, on `track.getSimilar`, standing in for the dropped
+  `spotify-mixer` (see Dropped).
+- **Automatic retry after a failed run** (#12), which the Phase 1 map promised for Phase 2 and
+  nothing specced.
 
-Backlog triage happens *before* this phase, not in it ([Triage the v1 issue backlog](https://github.com/XDGFX/ultrasonics/issues/79)) — the point of triaging
-early is that Phases 1–2 get the evidence of what users actually hit.
+**No AI seam.** This phase once reserved `matcher.strategy = "fuzzy" | "llm"`. The matcher spec
+removed that seam ([#104](https://github.com/XDGFX/ultrasonics/issues/104), decision 6): there is
+one matcher. A natural-language playlist plugin would be an ordinary input and needs no seam, so
+nothing is reserved for it either.
 
-**Exit gate:** ≥1 net-new service shipped · AI-seam interface merged (implementation deferred) ·
-Phase 3 backlog issues linked to the work that closes them.
+Backlog triage happened before this phase ([Triage the v1 issue backlog](https://github.com/XDGFX/ultrasonics/issues/79)),
+so that Phases 1–2 had the evidence of what users actually hit.
+
+**Exit gate:** ≥1 net-new service shipped · Phase 3 backlog issues linked to the work that closes
+them. 2.0 does not wait for this phase: a service that lands after the release ships in a 2.x.
 
 ## Phase 4 — Release & announce
-**Status:** not started · **Owner mix:** agents draft; Cal presses publish
+**Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 3. Specs on the
+[Phase 4 specs](https://github.com/XDGFX/ultrasonics/issues/240) map · **Owner mix:** agents draft;
+Cal presses publish
 
 Multi-arch Docker image, a real docs site (v1's README admits documentation was "incomplete"), a
 v1→v2 migration guide (centred on the automatic v1 importer, ADR-0017, and the services it asks the
 user to reconnect), and a 2.0 announcement to re-engage the 275 stargazers and open issues.
+
+- **The image** keeps v1's name, `ghcr.io/xdgfx/ultrasonics`, built for amd64 and arm64. Betas are
+  published as `beta`; `latest` moves to v2 at 2.0.0 and v1 stays at `:1` (ADR-0033).
+- **The docs site** is VitePress on GitHub Pages, in this repo.
+- **An update checker** (#14), opt-out, tells a self-hoster when a newer release exists.
+- **v1 is kept** on a `v1` branch with a last release that announces the change. Merging `revival`
+  into `master` is Cal's step, not an agent's.
+- **Each plugin is labelled** live-checked or experimental in the docs at release, from the live
+  checks in [#241](https://github.com/XDGFX/ultrasonics/issues/241).
 
 **Exit gate:** Docker image published · docs site live · migration guide tested against a real v1
 install · release notes out.
@@ -200,7 +253,8 @@ map's destination, deliberately out of scope until a later phase makes it live.
 - A2 home-agent dispatch protocol (NAT traversal, auth).
 - Third-party plugin distribution/install story under explicit registration (ADR-0004) — revisit
   when a third-party plugin actually exists.
-- Product AI implementation (matcher `"llm"`, NL playlists) — seams only for now.
+- Product AI (an LLM matcher, natural-language playlists) — nothing is reserved for it (Phase 3).
+- Apple Music library reading and playlist writing, on a paid developer key (Phase 3).
 - Public-facing `README.md` rewrite — kept as-is until v2 is real to avoid misleading users.
 
 ## Dropped
