@@ -135,6 +135,21 @@ close their own tickets, so the old denials had to go. Outside bypass mode each 
 first, because a permission rule cannot tell a ticket from a v1 user's thread. The rule for the
 latter is in `docs/agents/issue-tracker.md`.
 
+## Giving a new plugin its page
+
+Every plugin in `officialPlugins` has a page on the docs site, and `bun run test` fails for one
+without it, naming the plugin and what to add. A plugin's build ticket writes it:
+
+1. Write `README.md` in the plugin's package, for a user: one `#` title, the plugin's name as a
+   person would write it; a `## Input`, `## Modifier` or `## Output` section for each component it
+   has; `## Connecting` when it declares `auth` with a flow other than `none`; and optionally
+   `## Limits` and, for a plugin v1 had, `## Coming from v1`. Link to other pages by site path
+   (`/plugins/#name-filter`, `/reverse-proxy`). Name no spec, issue or internal identifier: a fact
+   only a maintainer needs goes in a comment at its edit site.
+2. Run `bun run --cwd packages/docs-site build`. Its `generate` step writes the page, with the
+   description, the facts, the label from `docs/reference/live-checks.md` and the settings
+   reference taken from the plugin itself, then the index row and the sidebar entry.
+
 ## Upgrading Bun
 
 Plugins run in Bun `Worker`s (ADR-0031), and Bun still calls worker termination experimental. So

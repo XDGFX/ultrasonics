@@ -60,6 +60,15 @@ function factsTable(doc: PluginDoc, labelOf: LabelOf): string {
 	].join("\n");
 }
 
+/**
+ * Fences a README's body and the settings so VitePress shows them as written: it compiles each page
+ * as a Vue template, where a `{{` even in inline code is an expression. Six colons, so a container
+ * opened inside still nests.
+ */
+export const literal = { open: ":::::: v-pre", close: "::::::" } as const;
+
+const fenced = (markdown: string) => `${literal.open}\n\n${markdown}\n\n${literal.close}`;
+
 function settingsSection(doc: PluginDoc): string {
 	const { plugin, forms } = doc;
 	const blocks: string[] = [];
@@ -92,7 +101,7 @@ function settingsSection(doc: PluginDoc): string {
 			),
 		);
 	}
-	return ["## Settings", "", blocks.length > 0 ? blocks.join("\n\n") : noSettings].join("\n");
+	return ["## Settings", blocks.length > 0 ? fenced(blocks.join("\n\n")) : noSettings].join("\n\n");
 }
 
 /** A description as the UI shows it, ended as a sentence. */
@@ -104,7 +113,7 @@ export function pluginPage(doc: PluginDoc, labelOf: LabelOf): string {
 		`# ${doc.title}`,
 		inline(sentence(doc.plugin.description)),
 		factsTable(doc, labelOf),
-		doc.body,
+		fenced(doc.body),
 		settingsSection(doc),
 	]
 		.filter((part) => part !== "")

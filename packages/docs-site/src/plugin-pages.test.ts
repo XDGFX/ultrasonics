@@ -12,6 +12,7 @@ import {
 } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { generate } from "./generate.ts";
+import { literal } from "./plugin-page.ts";
 import { kindName, noSettings, presenceName, secretNote } from "./settings-reference.ts";
 import { pluginSidebar } from "./sidebar.ts";
 
@@ -186,6 +187,15 @@ describe("a plugin's settings reference", () => {
 		]);
 	});
 
+	test("keeps the settings out of VitePress's templating, so a `{{` default shows as written", async () => {
+		const inputs = z.object({ template: z.string().default("{{name}}") });
+
+		const settings = sectionOf(await pageOf(examplePlugin({ inputs })), "## Settings").trim();
+
+		expect(settings.startsWith(literal.open)).toBe(true);
+		expect(settings.endsWith(literal.close)).toBe(true);
+	});
+
 	test("puts a field's warning in a warning block after its table", async () => {
 		const outputs = z.object({
 			existing: withMeta(z.enum(["append", "update"]), {
@@ -288,6 +298,19 @@ describe("a plugin's page", () => {
 		].map((text) => page.indexOf(text));
 		expect(order).not.toContain(-1);
 		expect(order).toEqual([...order].sort((a, b) => a - b));
+	});
+
+	test("keeps the README's body out of VitePress's templating, so `{{` shows as written", async () => {
+		const page = await pageOf(examplePlugin({}, "plex"));
+
+		const lines = page.split("\n");
+		const [open, body, close] = [literal.open, "What it is for.", literal.close].map((line) =>
+			lines.indexOf(line),
+		);
+		expect(open).toBeGreaterThan(-1);
+		expect(body).toBeGreaterThan(open ?? -1);
+		expect(close).toBeGreaterThan(lines.indexOf("## Connecting"));
+		expect(close).toBeLessThan(lines.indexOf("## Settings"));
 	});
 
 	test("gives each component its label from the live-checks table", async () => {
