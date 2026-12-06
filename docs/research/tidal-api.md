@@ -131,8 +131,8 @@ Notes:
 - **Batch ID lookup**: `GET /tracks?filter[id]=...` — up to 20 IDs, with `include=artists,albums`.
 - **Token type for `GET /tracks`:** the spec lists client credentials, or a user token with `r_usr`
   (an `INTERNAL` scope). Whether an ordinary third-party user token is accepted on the collection
-  form is **unverified**; `GET /tracks/{id}` lists no scope. Spike this — the fallback is a
-  client-credentials token, which needs the client secret.
+  form is **unverified**; `GET /tracks/{id}` lists no scope. The document's answer is under
+  [open question 1](#open-questions-to-spike-before-speccing).
 - **Search**: `GET /searchResults?filter[query]=...&countryCode=XX&include=tracks` (contract changed
   in Aug 2026 from a path ID to a filter, a breaking change announced only in the forum). Free-text
   only — no field filters (no `isrc:`, `artist:`); `explicitFilter=INCLUDE|EXCLUDE`. Relationship
@@ -231,10 +231,41 @@ Sources: <https://developer.tidal.com/documentation/guidelines/guidelines-develo
 - It offers no advantage the official API now lacks for playlist sync (official has ISRC lookup,
   writes, favourites). Not recommended; noted only as the fallback others use.
 
+## The `security` the document lists (spike, 2026-12-06)
+
+Read from the published OpenAPI document on 2026-12-06, `info.version` `2026.12.04.1`, for the
+operations the Tidal plugin uses. Its security schemes are `Client_Credentials` and
+`Authorization_Code_PKCE`; each alternative below is one entry of the operation's `security` list,
+and the scopes in brackets are those the entry names.
+
+| Operation | `security` |
+| --- | --- |
+| `GET /tracks` | `Client_Credentials` · `Authorization_Code_PKCE` (`r_usr`) |
+| `GET /searchResults` | `Client_Credentials` · `Authorization_Code_PKCE` (`r_usr`, `search.read`) |
+| `GET /playlists` | `Client_Credentials` · `Authorization_Code_PKCE` (`playlists.read`, `r_usr`) |
+| `GET /playlists/{id}/relationships/items` | `Client_Credentials` · `Authorization_Code_PKCE` (no scope) |
+| `POST /playlists/{id}/relationships/items` | `Authorization_Code_PKCE` (`playlists.write`, `w_usr`) |
+| `PATCH /playlists/{id}/relationships/items` | `Authorization_Code_PKCE` (`playlists.write`, `w_usr`) |
+| `DELETE /playlists/{id}/relationships/items` | `Authorization_Code_PKCE` (`playlists.write`, `w_usr`) |
+| `GET /users/{id}` | `Authorization_Code_PKCE` (`r_usr`, `user.read`) |
+| `GET /userCollectionTracks/{id}/relationships/items` | `Authorization_Code_PKCE` (`collection.read`, `r_usr`) |
+
+The document defines no `GET` on `/playlists/{id}/relationships/items` other than the one above,
+so the "four operations" on that path are the `GET`, `POST`, `PATCH` and `DELETE` listed.
+`GET /userCollectionTracks/{id}/relationships/items` takes no `countryCode`; it takes `locale`.
+
 ## Open questions to spike before speccing
 
-1. Does a `THIRD_PARTY` user token work on `GET /tracks?filter[isrc]=...`, or is a client-credentials
-   token (and so the client secret) required?
+1. **Answered from the document, 2026-12-06 (`2026.12.04.1`).** `GET /tracks`, which carries the
+   batch ISRC lookup, lists `Client_Credentials`, or `Authorization_Code_PKCE` with `r_usr` alone,
+   and `r_usr` is an `INTERNAL` scope a `THIRD_PARTY` app cannot be granted. Where the document lists
+   a public scope beside `r_usr` (`GET /playlists`, `GET /searchResults`, `GET /users/{id}`), the
+   scopes read as "any of", so on the document's own terms an ordinary third-party user token is
+   not accepted on the lookup, and a client-credentials token, which needs the client secret, is.
+   The plugin therefore tries the lookup with the user's token and treats a `403`, a `404` or any
+   other `4xx` as "unavailable" for that call, falling back to search; an empty `200` sends those
+   songs to search too. Both answers are built and tested against the fake. Whether Tidal enforces
+   what the document says is left to the live check.
 2. Actual rate limit and page size today, measured on a fresh app.
 3. Does the dashboard accept an `http://localhost:<port>/callback` redirect URI?
 4. Refresh-token lifetime and whether it rotates.

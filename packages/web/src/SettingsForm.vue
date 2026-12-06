@@ -201,6 +201,8 @@ const hints = (field: Field) => {
 
 <style scoped>
 .settings-form { display: grid; gap: 16px; }
+/* Copy may carry a long address, which must wrap rather than widen a narrow screen. */
+.intro, .help, .warning { overflow-wrap: anywhere; }
 .intro { color: var(--muted); margin: 0; }
 .choice { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .choice legend { color: var(--p2); margin-bottom: 8px; padding: 0; }

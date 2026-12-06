@@ -158,6 +158,14 @@
         "zod": "4.6.7",
       },
     },
+    "packages/plugins/tidal": {
+      "name": "@ultrasonics/plugin-tidal",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ultrasonics/plugin-sdk": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "packages/registry": {
       "name": "@ultrasonics/registry",
       "version": "0.0.0",
@@ -174,6 +182,7 @@
         "@ultrasonics/plugin-sdk": "workspace:*",
         "@ultrasonics/plugin-spotify": "workspace:*",
         "@ultrasonics/plugin-subsonic": "workspace:*",
+        "@ultrasonics/plugin-tidal": "workspace:*",
       },
     },
     "packages/server": {
@@ -586,6 +595,8 @@
     "@ultrasonics/plugin-spotify": ["@ultrasonics/plugin-spotify@workspace:packages/plugins/spotify"],
 
     "@ultrasonics/plugin-subsonic": ["@ultrasonics/plugin-subsonic@workspace:packages/plugins/subsonic"],
+
+    "@ultrasonics/plugin-tidal": ["@ultrasonics/plugin-tidal@workspace:packages/plugins/tidal"],
 
     "@ultrasonics/registry": ["@ultrasonics/registry@workspace:packages/registry"],
 

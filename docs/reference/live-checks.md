@@ -36,3 +36,4 @@ stay on the home server.
 | `spotify` | output | — | — | `not yet` | One ticket, done when Spotify allows (#241, decision 8): the create-and-add check of spec #183, decision 10. |
 | `subsonic` | input | 2026-12-06 | `59dbab8` | `live-checked` | Connected to Navidrome 0.65.0 with a username and password, then with an API key; read a chosen playlist with each song's Subsonic id, ISRC and MusicBrainz id. |
 | `subsonic` | output | 2026-12-06 | `59dbab8` | `live-checked` | Created a playlist (5 of 5 matched), appended again without duplicates, then **update** mirrored a 3-song source in its order. `getScanStatus` counts songs only: 13, beside 10 folders. |
+| `tidal` | input | — | — | `not yet` | Needs a Tidal account and an app registered on it. Spec #265's last ticket runs it, with the open questions of its decision 17. |

@@ -1,0 +1,79 @@
+[
+	{
+		"id": "6a2f3c1e-0b1d-4c55-9a43-6f1d2e3c4b5a",
+		"type": "playlists",
+		"attributes": {
+			"name": "Focus",
+			"description": " Deep work & nothing else ",
+			"accessType": "UNLISTED",
+			"bounded": true,
+			"createdAt": "2026-01-04T09:12:00Z",
+			"externalLinks": [],
+			"lastModifiedAt": "2026-11-30T21:40:11Z",
+			"numberOfFollowers": 0,
+			"numberOfItems": 8,
+			"playlistType": "USER"
+		}
+	},
+	{
+		"id": "7b3a4d2f-1c2e-4d66-8b54-7a2e3f4d5c6b",
+		"type": "playlists",
+		"attributes": {
+			"name": "Road Trip",
+			"description": "  ",
+			"accessType": "PUBLIC",
+			"bounded": true,
+			"createdAt": "2025-07-19T14:00:00Z",
+			"externalLinks": [],
+			"lastModifiedAt": "2026-08-02T08:05:00Z",
+			"numberOfFollowers": 3,
+			"numberOfItems": 2,
+			"playlistType": "USER"
+		}
+	},
+	{
+		"id": "9d5c6f4b-3e4a-4f88-8d76-9c4a5b6f7e8d",
+		"type": "playlists",
+		"attributes": {
+			"name": "Gym",
+			"accessType": "UNLISTED",
+			"bounded": true,
+			"createdAt": "2026-03-01T06:30:00Z",
+			"externalLinks": [],
+			"lastModifiedAt": "2026-03-01T06:31:00Z",
+			"numberOfFollowers": 0,
+			"numberOfItems": 1,
+			"playlistType": "USER"
+		}
+	},
+	{
+		"id": "8c4b5e3a-2d3f-4e77-9c65-8b3f4a5e6d7c",
+		"type": "playlists",
+		"attributes": {
+			"name": "Shared Mix",
+			"accessType": "UNLISTED",
+			"bounded": true,
+			"createdAt": "2026-05-10T18:00:00Z",
+			"externalLinks": [],
+			"lastModifiedAt": "2026-10-10T18:00:00Z",
+			"numberOfFollowers": 1,
+			"numberOfItems": 1,
+			"playlistType": "USER"
+		}
+	},
+	{
+		"id": "0e6d7a5c-4f5b-4a99-9e87-0d5b6c7a8f9e",
+		"type": "playlists",
+		"attributes": {
+			"name": "Someone Else's Picks",
+			"accessType": "PUBLIC",
+			"bounded": true,
+			"createdAt": "2024-02-02T12:00:00Z",
+			"externalLinks": [],
+			"lastModifiedAt": "2026-09-09T12:00:00Z",
+			"numberOfFollowers": 120,
+			"numberOfItems": 1,
+			"playlistType": "USER"
+		}
+	}
+]

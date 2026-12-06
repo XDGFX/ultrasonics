@@ -1,0 +1,9 @@
+[
+	{ "id": "1001", "type": "artists", "attributes": { "name": "M83", "popularity": 0.7 } },
+	{ "id": "1002", "type": "artists", "attributes": { "name": "Daft Punk", "popularity": 0.9 } },
+	{ "id": "1003", "type": "artists", "attributes": { "name": "Pharrell Williams", "popularity": 0.8 } },
+	{ "id": "1004", "type": "artists", "attributes": { "name": " Nile Rodgers ", "popularity": 0.6 } },
+	{ "id": "1005", "type": "artists", "attributes": { "name": "David Bowie", "popularity": 0.9 } },
+	{ "id": "1006", "type": "artists", "attributes": { "name": "  ", "popularity": 0.1 } },
+	{ "id": "1007", "type": "artists", "attributes": { "name": "Fleetwood Mac", "popularity": 0.8 } }
+]

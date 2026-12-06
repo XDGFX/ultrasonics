@@ -13,7 +13,12 @@ import {
 	type ValidationIssue,
 } from "@ultrasonics/plugin-sdk";
 import type { ServiceStatus } from "../api.ts";
-import { OperatorClient, type OperatorSettings } from "../operator-settings.ts";
+import {
+	clientFormFor,
+	clientForms,
+	type OperatorClient,
+	type OperatorSettings,
+} from "../operator-settings.ts";
 import {
 	authFailure,
 	checkGrant,
@@ -56,7 +61,10 @@ function formOf(schema: Parameters<typeof toFormSchema>[0]): JSONSchema {
 	return result.jsonSchema;
 }
 
-const CLIENT_FORM = formOf(OperatorClient);
+/** Each service's client form, converted once so an unrenderable row fails at boot. */
+const CLIENT_FORMS = new Map(
+	Object.entries(clientForms).flatMap(([service, form]) => (form ? [[service, formOf(form)]] : [])),
+);
 
 export interface LocalAuthProviderDeps {
 	accountId: string;
@@ -149,17 +157,17 @@ export class LocalAuthProvider implements AuthProvider {
 		return redirectUriFor(spec.service, origin);
 	}
 
-	/** The fixed form for the operator's own app on an `oauth2-pkce` service: a client ID only. */
+	/** The service's form for the operator's own app, from `clientForms`. */
 	clientForm(spec: AuthSpec): JSONSchema {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
 		this.pkceOnly(spec);
-		return CLIENT_FORM;
+		return CLIENT_FORMS.get(spec.service) ?? formOf(clientFormFor(spec.service));
 	}
 
 	async registerClient(spec: AuthSpec, input: unknown): Promise<ValidationIssue[]> {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
 		this.pkceOnly(spec);
-		const parsed = OperatorClient.safeParse(input);
+		const parsed = clientFormFor(spec.service).safeParse(input);
 		if (!parsed.success) return issuesOf(parsed.error);
 		await this.deps.operator.registerClient(spec.service, parsed.data);
 		return [];

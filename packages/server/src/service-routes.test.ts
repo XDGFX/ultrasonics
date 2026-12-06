@@ -10,7 +10,7 @@ import {
 	type TestResult,
 } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
-import { type FakeAccounts, startFakeAccounts } from "../test/fake-spotify-accounts.ts";
+import { type FakeAccounts, startFakeAccounts } from "../test/fake-accounts.ts";
 import {
 	GOOD_TOKEN,
 	plex,

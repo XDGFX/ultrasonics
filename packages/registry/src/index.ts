@@ -48,4 +48,8 @@ export const officialPlugins = {
 		path: import.meta.resolve("@ultrasonics/plugin-subsonic"),
 		load: () => import("@ultrasonics/plugin-subsonic"),
 	},
+	tidal: {
+		path: import.meta.resolve("@ultrasonics/plugin-tidal"),
+		load: () => import("@ultrasonics/plugin-tidal"),
+	},
 } as const satisfies PluginRegistry;

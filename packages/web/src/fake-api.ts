@@ -84,13 +84,39 @@ export interface FakeSeed {
 /** A client ID the `oauth2-pkce` client form accepts: 32 hex characters, as Spotify's are. */
 export const EXAMPLE_CLIENT_ID = "0123456789abcdef0123456789abcdef";
 
-/** Shaped like the server's `oauth2-pkce` client form. */
-const clientCredentials = z.object({
-	clientId: withMeta(z.string().regex(/^[0-9a-f]{32}$/), {
-		title: "client id",
-		description: "from your app's page on the service's developer dashboard",
+/** Shaped like the server's `clientForms`: one form per service, a client ID and its copy. */
+const clientForms: Partial<Record<Service, z.ZodObject>> = {
+	spotify: z.object({
+		clientId: withMeta(z.string().regex(/^[0-9a-f]{32}$/), {
+			title: "client id",
+			description: "from your app's page on the service's developer dashboard",
+		}),
 	}),
-});
+	// The server's Tidal form carries its terms notice as the form's own warning.
+	tidal: withMeta(
+		z.object({
+			clientId: withMeta(
+				z
+					.string()
+					.trim()
+					.regex(/^\S{1,128}$/),
+				{ title: "client id" },
+			),
+		}),
+		{
+			description:
+				"Register an app at developer.tidal.com/dashboard. Add the redirect URI above to it and tick these scopes: playlists.read, playlists.write, collection.read, search.read, user.read. Then paste its client ID here. ultrasonics never asks for the client secret.",
+			warning:
+				"Tidal's Developer Guidelines prohibit \"enabling the transfer of data to another service\" without Tidal's written approval, and its Developer Terms allow non-commercial use only. Syncing playlists between Tidal and another service is that transfer. The app you register is yours, and you accept Tidal's terms for it yourself. Read the guidelines first: developer.tidal.com/documentation/guidelines/guidelines-developer-guidelines",
+		},
+	),
+};
+
+function clientFormOf(service: Service): z.ZodObject {
+	const form = clientForms[service];
+	if (!form) throw new ApiError(501, `The fake has no client form for ${service}`);
+	return form;
+}
 
 function formSchema(schema: z.ZodType, options: { auth?: boolean } = {}) {
 	const result = toFormSchema(schema, options);
@@ -384,9 +410,9 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 			},
 			redirectUri: async (service) =>
 				seed.redirectUris?.[service] ?? `http://localhost:5173/services/${service}`,
-			clientForm: async () => formSchema(clientCredentials, { auth: true }),
+			clientForm: async (service) => formSchema(clientFormOf(service), { auth: true }),
 			registerClient: async (service, input) => {
-				const parsed = clientCredentials.safeParse(input);
+				const parsed = clientFormOf(service).safeParse(input);
 				if (!parsed.success) return { ok: false, issues: issuesOf(parsed.error) };
 				unregistered.delete(service);
 				return { ok: true, value: null };
