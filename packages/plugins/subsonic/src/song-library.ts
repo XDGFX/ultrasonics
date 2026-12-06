@@ -7,11 +7,17 @@ import { type SubsonicClient, SubsonicError } from "./subsonic-client.ts";
 export const pageSize = 500;
 
 /**
- * The most songs a library read holds. Measured on Linux under the container's 1 GiB limit, 250,000
- * songs peaked at 635 to 652 MiB, which leaves the server and the other workers their share;
- * 500,000 peaked at 899 MiB, which leaves them nothing (#306).
+ * The most songs a library read holds: the largest measured size whose peak leaves the server and
+ * the other workers their share of the container's 1 GiB (#306).
  */
 export const maxLibrarySongs = 250_000;
+
+/** The refusal of a library past the ceiling, `holds` saying how many songs it has. */
+const pastTheCeiling = (holds: string) =>
+	new SubsonicError(
+		"service-error",
+		`The Subsonic library holds ${holds}, and the most this output can hold in memory is ${maxLibrarySongs} songs, so nothing was written`,
+	);
 
 /**
  * Every song the server holds, read once per output call and never kept between runs: a retag
@@ -34,16 +40,13 @@ export class SongLibrary {
 	static async read(client: SubsonicClient, log: Log): Promise<SongLibrary> {
 		const reported = await client.songCount();
 		if (reported !== undefined && reported > maxLibrarySongs) {
-			throw new SubsonicError(
-				"service-error",
-				`The Subsonic server reports ${reported} songs in its library, and the most this output can hold in memory is ${maxLibrarySongs}, so nothing was read or written`,
-			);
+			throw pastTheCeiling(`${reported} songs by the server's count`);
 		}
 		const started = performance.now();
 		const seen = new Set<string>();
 		const index = new MatchIndex();
-		const shared = new SharedText();
-		let held = 0;
+		const interned = new InternedText();
+		let indexed = 0;
 		let requests = 0;
 		for (let offset = 0; ; ) {
 			const page = await client.librarySongs(offset, pageSize);
@@ -55,23 +58,18 @@ export class SongLibrary {
 				if (seen.has(child.id)) continue;
 				seen.add(child.id);
 				const song = toSong(child, client.idSpace);
-				if (song !== undefined) songs.push(shared.in(song));
+				if (song !== undefined) songs.push(interned.intern(song));
 			}
-			// Indexed a page at a time, so no more than one raw page is held at once (#306).
+			// Indexed a page at a time, so no more than one raw page is held at once.
 			index.add(songs);
-			held += songs.length;
+			indexed += songs.length;
 			if (seen.size === before) break;
-			if (seen.size > maxLibrarySongs) {
-				throw new SubsonicError(
-					"service-error",
-					`The Subsonic library holds at least ${seen.size} songs, and the most this output reads is ${maxLibrarySongs}`,
-				);
-			}
+			if (seen.size > maxLibrarySongs) throw pastTheCeiling(`at least ${seen.size} songs`);
 			offset += page.length;
 		}
 		const seconds = ((performance.now() - started) / 1000).toFixed(1);
 		log.info(
-			`Read the Subsonic library: ${held} songs in ${requests} requests, taking ${seconds} s`,
+			`Read the Subsonic library: ${indexed} songs in ${requests} requests, taking ${seconds} s`,
 		);
 		return new SongLibrary(index, client.idSpace);
 	}
@@ -85,23 +83,21 @@ export class SongLibrary {
 	}
 }
 
-/**
- * One copy of each album and date across the library, where each song's own page would otherwise
- * hold its own: tracks share an album, and years repeat.
- */
-class SharedText {
-	readonly #held = new Map<string, string>();
+/** One copy of each album and date across the library: tracks share an album, and years repeat. */
+class InternedText {
+	readonly #copies = new Map<string, string>();
 
-	in(song: Song): Song {
-		if (song.album !== undefined) song.album = this.#one(song.album);
-		if (song.date !== undefined) song.date = this.#one(song.date);
+	/** `song`, its album and date swapped for the copies already held. */
+	intern(song: Song): Song {
+		if (song.album !== undefined) song.album = this.#copyOf(song.album);
+		if (song.date !== undefined) song.date = this.#copyOf(song.date);
 		return song;
 	}
 
-	#one(text: string): string {
-		const held = this.#held.get(text);
-		if (held !== undefined) return held;
-		this.#held.set(text, text);
+	#copyOf(text: string): string {
+		const copy = this.#copies.get(text);
+		if (copy !== undefined) return copy;
+		this.#copies.set(text, text);
 		return text;
 	}
 }

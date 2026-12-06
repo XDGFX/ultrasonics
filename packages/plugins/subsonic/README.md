@@ -188,7 +188,8 @@ own. A track a playlist names twice is written once, and the repeats are reporte
 
   The last two were measured with the ceiling raised. Spec #256 set it at 500,000, which leaves
   the server and the other three workers almost nothing of the 1 GiB. 250,000 leaves them about
-  370 MiB; the idle server takes 45 MiB.
+  370 MiB; the idle server takes 45 MiB. Two outputs reading libraries near the ceiling at once
+  would still pass the limit, and the container would restart (ADR-0031).
   The library holds about 1,100 bytes a song once indexed, and the peak is about twice that, from
   the responses not yet collected. A real server adds its own time per request.
 - **To measure again**, run the fake in one container and the script in another that shares its

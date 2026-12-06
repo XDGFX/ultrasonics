@@ -209,6 +209,7 @@ describe("reading the library", () => {
 		]).catch((error: unknown) => error);
 
 		expect(refusal).toBeInstanceOf(SubsonicError);
+		expect((refusal as SubsonicError).code).toBe("service-error");
 		expect((refusal as SubsonicError).message).toContain(String(reported));
 		expect((refusal as SubsonicError).message).toContain(String(maxLibrarySongs));
 		expect(searches(server)).toEqual([]);

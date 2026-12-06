@@ -24,12 +24,11 @@ function retainedBytes(): number {
 
 /**
  * The ceiling was measured with a library holding what this test finds as 1,100 to 1,230 bytes a
- * song (#306); the read before it held about 1,650. Between the two, it catches a read that keeps
- * raw pages again without tripping on the heap's own noise.
+ * song (#306); this leaves room for the heap's own noise.
  */
 const mostBytesPerSong = 1_400;
 
-test("a read library holds only its songs and their index, within the bytes a song the ceiling allows", async () => {
+test("a read library holds only its songs and their index, at most mostBytesPerSong a song", async () => {
 	// A small library read first compiles the code and fills the matcher's caches, which no song
 	// holds. Its songs may outlive the first measure, which can only understate the bytes a song.
 	await SongLibrary.read(await clientOf(500), quiet);

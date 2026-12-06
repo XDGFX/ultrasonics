@@ -27,7 +27,7 @@ export const outputSettings = withMeta(
 		}),
 	}),
 	{
-		description: `Each run reads the server's whole library to match songs against, so it writes to a library of at most ${maxLibrarySongs.toLocaleString("en-GB")} songs. A larger one is refused before anything is read or written.`,
+		description: `Each run reads the server's whole library to match songs against, so it writes to a library of at most ${maxLibrarySongs.toLocaleString("en-GB")} songs. A larger one is refused, and nothing is written.`,
 	},
 );
 export type OutputSettings = z.output<typeof outputSettings>;

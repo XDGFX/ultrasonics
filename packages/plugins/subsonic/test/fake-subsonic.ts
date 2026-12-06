@@ -116,7 +116,8 @@ export function generatedSong(n: number): Child {
 
 /**
  * `generatedSong(n)` with the fields a tagged Navidrome track carries, so a page is a realistic
- * size. Every song has its own artist, which no real library shares so little.
+ * size. Every song has an artist of its own, which makes a library dearer to hold than a real one,
+ * where artists repeat.
  */
 export function taggedSong(n: number): Child {
 	const song = generatedSong(n);
