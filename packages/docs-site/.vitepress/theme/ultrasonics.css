@@ -1,0 +1,63 @@
+/* ADR-0025 §1's tokens, as `packages/web/src/theme.css` names them, on the default theme's variables. */
+:root {
+	--vp-c-bg: #111111;
+	--vp-c-bg-alt: #151515;
+	--vp-c-bg-soft: #171717;
+	--vp-c-bg-elv: #1d1d1d;
+
+	--vp-c-border: #2b2b2b;
+	--vp-c-divider: #2b2b2b;
+	--vp-c-gutter: #2b2b2b;
+
+	--vp-c-text-1: #f2f2f2;
+	--vp-c-text-2: #8a8a8a;
+	--vp-c-text-3: #8a8a8a;
+
+	--vp-c-default-1: #2b2b2b;
+	--vp-c-default-2: #1d1d1d;
+	--vp-c-default-3: #171717;
+	--vp-c-default-soft: #1d1d1d;
+
+	--vp-c-brand-1: #1ce5b5;
+	--vp-c-brand-2: #1ce5b5;
+	--vp-c-brand-3: #1ce5b5;
+	--vp-c-brand-soft: rgb(28 229 181 / 0.14);
+	/* The theme's white fails contrast on teal. */
+	--vp-button-brand-text: #111111;
+	--vp-button-brand-hover-text: #111111;
+	--vp-button-brand-active-text: #111111;
+
+	--vp-c-important-1: #e234ce;
+	--vp-c-important-2: #e234ce;
+	--vp-c-important-3: #e234ce;
+	--vp-c-important-soft: rgb(226 52 206 / 0.14);
+	/* Everything is monospace here, so inline code is told apart by the second accent. */
+	--vp-code-color: #e234ce;
+
+	--vp-c-warning-1: #f5a524;
+	--vp-c-warning-2: #f5a524;
+	--vp-c-warning-3: #f5a524;
+	--vp-c-warning-soft: rgb(245 165 36 / 0.14);
+
+	--vp-c-danger-1: #ff5c6c;
+	--vp-c-danger-2: #ff5c6c;
+	--vp-c-danger-3: #ff5c6c;
+	--vp-c-danger-soft: rgb(255 92 108 / 0.14);
+	--vp-c-caution-1: #ff5c6c;
+	--vp-c-caution-2: #ff5c6c;
+	--vp-c-caution-3: #ff5c6c;
+	--vp-c-caution-soft: rgb(255 92 108 / 0.14);
+
+	--vp-font-family-base: "Roboto Mono", ui-monospace, monospace;
+	--vp-font-family-mono: "Roboto Mono", ui-monospace, monospace;
+}
+
+/* The two tokens the theme has no variable for: the static texture, and the 4px radius. */
+body {
+	background-image: url("/static.png");
+}
+
+.vp-doc .custom-block,
+.vp-doc div[class*="language-"] {
+	border-radius: 4px;
+}

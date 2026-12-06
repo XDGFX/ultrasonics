@@ -150,3 +150,10 @@ node_modules/
 # Agent scratch — worktrees created by /wayfinder and background sessions.
 # Transient by design; work lands on revival by fast-forward, never as committed worktree state.
 .claude/worktrees/
+
+# The docs site: what `generate` writes, and VitePress's own output.
+packages/docs-site/pages/plugins/
+packages/docs-site/pages/public/
+packages/docs-site/.vitepress/cache/
+packages/docs-site/.vitepress/dist/
+packages/docs-site/.vitepress/.temp/
