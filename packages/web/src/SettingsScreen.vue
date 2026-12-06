@@ -10,6 +10,7 @@ const api = useApi();
 const services = ref<ServiceStatus[]>([]);
 const catalogue = ref<PluginInfo[]>([]);
 const version = ref<string>();
+const updateCheck = ref<boolean>();
 onMounted(async () => {
 	const [listed, plugins, instance] = await Promise.all([
 		api.services.list(),
@@ -19,6 +20,7 @@ onMounted(async () => {
 	services.value = listed;
 	catalogue.value = plugins;
 	version.value = instance.version;
+	updateCheck.value = instance.updateCheck;
 });
 
 const configurable = computed(() =>
@@ -94,6 +96,10 @@ const checkState = (checked: Checked) =>
 		</div>
 
 		<p v-if="version" class="muted version" data-version>ultrasonics {{ version }}</p>
+		<p v-if="updateCheck !== undefined" class="muted update-check" :data-update-check="updateCheck ? 'on' : 'off'">
+			<template v-if="updateCheck">update check: on. <code>UPDATE_CHECK=off</code> turns it off.</template>
+			<template v-else>update check: off.</template>
+		</p>
 
 		<template v-if="editing" #panel>
 			<h3><span class="key">plugin:</span> {{ editing.plugin.name }}</h3>
@@ -142,5 +148,7 @@ h3.key:not(:first-child) { margin-top: 28px; }
 .check { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .check p { margin: 0; }
 .version { margin: 28px 0 0; }
+.update-check { margin: 4px 0 0; }
+.update-check code { font: inherit; color: var(--fg); }
 .check .failed { padding: 10px 12px; border: 1px solid var(--bad); border-radius: var(--radius); color: var(--bad); }
 </style>

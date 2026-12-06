@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mountApp, settle } from "../test/mount-app.ts";
-import type { Applet } from "./api-client.ts";
+import type { Applet, UpdateNotice } from "./api-client.ts";
 import { formatWhen } from "./clock.ts";
 import { MARK } from "./logo-assets.ts";
 
@@ -59,6 +59,64 @@ describe("the shell", () => {
 	test("shows no exposure banner when nothing public was seen", async () => {
 		const { wrapper } = await mountApp("/", { applets: [applet] });
 		expect(wrapper.find('[data-banner="exposed"]').exists()).toBe(false);
+	});
+});
+
+describe("the update notice", () => {
+	const update: UpdateNotice = {
+		version: "2.0.1",
+		url: "https://github.com/XDGFX/ultrasonics/releases/tag/v2.0.1",
+		publishedAt: Date.UTC(2026, 10, 1, 10),
+	};
+	const behind = { applets: [applet], version: "2.0.0", updateCheck: true, update };
+	const NOTICE = '[data-notice="update"]';
+
+	test("names the release and the running version, and links to the release notes", async () => {
+		const { wrapper } = await mountApp("/", behind);
+		const notice = wrapper.get(NOTICE);
+		expect(notice.get('[data-update="version"]').text()).toBe("2.0.1");
+		expect(notice.get('[data-update="running"]').text()).toBe("2.0.0");
+		expect(notice.get('[data-action="release-notes"]').attributes()).toMatchObject({
+			href: update.url,
+			target: "_blank",
+			rel: "noopener noreferrer",
+		});
+	});
+
+	test("dismisses the version it shows, and stays gone on the next screen", async () => {
+		const { wrapper, router, api } = await mountApp("/", behind);
+		const dismissed = spyOn(api, "dismissUpdate");
+		await wrapper.get(`${NOTICE} [data-action="dismiss-update"]`).trigger("click");
+		await settle();
+		// The server keeps a dismissal as sent, so an older version here would bring the notice back.
+		expect(dismissed.mock.calls).toEqual([[update.version]]);
+		expect(wrapper.find(NOTICE).exists()).toBe(false);
+
+		await router.push("/settings");
+		await settle();
+		expect(wrapper.find('[data-service="plex"]').exists()).toBe(true);
+		expect(wrapper.find(NOTICE).exists()).toBe(false);
+	});
+
+	test("sits below the exposure banner, the two sharing the grid row above the breadcrumb bar", async () => {
+		const exposure = { at: Date.now() - 60_000, address: "203.0.113.9" };
+		const { wrapper } = await mountApp("/", { ...behind, exposure });
+		const shown = wrapper.findAll(`[data-banner="exposed"], ${NOTICE}`);
+		expect(
+			shown.map((each) => each.attributes("data-banner") ?? each.attributes("data-notice")),
+		).toEqual(["exposed", "update"]);
+
+		// The bar and the body are placed by row, so anything shown above them must be one grid item.
+		const [row, bar, body, ...others] = wrapper.get(".main").element.children;
+		expect(shown.every((each) => each.element.parentElement === row)).toBe(true);
+		expect(bar).toBe(wrapper.get("header.bar").element);
+		expect(body).toBe(wrapper.get(".body").element);
+		expect(others).toEqual([]);
+	});
+
+	test("is absent when the check has found nothing newer", async () => {
+		const { wrapper } = await mountApp("/", { ...behind, update: undefined });
+		expect(wrapper.find(NOTICE).exists()).toBe(false);
 	});
 });
 

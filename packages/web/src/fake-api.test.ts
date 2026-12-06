@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { RunEvent } from "@ultrasonics/core/run-events";
 import { toFormSchema } from "@ultrasonics/plugin-sdk";
-import type { AppletDraft } from "./api-client.ts";
+import type { ApiError, AppletDraft } from "./api-client.ts";
 import { createFakeApi } from "./fake-api.ts";
 import { catalogue, deduplicate, plex, spotify } from "./fake-catalogue.ts";
 import { authFailedRun, partialRun, succeededRun } from "./fake-runs.ts";
@@ -110,6 +110,30 @@ describe("the fake ApiClient", () => {
 		expect(await working.services.configure("plex", input)).toEqual({ kind: "saved" });
 		const [, plexStatus] = await working.services.list();
 		expect(plexStatus?.status).toEqual({ kind: "connected" });
+	});
+
+	test("reports the seeded update until the version on offer is dismissed", async () => {
+		const update = {
+			version: "2.0.1",
+			url: "https://github.com/XDGFX/ultrasonics/releases/tag/v2.0.1",
+			publishedAt: Date.UTC(2026, 10, 1, 10),
+		};
+		const api = createFakeApi({ plugins: catalogue, version: "2.0.0", updateCheck: true, update });
+		expect(await api.instance()).toMatchObject({ version: "2.0.0", updateCheck: true, update });
+
+		// As the server: dismissing an older version does not hide a newer one.
+		await api.dismissUpdate("2.0.0");
+		expect((await api.instance()).update).toEqual(update);
+
+		await api.dismissUpdate(update.version);
+		expect(await api.instance()).toMatchObject({ updateCheck: true, update: null });
+	});
+
+	test("reports no update, and refuses a dismissal, while the check is off", async () => {
+		const update = { version: "2.0.1", url: "https://example.test/notes", publishedAt: null };
+		const api = createFakeApi({ plugins: catalogue, version: "2.0.0", update });
+		expect(await api.instance()).toMatchObject({ updateCheck: false, update: null });
+		expect(await api.dismissUpdate("2.0.1").catch((error: ApiError) => error.status)).toBe(404);
 	});
 
 	test("completes an oauth flow through a URL inside the app", async () => {

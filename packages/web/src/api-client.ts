@@ -21,6 +21,7 @@ import type {
 	ServiceStatus,
 	Slot,
 	StoredSettings,
+	UpdateNotice,
 	V1ImportReport,
 	ValidationIssue,
 	WebhookUrl,
@@ -47,6 +48,7 @@ export type {
 	ServiceStatus,
 	Slot,
 	StoredSettings,
+	UpdateNotice,
 	V1ImportReport,
 };
 
@@ -79,6 +81,8 @@ export class RunStreamError extends Error {
 export interface ApiClient {
 	instance(): Promise<InstanceInfo>;
 	dismissExposure(): Promise<void>;
+	/** Hides the update notice for `version`, the one it names; a later release shows again. */
+	dismissUpdate(version: string): Promise<void>;
 	v1Import: {
 		/** The v1 import's report, dismissed or not; `null` when no import ran. */
 		get(): Promise<V1ImportReport | null>;

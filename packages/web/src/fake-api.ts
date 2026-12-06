@@ -25,6 +25,7 @@ import {
 	type RunSummary,
 	type SaveResult,
 	type ServiceStatus,
+	type UpdateNotice,
 	type V1ImportReport,
 } from "./api-client.ts";
 import { type RunScript, type ScriptedRun, scriptedRun } from "./scripted-run.ts";
@@ -59,6 +60,10 @@ export interface FakeSeed {
 	exposure?: Exposure;
 	/** The version the server reports; an unstamped build's `0.0.0-dev` when absent. */
 	version?: string;
+	/** Whether the install checks for updates; off when absent, as for an unstamped build. */
+	updateCheck?: boolean;
+	/** The newer release the update check found, reported only while `updateCheck` is on. */
+	update?: UpdateNotice;
 	/** The v1 import's report; no import ran when absent. */
 	v1Import?: V1ImportReport;
 	applets?: FakeApplet[];
@@ -134,6 +139,8 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 	);
 	const settings = new Map(Object.entries(seed.settings ?? {}));
 	let exposure = seed.exposure;
+	const updateCheck = seed.updateCheck ?? false;
+	let update = updateCheck ? seed.update : undefined;
 	const v1Import = seed.v1Import && { ...seed.v1Import };
 	const grants = new Map(Object.entries(seed.grants ?? {})) as Map<
 		Service,
@@ -251,12 +258,16 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 		instance: async () => ({
 			exposure: exposure ?? null,
 			version: seed.version ?? "0.0.0-dev",
-			// As a build nobody stamped answers: it never checks for updates.
-			updateCheck: false,
-			update: null,
+			updateCheck,
+			update: update ?? null,
 		}),
 		dismissExposure: async () => {
 			exposure = undefined;
+		},
+		dismissUpdate: async (version) => {
+			if (!updateCheck) throw new ApiError(404, "The update check was not found");
+			// The server hides a release no newer than the dismissed one; the fake offers only one.
+			if (update?.version === version) update = undefined;
 		},
 		v1Import: {
 			get: async () => (v1Import ? { ...v1Import } : null),

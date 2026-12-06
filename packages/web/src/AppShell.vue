@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { type RouteLocationRaw, useRoute } from "vue-router";
-import { type Exposure, useApi } from "./api-client.ts";
+import { type InstanceInfo, useApi } from "./api-client.ts";
 import { formatWhen } from "./clock.ts";
 import { MARK } from "./logo-assets.ts";
 
@@ -14,14 +14,20 @@ defineProps<{ crumbs: Crumb[] }>();
 
 const api = useApi();
 const route = useRoute();
-const exposure = ref<Exposure | null>(null);
+const instance = ref<InstanceInfo>();
 onMounted(async () => {
-	exposure.value = (await api.instance()).exposure;
+	instance.value = await api.instance();
 });
 
-async function dismiss() {
+async function dismissExposure() {
 	await api.dismissExposure();
-	exposure.value = null;
+	if (instance.value) instance.value.exposure = null;
+}
+
+/** Dismisses the version the notice shows, never a newer one found since the screen loaded. */
+async function dismissUpdate(version: string) {
+	await api.dismissUpdate(version);
+	if (instance.value) instance.value.update = null;
 }
 
 const section = computed(() => route.meta.section);
@@ -41,14 +47,30 @@ const section = computed(() => route.meta.section);
 			</RouterLink>
 		</nav>
 		<div class="main">
-			<div v-if="exposure" class="banner" role="status" data-banner="exposed">
-				<p>
-					⚠ this instance was reached from the public address
-					<code data-exposure="address">{{ exposure.address }}</code> at
-					<span data-exposure="at">{{ formatWhen(exposure.at) }}</span>, while it asked nobody to log
-					in. anyone who could reach it could use it.
-				</p>
-				<button type="button" class="btn" data-action="dismiss-exposure" @click="dismiss">dismiss</button>
+			<!-- One wrapper, so the banner and the notice together still take only the grid's first row. -->
+			<div class="notices">
+				<div v-if="instance?.exposure" class="banner" role="status" data-banner="exposed">
+					<p>
+						⚠ this instance was reached from the public address
+						<code data-exposure="address">{{ instance.exposure.address }}</code> at
+						<span data-exposure="at">{{ formatWhen(instance.exposure.at) }}</span>, while it asked nobody
+						to log in. anyone who could reach it could use it.
+					</p>
+					<button type="button" class="btn" data-action="dismiss-exposure" @click="dismissExposure">dismiss</button>
+				</div>
+				<div v-if="instance?.update" class="notice" role="status" data-notice="update">
+					<p>
+						<span class="key">update:</span> ultrasonics
+						<b data-update="version">{{ instance.update.version }}</b> is out. this install runs
+						<b data-update="running">{{ instance.version }}</b>.
+					</p>
+					<a :href="instance.update.url" class="btn" target="_blank" rel="noopener noreferrer" data-action="release-notes"
+						>release notes</a
+					>
+					<button type="button" class="btn" data-action="dismiss-update" @click="dismissUpdate(instance.update.version)">
+						dismiss
+					</button>
+				</div>
 			</div>
 			<header class="bar">
 				<nav aria-label="breadcrumb">
@@ -79,8 +101,14 @@ const section = computed(() => route.meta.section);
 .r small { font-size: 9px; }
 .r:hover, .r.on { background: var(--surface-2); color: var(--fg); }
 .main { display: grid; grid-template-rows: auto 48px 1fr; min-width: 0; }
-.banner { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--warn); color: var(--warn); background: var(--surface-1); }
-.banner p { flex: 1; margin: 0; }
+.notices { grid-row: 1; min-width: 0; }
+.banner, .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border-bottom: 1px solid; background: var(--surface-1); }
+.banner { border-color: var(--warn); color: var(--warn); }
+.notice { border-color: var(--accent); }
+.notice b { color: var(--accent); font-weight: 400; }
+/* The basis is where the actions drop beneath the text, on a screen too narrow for both. */
+.banner p, .notice p { flex: 1 1 280px; margin: 0; line-height: 1.5; }
+.notice .btn { white-space: nowrap; }
 .bar { grid-row: 2; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: rgb(17 17 17 / 0.85); }
 .crumbs { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
 .crumbs li + li::before { content: "›"; margin-right: 8px; }
