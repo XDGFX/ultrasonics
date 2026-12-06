@@ -21,8 +21,11 @@ for id in "PUID=$PUID" "PGID=$PGID"; do
 done
 
 data_dir="${DATA_DIR:-/config}"
+# Made here, since the server's user may have no right to make it where `DATA_DIR` points.
+mkdir -p "$data_dir" 2>/dev/null || true
 # Looked for first, so a start on a large directory that is already theirs writes nothing.
-if [ -n "$(find "$data_dir" \( ! -user "$PUID" -o ! -group "$PGID" \) -print -quit 2>/dev/null)" ]; then
+if [ ! -d "$data_dir" ] ||
+	[ -n "$(find "$data_dir" \( ! -user "$PUID" -o ! -group "$PGID" \) -print -quit 2>/dev/null)" ]; then
 	chown -hR "$PUID:$PGID" "$data_dir" 2>/dev/null ||
 		echo "ultrasonics: could not make $data_dir owned by PUID=$PUID and PGID=$PGID, so the server may be unable to write to it. Set PUID and PGID to its owner, or start the container with user: instead." >&2
 fi

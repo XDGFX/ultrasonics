@@ -8,9 +8,8 @@ test.each(["2.0.0", "2.0.0-beta.1", "10.20.30", "2.1.0-rc.2"])(
 	},
 );
 
-test("reads an unstamped build as the development version", () => {
-	expect(DEV_VERSION).toBe("0.0.0-dev");
-	expect(runningVersion({})).toBe(DEV_VERSION);
+test("reads an unstamped build as 0.0.0-dev, the Dockerfile's default too", () => {
+	expect(runningVersion({})).toBe("0.0.0-dev");
 });
 
 test.each(["", " ", "v2.0.0", "2.0", "2.0.0.1", "latest", "2.0.0-", "2.0.0 beta", "2.0.0\n"])(

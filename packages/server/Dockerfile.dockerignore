@@ -9,5 +9,6 @@
 **/dist
 **/*.test.ts
 **/test
+**/test-support.ts
 **/__snapshots__
 packages/*/scripts

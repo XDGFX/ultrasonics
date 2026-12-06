@@ -127,14 +127,7 @@ describe("settings", () => {
 	});
 });
 
-describe("the running version", () => {
-	test("is shown as the server reports it", async () => {
-		const { wrapper } = await mountApp("/settings", { version: "2.0.0-beta.1" });
-		expect(wrapper.get("[data-version]").text()).toBe("ultrasonics 2.0.0-beta.1");
-	});
-
-	test("is the development version when the fake is not told otherwise", async () => {
-		const { api } = await mountApp("/settings");
-		expect((await api.instance()).version).toBe("0.0.0-dev");
-	});
+test("the settings screen shows the version the server reports", async () => {
+	const { wrapper } = await mountApp("/settings", { version: "2.0.0-beta.1" });
+	expect(wrapper.get("[data-version]").text()).toBe("ultrasonics 2.0.0-beta.1");
 });

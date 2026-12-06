@@ -22,9 +22,12 @@ function answering(status: number) {
 }
 
 /** Runs the health check as the image's `HEALTHCHECK` does, and returns its exit code. */
-async function healthcheck(port: number | undefined): Promise<number> {
+async function healthcheck(
+	port: number | undefined,
+	env: Record<string, string> = {},
+): Promise<number> {
 	const check = Bun.spawn(["bun", join(import.meta.dir, "healthcheck.ts")], {
-		env: { ...process.env, PORT: String(port) },
+		env: { ...process.env, ...env, PORT: String(port) },
 		stdout: "ignore",
 		stderr: "ignore",
 	});
@@ -40,6 +43,17 @@ test.each([
 	expect(await healthcheck(port)).toBe(0);
 	expect(paths).toEqual(["/api/instance"]);
 });
+
+test.each(["HTTP_PROXY", "http_proxy"])(
+	"the container's %s, set for plugins to reach their services, is not asked for the server",
+	async (variable) => {
+		const { port: closed } = answering(200);
+		for (const server of servers.splice(0)) await server.stop(true);
+		const { port } = answering(200);
+
+		expect(await healthcheck(port, { [variable]: `http://127.0.0.1:${closed}` })).toBe(0);
+	},
+);
 
 test("a server answering 500 is unhealthy", async () => {
 	expect(await healthcheck(answering(500).port)).not.toBe(0);

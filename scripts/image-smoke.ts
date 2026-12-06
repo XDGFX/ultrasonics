@@ -48,7 +48,15 @@ function expectThat(condition: boolean, message: string): asserts condition {
 	if (!condition) throw new CheckFailed(message);
 }
 
+/** Set by a signal, so the check in flight fails at its next docker command and cleans up. */
+let interrupted = false;
+
 async function docker(...args: string[]) {
+	if (interrupted) throw new CheckFailed("interrupted");
+	return dockerUnchecked(args);
+}
+
+async function dockerUnchecked(args: string[]) {
 	const child = Bun.spawn(["docker", ...args], { stdout: "pipe", stderr: "pipe" });
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(child.stdout).text(),
@@ -294,6 +302,7 @@ async function v1Upgrade() {
 	const server = await start({ volume, env: CONFIGURED });
 	const report = await read(await server.get("/api/instance/v1-import"), V1ImportReport.nullable());
 	expectThat(report !== null, "the server booted on a v1 volume without importing it");
+	expectThat(report.imported + report.skipped > 0, "the import's report accounts for no applet");
 	expectThat((await v1DatabaseHash(volume)) === before, "the import changed the v1 database");
 }
 
@@ -311,6 +320,15 @@ async function otherUsers() {
 	const asRoot = await start({ volume: await dataVolume(), env: { ...CONFIGURED, PUID: "0" } });
 	const root = await asRoot.serverUser();
 	expectThat(root === "0", `with PUID=0 the server runs as user ${root}`);
+
+	const refused = await docker(
+		"run",
+		...runArguments(containerName(), { volume: await dataVolume(), env: { PUID: "me" } }),
+	);
+	expectThat(
+		refused.exitCode !== 0 && refused.stderr.split("\n").length === 1,
+		`PUID=me was not refused in one line: exit ${refused.exitCode}\n${refused.stderr}`,
+	);
 }
 
 async function stopping() {
@@ -331,9 +349,11 @@ async function theImageItself() {
 		`the image runs Bun ${bun}; package.json pins ${manifest.packageManager}`,
 	);
 
+	// What `docker images` shows. Under the containerd image store that counts the compressed layers
+	// as well as the unpacked ones, so it is never below the uncompressed size the budget is for.
 	const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 	const size = Number(await dockerOk("image", "inspect", "-f", "{{.Size}}", image));
-	console.log(`    ${megabytes(size)} uncompressed, of a ${megabytes(SIZE_BUDGET_BYTES)} budget`);
+	console.log(`    ${megabytes(size)}, of a ${megabytes(SIZE_BUDGET_BYTES)} budget`);
 	expectThat(size <= SIZE_BUDGET_BYTES, `the image is ${megabytes(size)}, over its budget`);
 
 	const find = (...expression: string[]) =>
@@ -357,9 +377,12 @@ async function theImageItself() {
 }
 
 async function cleanUp() {
-	if (containers.length > 0) await docker("rm", "-f", "-v", ...containers);
-	if (volumes.length > 0) await docker("volume", "rm", "-f", ...volumes);
-	rmSync(scratch, { recursive: true, force: true });
+	try {
+		if (containers.length > 0) await dockerUnchecked(["rm", "-f", "-v", ...containers]);
+		if (volumes.length > 0) await dockerUnchecked(["volume", "rm", "-f", ...volumes]);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
 }
 
 const checks: [name: string, check: () => Promise<void>][] = [
@@ -372,9 +395,8 @@ const checks: [name: string, check: () => Promise<void>][] = [
 ];
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-	process.on(signal, async () => {
-		await cleanUp();
-		process.exit(130);
+	process.on(signal, () => {
+		interrupted = true;
 	});
 }
 
