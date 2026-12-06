@@ -58,6 +58,15 @@ export interface RunAppletOptions {
 	events: RunEvents;
 	/** The clock, in epoch milliseconds. */
 	now?: () => number;
+	/** The id of the failed run this one retries, which the opening log names. */
+	retryOf?: string;
+	/**
+	 * Asked at most once, just before `end`, and only of a run worth retrying: it ended `failed`, a
+	 * stage threw or an output reported a playlist `failed`, and no stage failed for any other reason
+	 * (ADR-0037 §2). Answers the milliseconds until the caller will retry, or `undefined` when it
+	 * will not.
+	 */
+	retryAfter?: () => number | undefined;
 }
 
 /** What `runApplet` resolves to; `interrupted` is set by boot, never here. */
@@ -303,20 +312,26 @@ export async function runApplet(options: RunAppletOptions): Promise<RunOutcome> 
 		options.events.emit({ ...event, seq: ++seq, at: now() } as RunEvent);
 	const log = (level: LogLevel, text: string, source = "runner") =>
 		emit({ type: "log", level, source, text });
+	/** What went wrong, for the retry rule: a failure that may pass, and one that will not. */
+	const faults = { passing: false, lasting: false };
 	const run: Run = {
 		options,
 		executor: options.executor ?? new InProcessExecutor(),
 		deadlineMs,
 		emit,
 		log,
-		finishStage: (stage, counts, error) =>
+		finishStage: (stage, counts, error) => {
+			// Only `threw` can mean the network blinked; every other code needs a person, or as long again.
+			if (error?.code === "threw") faults.passing = true;
+			else if (error) faults.lasting = true;
 			emit({
 				type: "stage",
 				...where(stage),
 				state: "finished",
 				...counts,
 				...(error ? { error } : {}),
-			}),
+			});
+		},
 		warnedStripped: new Set(),
 		timedOut: false,
 	};
@@ -324,12 +339,23 @@ export async function runApplet(options: RunAppletOptions): Promise<RunOutcome> 
 		// After the fact, for an executor that does not enforce the deadline.
 		if (!run.timedOut && now() > deadlineMs)
 			log("warn", `The run went past its ${RUN_DEADLINE_MS / 60_000}-minute deadline`);
+		if (status === "failed" && faults.passing && !faults.lasting) {
+			const delayMs = options.retryAfter?.();
+			if (delayMs !== undefined) {
+				const minutes = Math.round(delayMs / 60_000);
+				log(
+					"info",
+					`Nothing was written and the failure may pass, so the applet will be retried once in ${minutes} minutes`,
+				);
+			}
+		}
 		emit({ type: "end", status });
 		return status;
 	};
 
 	log("info", `Applet ${applet.id} "${applet.name}"`);
 	log("info", `Triggered by ${options.trigger}`);
+	if (options.retryOf) log("info", `Retry of run ${options.retryOf}`);
 	for (const component of components) {
 		const plugins = applet.definition[component].map((slot) => slot.plugin);
 		log("info", `${component}: ${plugins.length ? plugins.join(", ") : "none"}`);
@@ -390,7 +416,10 @@ export async function runApplet(options: RunAppletOptions): Promise<RunOutcome> 
 			continue;
 		}
 		written ||= outcome.playlists.some((entry) => entry.status === "written");
-		problem ||= outcome.playlists.some((entry) => entry.status === "failed");
+		// A refused write, which ADR-0020 §3 has an output report rather than throw.
+		const refused = outcome.playlists.some((entry) => entry.status === "failed");
+		problem ||= refused;
+		faults.passing ||= refused;
 		emit({ ...result, outcome: { ok: true, playlists: outcome.playlists } });
 		run.finishStage(stage, received);
 	}

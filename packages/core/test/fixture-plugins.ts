@@ -169,13 +169,22 @@ export function fixturePlugins() {
 			name: "authed",
 			mode: ["playlists"],
 			auth: defineAuth({ service: "plex", flow: "token", fields: z.object({ token: z.string() }) }),
-			instanceSettings: { inputs: z.object({}) },
+			instanceSettings: { inputs: z.object({}), outputs: z.object({}) },
 			run: {
 				async inputs(ctx) {
 					calls.push("authed");
 					try {
 						const { token } = await ctx.auth.get();
 						return { playlists: [{ name: token, songs: [] }] };
+					} catch (error) {
+						throw new Error(`Could not reach Plex: ${String(error)}`);
+					}
+				},
+				async outputs(ctx) {
+					calls.push("authed");
+					try {
+						await ctx.auth.get();
+						return writtenAll(ctx.songs);
 					} catch (error) {
 						throw new Error(`Could not reach Plex: ${String(error)}`);
 					}

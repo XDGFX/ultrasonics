@@ -77,13 +77,16 @@ export function appletRoutes(deps: {
 			const listings: AppletListing[] = [];
 			for (const row of await store.applets.list()) {
 				const [lastRun] = await store.runs.listForApplet(row.id);
+				// Disabled stops the triggers, and a retry with them, so only an enabled applet lists one.
+				const retryAt = row.enabled ? runs.retryAt(row.id) : undefined;
 				listings.push({
 					...appletOf(row),
 					state: queue.state(row.id),
 					lastRun: lastRun
 						? { id: lastRun.id, status: lastRun.status, at: lastRun.startedAt }
 						: null,
-					nextRunAt: row.nextRunAt,
+					nextRunAt:
+						retryAt === undefined ? row.nextRunAt : Math.min(retryAt, row.nextRunAt ?? retryAt),
 				});
 			}
 			return c.json(listings);
