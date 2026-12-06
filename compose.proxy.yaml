@@ -9,7 +9,7 @@
 # Caddy with basic auth stands in for your proxy (Authelia, Authentik, …). It needs a user and a
 # bcrypt hash in a .env file beside this one, the hash single-quoted so its `$`s stay literal:
 #   PROXY_USER=me
-#   PROXY_PASSWORD_HASH='<the output of: docker run --rm caddy:2.10 caddy hash-password>'
+#   PROXY_PASSWORD_HASH='<the output of: docker run --rm -it caddy:2.10 caddy hash-password>'
 # It serves plain HTTP, so the password crosses your network unencrypted; give Caddy your domain in
 # place of `:80` and it serves HTTPS instead.
 services:
