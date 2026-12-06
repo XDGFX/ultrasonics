@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import {
 	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -11,7 +12,8 @@ import {
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type SongDictInput, toFileUri } from "@ultrasonics/plugin-sdk";
+import { type OutputResult, type SongDictInput, toFileUri } from "@ultrasonics/plugin-sdk";
+import { outputSettings } from "./output-settings.ts";
 import { lines, readInputs, writeOutputs } from "./test-support.ts";
 
 let root: string | undefined;
@@ -30,6 +32,17 @@ function folders(): { playlists: string; configDir: string } {
 	mkdirSync(configDir);
 	return { playlists, configDir };
 }
+
+/** Whether the temporary folder tells `a` from `A`, as Linux does and macOS by default doesn't. */
+const caseSensitive = (() => {
+	const probe = mkdtempSync(join(tmpdir(), "ultrasonics-case-"));
+	try {
+		writeFileSync(join(probe, "a"), "");
+		return !existsSync(join(probe, "A"));
+	} finally {
+		rmSync(probe, { recursive: true, force: true });
+	}
+})();
 
 const songs = (...playlists: SongDictInput["playlists"]): SongDictInput => ({
 	version: 1,
@@ -166,13 +179,98 @@ describe("what is written", () => {
 		expect(readFileSync(join(run, "Evening.m3u"), "utf8")).toBe("/music/old.mp3\n");
 	});
 
+	test("rewrites an existing file whose name differs only in case or Unicode form, under the name it has", async () => {
+		const { playlists, configDir } = folders();
+		const rewritten = ["Rock.M3U", "Jazz.m3u8", "Café.m3u8".normalize("NFD")];
+		const existing = [...rewritten, "Rock.m3u8"];
+		for (const file of existing) writeFileSync(join(playlists, file), "/music/old.mp3\n");
+
+		await writeOutputs(songs(located("Rock"), located("jazz"), located("Café".normalize("NFC"))), {
+			instance: { dir: playlists },
+			configDir,
+		});
+
+		expect(readdirSync(playlists).sort()).toEqual(existing.toSorted());
+		for (const file of rewritten) {
+			expect(readFileSync(join(playlists, file), "utf8")).toContain("/music/a.mp3");
+		}
+		expect(readFileSync(join(playlists, "Rock.m3u8"), "utf8")).toBe("/music/old.mp3\n");
+	});
+
+	test.skipIf(!caseSensitive)(
+		"skips a playlist that two existing files could be, and writes neither nor a third",
+		async () => {
+			const { playlists, configDir } = folders();
+			const existing = ["ROCK.m3u8", "rock.m3u8"];
+			for (const file of existing) writeFileSync(join(playlists, file), "/music/old.mp3\n");
+
+			const { result } = await writeOutputs(songs(located("Rock")), {
+				instance: { dir: playlists },
+				configDir,
+			});
+
+			expect(result.playlists).toEqual([
+				{ status: "skipped", playlist: 0, code: "ambiguous-target", message: expect.any(String) },
+			]);
+			expect(readdirSync(playlists).sort()).toEqual(existing);
+			for (const file of existing) {
+				expect(readFileSync(join(playlists, file), "utf8")).toBe("/music/old.mp3\n");
+			}
+		},
+	);
+
+	test.skipIf(!caseSensitive)(
+		"writes the file named exactly as the playlist, whatever else differs from it only in case",
+		async () => {
+			const { playlists, configDir } = folders();
+			const existing = ["ROCK.m3u8", "Rock.m3u8", "rock.m3u8"];
+			for (const file of existing) writeFileSync(join(playlists, file), "/music/old.mp3\n");
+
+			const { result } = await writeOutputs(songs(located("Rock")), {
+				instance: { dir: playlists },
+				configDir,
+			});
+
+			expect(result.playlists).toEqual([{ status: "written", playlist: 0, unmatched: [] }]);
+			expect(readFileSync(join(playlists, "Rock.m3u8"), "utf8")).toContain("/music/a.mp3");
+			for (const file of ["ROCK.m3u8", "rock.m3u8"]) {
+				expect(readFileSync(join(playlists, file), "utf8")).toBe("/music/old.mp3\n");
+			}
+		},
+	);
+
+	test("leaves a file that already holds the playlist alone, so the backup of what it replaced outlives identical runs", async () => {
+		const { playlists, configDir } = folders();
+		writeFileSync(join(playlists, "Gym.m3u8"), "/music/hand-edited.mp3\n");
+		const kept = Number(outputSettings.parse({ dir: playlists }).backups);
+		const results: OutputResult[] = [];
+		for (let run = 1; run <= kept + 1; run++) {
+			setSystemTime(new Date(Date.UTC(2026, 10, run)));
+			const { result } = await writeOutputs(songs(located("Gym")), {
+				instance: { dir: playlists },
+				configDir,
+				appletId: "a1",
+			});
+			results.push(result);
+		}
+
+		const backups = join(configDir, "backups", "a1");
+		expect(readdirSync(backups)).toEqual(["2026-11-01T00-00-00.000Z"]);
+		expect(readFileSync(join(backups, "2026-11-01T00-00-00.000Z", "Gym.m3u8"), "utf8")).toBe(
+			"/music/hand-edited.mp3\n",
+		);
+		expect(results.at(-1)).toEqual({
+			playlists: [{ status: "written", playlist: 0, unmatched: [] }],
+		});
+	});
+
 	test("keeps the newest runs' backups up to the setting, and none at 0", async () => {
 		const { playlists, configDir } = folders();
 		writeFileSync(join(playlists, "Evening.m3u8"), "/music/old.mp3\n");
 		const days = ["01", "02", "03", "04"];
 		for (const day of days) {
 			setSystemTime(new Date(`2026-11-${day}T00:00:00.000Z`));
-			await writeOutputs(songs(located("Evening")), {
+			await writeOutputs(songs(located("Evening", `/music/${day}.mp3`)), {
 				instance: { dir: playlists, backups: "3" },
 				configDir,
 				appletId: "a1",
@@ -192,11 +290,12 @@ describe("what is written", () => {
 });
 
 describe("when writing fails", () => {
-	test("reports a playlist it can't write as failed, and writes the next", async () => {
+	test("reports a read-only playlist file as failed and leaves it alone, and writes the next", async () => {
 		const { playlists, configDir } = folders();
-		mkdirSync(join(playlists, "Blocked.m3u8", "inside"), { recursive: true });
+		const locked = join(playlists, "Locked.m3u8");
+		writeFileSync(locked, "/music/kept-by-hand.mp3\n", { mode: 0o444 });
 
-		const { result } = await writeOutputs(songs(located("Blocked"), located("Fine")), {
+		const { result } = await writeOutputs(songs(located("Locked"), located("Fine")), {
 			instance: { dir: playlists },
 			configDir,
 		});
@@ -205,6 +304,8 @@ describe("when writing fails", () => {
 			{ status: "failed", playlist: 0, code: "write-error", message: expect.any(String) },
 			{ status: "written", playlist: 1, unmatched: [] },
 		]);
+		expect(readFileSync(locked, "utf8")).toBe("/music/kept-by-hand.mp3\n");
+		expect(readdirSync(configDir)).toEqual([]);
 	});
 
 	test("an interrupted write leaves the old file and no temporary one", async () => {
