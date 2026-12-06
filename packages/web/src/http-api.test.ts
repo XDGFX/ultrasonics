@@ -306,9 +306,10 @@ describe("the HTTP client against the real server", () => {
 			{ kind: "connect" },
 		]);
 		const port = new URL(origin).port;
-		expect(await api.services.redirectUri("spotify")).toBe(
-			`http://127.0.0.1:${port}/services/spotify`,
-		);
+		expect(await api.services.redirectUri("spotify")).toEqual({
+			redirectUri: `http://127.0.0.1:${port}/services/spotify`,
+			register: true,
+		});
 		expect((await api.services.clientForm("spotify")).properties).toHaveProperty("clientId");
 		const refused = await api.services.registerClient("spotify", { clientId: "short" });
 		expect(refused.ok).toBe(false);

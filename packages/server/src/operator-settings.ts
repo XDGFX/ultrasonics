@@ -12,12 +12,15 @@ import { replacesDismissal } from "./update-check.ts";
 
 /**
  * The form for the operator's own app on an OAuth service (ADR-0013 §7): a Zod object whose value
- * has a string `clientId`, with the service's own format rule and copy. A service may add fields.
+ * has a string `clientId`, with the service's own format rule and copy. A service may add fields;
+ * a `clientSecret` makes the client stored sealed (ADR-0040).
  */
-export type ClientForm = z.ZodObject & z.ZodType<{ clientId: string }>;
+export type ClientForm = z.ZodObject & z.ZodType<{ clientId: string; clientSecret?: string }>;
 
 /** What the operator registered: a client ID, and whatever else the service's form asks for. */
 export type OperatorClient = z.output<ClientForm>;
+
+const hasSecret = (form: ClientForm) => "clientSecret" in form.shape;
 
 const spotifyClientForm = z.object({
 	clientId: withMeta(
@@ -56,6 +59,34 @@ const tidalClientForm = withMeta(
 	},
 );
 
+// A Desktop app client, whose secret Google issues and the token requests carry (spec #259).
+const youtubeClientForm = z.object({
+	clientId: withMeta(
+		z
+			.string({ error: "Paste your client's ID" })
+			.trim()
+			.regex(
+				/^\S+\.apps\.googleusercontent\.com$/,
+				"A Google client ID ends .apps.googleusercontent.com",
+			),
+		{
+			title: "client id",
+			description:
+				"In Google Cloud, create a project with its audience set to Personal, enable YouTube Data API v3, then create an OAuth client of type Desktop app. Personal works only for the Google account that owns the project, and its connection doesn't expire. External in Testing works too, but Google ends the connection every seven days. By connecting you agree to YouTube's Terms of Service (youtube.com/t/terms). Google's privacy policy is at policies.google.com/privacy.",
+			placeholder: "….apps.googleusercontent.com",
+		},
+	),
+	clientSecret: withMeta(
+		z.string({ error: "Paste your client's secret" }).trim().min(1, "Paste your client's secret"),
+		{
+			title: "client secret",
+			description:
+				"Google shows this once, when you create the client. If you've lost it, add a new secret on the client's page.",
+			secret: true,
+		},
+	),
+});
+
 /**
  * The one table of client forms, a row for every service with OAuth endpoints (spec #265,
  * decision 3). The stored client is the row's parsed value, under `oauth-client:<service>`.
@@ -63,6 +94,7 @@ const tidalClientForm = withMeta(
 export const clientForms: Partial<Record<Service, ClientForm>> = {
 	spotify: spotifyClientForm,
 	tidal: tidalClientForm,
+	youtube: youtubeClientForm,
 };
 
 /** The service's client form; a service with endpoints and no row is a build bug. */
@@ -112,14 +144,21 @@ export function operatorSettings(db: OpenDatabase) {
 	const dismissedUpdate = async (): Promise<string | undefined> =>
 		UpdateDismissal.safeParse(await store.instanceSettings.get(UPDATE_DISMISSED_KEY)).data?.version;
 	return {
+		/** Throws `CredentialKeyMismatchError` for a sealed client when `ENCRYPTION_KEY` has changed. */
 		async client(service: Service): Promise<OperatorClient | undefined> {
 			const form = clientForms[service];
 			if (!form) return undefined;
-			return form.safeParse(await store.instanceSettings.get(clientKey(service))).data;
+			const { instanceSettings } = store;
+			const stored = hasSecret(form)
+				? await instanceSettings.getSealed(clientKey(service))
+				: await instanceSettings.get(clientKey(service));
+			return form.safeParse(stored).data;
 		},
 		async registerClient(service: Service, client: OperatorClient): Promise<void> {
-			const parsed = JsonObject.parse(clientFormFor(service).parse(client));
-			await store.instanceSettings.put(clientKey(service), parsed);
+			const form = clientFormFor(service);
+			const parsed = JsonObject.parse(form.parse(client));
+			if (hasSecret(form)) await store.instanceSettings.putSealed(clientKey(service), parsed);
+			else await store.instanceSettings.put(clientKey(service), parsed);
 		},
 		async exposure(): Promise<Exposure | undefined> {
 			return Exposure.safeParse(await store.instanceSettings.get(EXPOSURE_KEY)).data;

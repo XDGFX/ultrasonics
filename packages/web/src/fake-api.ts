@@ -77,12 +77,18 @@ export interface FakeSeed {
 	testFailures?: Partial<Record<Service, string>>;
 	/** `oauth2*` services whose operator has not registered an app. */
 	unregisteredClients?: Service[];
-	/** The redirect URI a service's provider chooses; the dev server's own origin when absent. */
+	/**
+	 * The redirect URI a service's provider chooses; when absent, the dev server's own origin, or its
+	 * loopback address for a service that redirects only there.
+	 */
 	redirectUris?: Partial<Record<Service, string>>;
 }
 
 /** A client ID the `oauth2-pkce` client form accepts: 32 hex characters, as Spotify's are. */
 export const EXAMPLE_CLIENT_ID = "0123456789abcdef0123456789abcdef";
+
+/** Shaped like the server's endpoint table: services that redirect to loopback, unregistered. */
+const loopbackOnly = new Set<Service>(["youtube"]);
 
 /** Shaped like the server's `clientForms`: one form per service, a client ID and its copy. */
 const clientForms: Partial<Record<Service, z.ZodObject>> = {
@@ -110,6 +116,27 @@ const clientForms: Partial<Record<Service, z.ZodObject>> = {
 				"Tidal's Developer Guidelines prohibit \"enabling the transfer of data to another service\" without Tidal's written approval, and its Developer Terms allow non-commercial use only. Syncing playlists between Tidal and another service is that transfer. The app you register is yours, and you accept Tidal's terms for it yourself. Read the guidelines first: developer.tidal.com/documentation/guidelines/guidelines-developer-guidelines",
 		},
 	),
+	// The server's YouTube form asks for Google's client secret too, drawn as a password input.
+	youtube: z.object({
+		clientId: withMeta(
+			z
+				.string({ error: "Paste your client's ID" })
+				.regex(
+					/^\S+\.apps\.googleusercontent\.com$/,
+					"A Google client ID ends .apps.googleusercontent.com",
+				),
+			{
+				title: "client id",
+				description:
+					"In Google Cloud, create a project with its audience set to Personal, enable YouTube Data API v3, then create an OAuth client of type Desktop app.",
+			},
+		),
+		clientSecret: withMeta(z.string({ error: "Paste your client's secret" }).trim().min(1), {
+			title: "client secret",
+			description: "Google shows this once, when you create the client.",
+			secret: true,
+		}),
+	}),
 };
 
 function clientFormOf(service: Service): z.ZodObject {
@@ -408,8 +435,14 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 					? [{ kind: "client", service }, { kind: "connect" }]
 					: [{ kind: "connect" }];
 			},
-			redirectUri: async (service) =>
-				seed.redirectUris?.[service] ?? `http://localhost:5173/services/${service}`,
+			redirectUri: async (service) => {
+				const register = !loopbackOnly.has(service);
+				const host = register ? "localhost" : "127.0.0.1";
+				return {
+					redirectUri: seed.redirectUris?.[service] ?? `http://${host}:5173/services/${service}`,
+					register,
+				};
+			},
 			clientForm: async (service) => formSchema(clientFormOf(service), { auth: true }),
 			registerClient: async (service, input) => {
 				const parsed = clientFormOf(service).safeParse(input);

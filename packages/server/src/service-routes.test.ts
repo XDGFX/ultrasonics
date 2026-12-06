@@ -224,27 +224,30 @@ describe("the operator's client and OAuth", () => {
 		}
 	});
 
-	test("an oauth2 flow with a client secret waits for a plugin that needs one", async () => {
-		const secretful = definePlugin({
-			...spotify,
-			name: "secretful",
-			auth: defineAuth({ service: "spotify", flow: "oauth2", scopes: [] }),
-		});
-		const { call } = await testApp({ registry: registryOf(secretful) });
-		for (const [method, path] of [
-			["GET", "requirements"],
-			["GET", "client-form"],
-			["POST", "begin"],
-			["POST", "complete"],
-		] as const) {
-			const response = await call(
-				method,
-				`/api/services/spotify/${path}`,
-				method === "GET" ? undefined : {},
-			);
-			expect({ path, status: response.status }).toEqual({ path, status: 501 });
-		}
-	});
+	test.each(["oauth2", "oauth2-pkce"] as const)(
+		"an %s flow on a service with no OAuth endpoints is not available",
+		async (flow) => {
+			const endpointless = definePlugin({
+				...spotify,
+				name: "endpointless",
+				auth: defineAuth({ service: "lastfm", flow, scopes: [] }),
+			});
+			const { call } = await testApp({ registry: registryOf(endpointless) });
+			for (const [method, path] of [
+				["GET", "requirements"],
+				["GET", "client-form"],
+				["POST", "begin"],
+				["POST", "complete"],
+			] as const) {
+				const response = await call(
+					method,
+					`/api/services/lastfm/${path}`,
+					method === "GET" ? undefined : {},
+				);
+				expect({ path, status: response.status }).toEqual({ path, status: 501 });
+			}
+		},
+	);
 });
 
 describe("complete: the declaring plugin's test", () => {

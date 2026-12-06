@@ -138,4 +138,18 @@ export const tidal: FakePlugin = {
 	instanceSettings: { inputs: z.object({}) },
 };
 
+/** An `oauth2` service: a client secret on its form, and a loopback redirect. Seeded on its own. */
+export const youtube: FakePlugin = {
+	name: "youtube",
+	description: "Reads playlists and liked videos from your YouTube account",
+	version: "1.0.0",
+	mode: ["playlists"],
+	auth: defineAuth({
+		service: "youtube",
+		flow: "oauth2",
+		scopes: ["https://www.googleapis.com/auth/youtube.readonly"],
+	}),
+	instanceSettings: { inputs: z.object({}) },
+};
+
 export const catalogue = [spotify, plex, deduplicate, playlistFolder];

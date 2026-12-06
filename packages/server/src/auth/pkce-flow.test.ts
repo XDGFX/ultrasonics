@@ -165,7 +165,10 @@ describe("the redirect URI", () => {
 			const response = await h.call("GET", "/api/services/spotify/redirect-uri", undefined, {
 				Host: host,
 			});
-			expect(await bodyOf(response, RedirectUri)).toEqual({ redirectUri: expected });
+			expect(await bodyOf(response, RedirectUri)).toEqual({
+				redirectUri: expected,
+				register: true,
+			});
 		});
 	}
 

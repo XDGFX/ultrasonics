@@ -12,20 +12,14 @@ import {
 	toFormSchema,
 	type ValidationIssue,
 } from "@ultrasonics/plugin-sdk";
-import type { ServiceStatus } from "../api.ts";
+import type { RedirectUri, ServiceStatus } from "../api.ts";
 import {
 	clientFormFor,
 	clientForms,
 	type OperatorClient,
 	type OperatorSettings,
 } from "../operator-settings.ts";
-import {
-	authFailure,
-	checkGrant,
-	noClientFailure,
-	type PkceFlow,
-	redirectUriFor,
-} from "./pkce-flow.ts";
+import { authFailure, checkGrant, noClientFailure, type PkceFlow } from "./pkce-flow.ts";
 
 /** A route asked a flow for something it doesn't have, such as a token service's redirect URI. */
 export class FlowMismatchError extends Error {
@@ -96,8 +90,9 @@ export class LocalAuthProvider implements AuthProvider {
 			}
 			case "none":
 				return [];
+			case "oauth2":
 			case "oauth2-pkce":
-				this.pkceOnly(spec);
+				this.requireEndpoints(spec);
 				return this.deps.clients.has(spec.service)
 					? [{ kind: "connect" }]
 					: [{ kind: "client", service: spec.service }, { kind: "connect" }];
@@ -110,8 +105,8 @@ export class LocalAuthProvider implements AuthProvider {
 		if (spec.flow === "none") return {};
 		const { accountId, store, clients, pkce } = this.deps;
 		if (isOAuth(spec)) {
-			this.pkceOnly(spec);
-			return pkce.resolve(accountId, spec, store, clients.get(spec.service)?.clientId);
+			this.requireEndpoints(spec);
+			return pkce.resolve(accountId, spec, store, clients.get(spec.service));
 		}
 		const grant = await store.credentials.get(spec.service);
 		if (!grant) {
@@ -133,7 +128,7 @@ export class LocalAuthProvider implements AuthProvider {
 
 	async begin(spec: AuthSpec): Promise<AuthChallenge> {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
-		this.pkceOnly(spec);
+		this.requireEndpoints(spec);
 		const { accountId, clients, pkce, origin } = this.deps;
 		const client = clients.get(spec.service);
 		if (!client) {
@@ -141,32 +136,35 @@ export class LocalAuthProvider implements AuthProvider {
 			throw new AuthFailureError(spec.service, code, message);
 		}
 		if (origin === undefined) throw new Error("begin() needs the wizard's origin");
-		return pkce.begin(accountId, spec, client.clientId, this.redirectUri(spec, origin));
+		return pkce.begin(accountId, spec, client, this.redirectUri(spec, origin).redirectUri);
 	}
 
 	async complete(spec: AuthSpec, callback: unknown): Promise<void> {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
-		this.pkceOnly(spec);
+		this.requireEndpoints(spec);
 		const { accountId, store, pkce } = this.deps;
 		await pkce.complete(accountId, spec, store, callback);
 	}
 
-	/** Where the service sends the user back, under its redirect URI rule (spec #136, decision 1). */
-	redirectUri(spec: AuthSpec, origin: string): string {
+	/**
+	 * Where the service sends the user back, under its redirect URI rule (spec #136, decision 1), and
+	 * whether the operator registers it with their app (spec #259, decision 3).
+	 */
+	redirectUri(spec: AuthSpec, origin: string): RedirectUri {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
-		return redirectUriFor(spec.service, origin);
+		return this.deps.pkce.redirect(spec.service, origin);
 	}
 
 	/** The service's form for the operator's own app, from `clientForms`. */
 	clientForm(spec: AuthSpec): JSONSchema {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
-		this.pkceOnly(spec);
+		this.requireEndpoints(spec);
 		return CLIENT_FORMS.get(spec.service) ?? formOf(clientFormFor(spec.service));
 	}
 
 	async registerClient(spec: AuthSpec, input: unknown): Promise<ValidationIssue[]> {
 		if (!isOAuth(spec)) throw this.notOAuth(spec);
-		this.pkceOnly(spec);
+		this.requireEndpoints(spec);
 		const parsed = clientFormFor(spec.service).safeParse(input);
 		if (!parsed.success) return issuesOf(parsed.error);
 		await this.deps.operator.registerClient(spec.service, parsed.data);
@@ -188,9 +186,9 @@ export class LocalAuthProvider implements AuthProvider {
 			: { kind: "failed", failure: authFailure(spec.service, "reconnect", checked.reason) };
 	}
 
-	/** `oauth2` with a client secret waits for a plugin that needs it (spec #136, decision 2). */
-	private pkceOnly(spec: AuthSpec): void {
-		if (spec.flow !== "oauth2-pkce" || !this.deps.pkce.supports(spec.service)) {
+	/** Throws `NotYetAvailableError` unless the spec is OAuth on a service in the endpoint table. */
+	private requireEndpoints(spec: AuthSpec): void {
+		if (!isOAuth(spec) || !this.deps.pkce.supports(spec.service)) {
 			throw this.oauthNotYet(spec);
 		}
 	}

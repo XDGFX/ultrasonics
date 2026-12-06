@@ -146,9 +146,7 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 		})
 		.get("/:service/redirect-uri", pathParams(ServiceParams), async (c) => {
 			const { spec, provider } = await bound(c.req.valid("param").service, c.var.session.accountId);
-			return c.json({
-				redirectUri: provider.redirectUri(spec, requestOrigin(c)),
-			} satisfies RedirectUri);
+			return c.json(provider.redirectUri(spec, requestOrigin(c)) satisfies RedirectUri);
 		})
 		.get("/:service/client-form", pathParams(ServiceParams), async (c) => {
 			const { spec, provider } = await bound(c.req.valid("param").service, c.var.session.accountId);
