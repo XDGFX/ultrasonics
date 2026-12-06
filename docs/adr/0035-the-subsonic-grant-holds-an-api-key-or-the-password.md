@@ -1,6 +1,6 @@
 # ADR-0035 — The Subsonic grant holds an API key or the password itself
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-07)
 **Date:** 2026-12-06
 **Refines:** ADR-0013 (a grant's shape is the declared fields of its flow)
 **Spec:** [Spec: the Subsonic plugin](https://github.com/XDGFX/ultrasonics/issues/256), decisions 2,

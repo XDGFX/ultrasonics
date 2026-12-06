@@ -1,6 +1,6 @@
 # ADR-0037 — A failed run is retried once
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-07)
 **Date:** 2026-12-06
 **Amends:** ADR-0018 §4 ("No automatic retries in Phase 1")
 **Builds on:** ADR-0011 §4 (queue depth one), ADR-0020 §3 and §5 (an output reports a refused write;

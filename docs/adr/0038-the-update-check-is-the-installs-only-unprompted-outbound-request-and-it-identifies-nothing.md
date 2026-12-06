@@ -1,6 +1,6 @@
 # ADR-0038 — The update check is the install's only unprompted outbound request, and it identifies nothing
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-07)
 **Date:** 2026-12-06
 **Builds on:** ADR-0015 §1 and §2 (no silent defaults for a security setting; `oauth` is the hosted
 tier's source), ADR-0033 (betas before 2.0.0)

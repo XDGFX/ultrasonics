@@ -1,6 +1,6 @@
 # ADR-0034 — The matcher exports the core title
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-07)
 **Date:** 2026-12-06
 **Refines:** ADR-0029 and ADR-0032 (which limited the matcher's exports to `match`, `bestMatch`, `MatchIndex` and `lengthVetoMs`)
 **Ticket:** [Local music database: a file whose title tag carries a decoration is never offered to the matcher](https://github.com/XDGFX/ultrasonics/issues/248)

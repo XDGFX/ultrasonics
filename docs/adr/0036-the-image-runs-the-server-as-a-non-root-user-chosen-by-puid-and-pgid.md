@@ -1,6 +1,6 @@
 # ADR-0036 — The image runs the server as a non-root user chosen by `PUID` and `PGID`
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-07)
 **Date:** 2026-12-06
 **Refines:** ADR-0017 (v1 users upgrade by changing their Docker image tag)
 **Spec:** [Spec: the release image and its tags](https://github.com/XDGFX/ultrasonics/issues/276)
