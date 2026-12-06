@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { AuthRequirement, defineAuth, definePlugin } from "@ultrasonics/plugin-sdk";
+import {
+	AuthChallenge,
+	AuthRequirement,
+	defineAuth,
+	definePlugin,
+	type Plugin,
+	type TestResult,
+} from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
+import { type FakeAccounts, startFakeAccounts } from "../test/fake-spotify-accounts.ts";
 import {
 	GOOD_TOKEN,
 	plex,
@@ -11,7 +19,8 @@ import {
 	spotify,
 	THROWING_TOKEN,
 } from "../test/fixture-plugins.ts";
-import { ConfigureResult, ErrorBody, IssuesBody, ServiceStatus } from "./api.ts";
+import { ConfigureResult, ConnectOutcome, ErrorBody, IssuesBody, ServiceStatus } from "./api.ts";
+import { PkceFlow } from "./auth/pkce-flow.ts";
 import { bodyOf, useTestApp } from "./test-support.ts";
 
 const testApp = useTestApp();
@@ -235,5 +244,139 @@ describe("the operator's client and OAuth", () => {
 			);
 			expect({ path, status: response.status }).toEqual({ path, status: 501 });
 		}
+	});
+});
+
+describe("complete: the declaring plugin's test", () => {
+	const CLIENT_ID = "0123456789abcdef0123456789abcdef";
+	/** What the fixture's test answers to a 403, as the real Spotify plugin's does (#325). */
+	const NOT_ON_USER_LIST = "This Spotify account isn't on your app's user list.";
+
+	let accounts: FakeAccounts | undefined;
+	afterEach(async () => {
+		await accounts?.stop();
+		accounts = undefined;
+	});
+
+	/** `spotify` with a `test()` that asks the fake's `/me` with the token it was handed. */
+	const asksMe = (apiBase: string) =>
+		definePlugin({
+			...spotify,
+			async test(ctx): Promise<TestResult> {
+				const { accessToken } = await ctx.auth.get();
+				const me = await fetch(`${apiBase}/me`, {
+					headers: { Authorization: `Bearer ${accessToken}` },
+				});
+				if (me.status === 403)
+					return { ok: false, code: "misconfigured", message: NOT_ON_USER_LIST };
+				return me.ok
+					? { ok: true }
+					: { ok: false, code: "invalid-credentials", message: `Spotify answered ${me.status}` };
+			},
+		});
+
+	async function connecting(options: { plugin?: Plugin; connectTestTimeoutMs?: number } = {}) {
+		accounts = startFakeAccounts();
+		const fake = accounts;
+		const app = await testApp({
+			pkce: new PkceFlow({ endpoints: fake.endpoints }),
+			registry: registryOf(options.plugin ?? asksMe(fake.apiBase)),
+			...(options.connectTestTimeoutMs === undefined
+				? {}
+				: { connectTestTimeoutMs: options.connectTestTimeoutMs }),
+		});
+		await app.call("PUT", "/api/services/spotify/client", { clientId: CLIENT_ID });
+		return {
+			...app,
+			fake,
+			async connect() {
+				const { authoriseUrl } = await bodyOf(
+					await app.call("POST", "/api/services/spotify/begin", {}),
+					AuthChallenge,
+				);
+				const returned = await fake.consent(authoriseUrl);
+				const response = await app.call("POST", "/api/services/spotify/complete", returned);
+				expect(response.status).toBe(200);
+				return bodyOf(response, ConnectOutcome);
+			},
+			stored: () => app.db.storeFor(app.mine).credentials.get("spotify"),
+		};
+	}
+
+	test("a passed test connects with the grant it was handed", async () => {
+		const h = await connecting();
+		expect(await h.connect()).toEqual({ kind: "connected" });
+		expect(await statusOf(h.call, "spotify")).toEqual({ kind: "connected" });
+	});
+
+	test("a failed test stores nothing, and the outcome carries the plugin's message", async () => {
+		const h = await connecting();
+		h.fake.me = "unlisted";
+		expect(await h.connect()).toEqual({ kind: "failed", message: NOT_ON_USER_LIST });
+		expect(await h.stored()).toBeUndefined();
+		expect(await statusOf(h.call, "spotify")).toEqual({ kind: "not-connected" });
+	});
+
+	test("a failed reconnect keeps the earlier grant", async () => {
+		const h = await connecting();
+		await h.connect();
+		const earlier = await h.stored();
+		h.fake.me = "unlisted";
+		expect(await h.connect()).toEqual({ kind: "failed", message: NOT_ON_USER_LIST });
+		expect(await h.stored()).toEqual(earlier);
+	});
+
+	test.each([
+		["nothing", undefined],
+		["an earlier grant", "earlier"],
+	])("a refusal leaves a grant written while the test ran, over %s", async (_, earlier) => {
+		const grantOf = (token: string) => ({
+			accessToken: token,
+			refreshToken: token,
+			scope: "playlist-read-private",
+			clientId: CLIENT_ID,
+		});
+		let meanwhile = async () => {};
+		const h = await connecting({
+			plugin: definePlugin({
+				...spotify,
+				async test(): Promise<TestResult> {
+					await meanwhile();
+					return { ok: false, code: "misconfigured", message: NOT_ON_USER_LIST };
+				},
+			}),
+		});
+		const grants = h.db.storeFor(h.mine).credentials;
+		if (earlier) await grants.put("spotify", grantOf(earlier), null);
+		meanwhile = () => grants.put("spotify", grantOf("later"), null);
+		expect(await h.connect()).toEqual({ kind: "failed", message: NOT_ON_USER_LIST });
+		expect((await h.stored())?.document).toEqual(grantOf("later"));
+	});
+
+	test("a grant too narrow to hand to the test is a failed outcome, and stores nothing", async () => {
+		const h = await connecting();
+		h.fake.grantScope = "";
+		expect((await h.connect()).kind).toBe("failed");
+		expect(await h.stored()).toBeUndefined();
+	});
+
+	test("a test() that throws is a failed outcome, not a 500, and stores nothing", async () => {
+		const h = await connecting({
+			plugin: definePlugin({
+				...spotify,
+				async test(): Promise<TestResult> {
+					throw new Error("the fixture's test is broken");
+				},
+			}),
+		});
+		expect((await h.connect()).kind).toBe("failed");
+		expect(await h.stored()).toBeUndefined();
+	});
+
+	test("a test() that doesn't answer in time is a failed outcome, and stores nothing", async () => {
+		const h = await connecting({ connectTestTimeoutMs: 50 });
+		h.fake.me = "silent";
+		expect((await h.connect()).kind).toBe("failed");
+		expect(await h.stored()).toBeUndefined();
 	});
 });

@@ -123,15 +123,17 @@ A stage that fails with `not-connected:` means the service was never connected: 
 
 ## spotify answers 403
 
-Spotify connected, but a run's Spotify stage fails with a message such as:
+Spotify's wizard says:
 
 ```
-Spotify answered GET /me with HTTP 403
+✗ couldn't connect: This Spotify account isn't on your app's user list. Development mode allows five users, added under User Management.
 ```
 
-or the run's log says a playlist was skipped because `Spotify answered HTTP 403`.
+The Spotify account you approved with isn't on your app's list of users, so ultrasonics didn't keep the connection. Add it under **User Management** in the app's settings on Spotify's dashboard, then connect again.
 
-The first usually means the Spotify account you approved with isn't on your app's list of users. Add it under **User Management** in the app's settings on Spotify's dashboard. The second means you can't read that playlist: Spotify only lets your app read playlists you own or collaborate on. See [development mode](/plugins/spotify#development-mode).
+Spotify connected earlier, but a run's Spotify stage fails with `Spotify answered GET /me with HTTP 403`, or the run's log says a playlist was skipped because `Spotify answered HTTP 403`.
+
+The first means the account was taken off the app's user list after it connected: add it back. The second means you can't read that playlist: Spotify only lets your app read playlists you own or collaborate on. See [development mode](/plugins/spotify#development-mode).
 
 ## songs are unmatched
 

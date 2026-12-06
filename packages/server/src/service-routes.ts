@@ -1,6 +1,7 @@
 import type { OpenDatabase } from "@ultrasonics/db";
-import { issuesOf, type Service, type TestResult } from "@ultrasonics/plugin-sdk";
+import { isAuthFailure, issuesOf, type Service, type TestResult } from "@ultrasonics/plugin-sdk";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import {
 	type ConfigureResult,
 	type ConnectOutcome,
@@ -27,11 +28,17 @@ export interface ServiceRouteDeps {
 	dataDir: string;
 	logger: Logger;
 	pkce: PkceFlow;
+	/** How long the test after an OAuth connect may take; {@link CONNECT_TEST_TIMEOUT_MS} when absent. */
+	connectTestTimeoutMs?: number;
 }
+
+/** The wizard waits on the test after an OAuth connect, so it gets an answer by then (#325). */
+export const CONNECT_TEST_TIMEOUT_MS = 30_000;
 
 /** Service auth: status, requirements, the operator's client, token test-and-save, and OAuth. */
 export function serviceRoutes(deps: ServiceRouteDeps) {
 	const { db, catalogue, dataDir, logger, pkce } = deps;
+	const connectTestTimeoutMs = deps.connectTestTimeoutMs ?? CONNECT_TEST_TIMEOUT_MS;
 	const operator = operatorSettings(db);
 	const providerFor = (accountId: string, origin?: string) =>
 		createLocalAuthProvider({
@@ -52,12 +59,13 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 
 	/**
 	 * Runs the first declaring plugin's `test()` with the candidate credentials, before anything is
-	 * stored (spec #134, decision 3). A throw means the plugin is broken: a `500` naming it.
+	 * stored (spec #134, decision 3). A throw from the test means the plugin is broken: a `500` naming
+	 * it. The candidate is asked for only when there is a test to run, and may reject on its own.
 	 */
 	const testCandidate = async (
 		accountId: string,
 		service: CatalogueService,
-		candidate: unknown,
+		candidate: () => Promise<unknown>,
 	): Promise<TestResult | undefined> => {
 		const tester = service.usedBy
 			.map((name) => catalogue.plugins.get(name))
@@ -73,13 +81,49 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 					.join("; ")}`,
 			};
 		}
+		const credentials = await candidate();
 		return runPluginTest(
 			{ dataDir, logger },
 			accountId,
 			tester,
 			persistent.data,
-			async () => candidate,
+			async () => credentials,
 		);
+	};
+
+	/**
+	 * Why the declaring plugin's test refused a grant just completed, or `undefined` when it passed
+	 * or there is no test. A test that throws, or is still running at the timeout, refuses it too, so
+	 * the wizard always gets an answer, as does a grant the provider won't hand out.
+	 */
+	const connectTestFailure = async (
+		accountId: string,
+		service: CatalogueService,
+		credentials: () => Promise<unknown>,
+	): Promise<string | undefined> => {
+		const timedOut = Promise.withResolvers<string>();
+		const timer = setTimeout(() => {
+			logger.warn(
+				`The ${service.spec.service} connection test ran past ${connectTestTimeoutMs} ms`,
+			);
+			timedOut.resolve(
+				`The ${service.spec.service} connection test didn't finish within ${connectTestTimeoutMs / 1000} seconds; connect again`,
+			);
+		}, connectTestTimeoutMs);
+		try {
+			return await Promise.race([
+				testCandidate(accountId, service, credentials).then((tested) =>
+					tested && !tested.ok ? tested.message : undefined,
+				),
+				timedOut.promise,
+			]);
+		} catch (error) {
+			// A broken plugin, which runPluginTest has logged, or a grant the provider won't hand out.
+			if (error instanceof HTTPException || isAuthFailure(error)) return error.message;
+			throw error;
+		} finally {
+			clearTimeout(timer);
+		}
 	};
 
 	return new Hono<AppEnv>()
@@ -127,7 +171,7 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 				const invalid: ConfigureResult = { kind: "invalid", issues: issuesOf(parsed.error) };
 				return c.json(invalid, 422);
 			}
-			const tested = await testCandidate(accountId, declared, parsed.data);
+			const tested = await testCandidate(accountId, declared, async () => parsed.data);
 			if (tested && !tested.ok) {
 				const failed: ConfigureResult = { kind: "test-failed", message: tested.message };
 				return c.json(failed);
@@ -143,13 +187,38 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 			return c.json(await provider.begin(spec));
 		})
 		.post("/:service/complete", pathParams(ServiceParams), jsonBody(OAuthCallback), async (c) => {
-			const { spec, provider } = await bound(c.req.valid("param").service, c.var.session.accountId);
+			const { accountId } = c.var.session;
+			const { provider, ...declared } = await bound(c.req.valid("param").service, accountId);
+			const { spec } = declared;
+			const grants = db.storeFor(accountId).credentials;
+			const earlier = await grants.get(spec.service);
 			try {
 				await provider.complete(spec, c.req.valid("json"));
 			} catch (error) {
 				if (!(error instanceof ConnectRefusedError)) throw error;
 				return c.json({ kind: "failed", message: error.message } satisfies ConnectOutcome);
 			}
-			return c.json({ kind: "connected" } satisfies ConnectOutcome);
+			// `complete` has stored the grant, so a refusal puts back what was there before, as a failed
+			// token test stores nothing, unless a later connect or refresh has replaced it since.
+			const completed = await grants.get(spec.service);
+			const restore = async () => {
+				if (!completed) return;
+				if (earlier) {
+					await grants.putIfUnchanged(spec.service, completed, earlier.document, earlier.expiresAt);
+					return;
+				}
+				const current = await grants.get(spec.service);
+				if (current && Bun.deepEquals(current, completed, true)) await grants.remove(spec.service);
+			};
+			let failure: string | undefined;
+			try {
+				failure = await connectTestFailure(accountId, declared, () => provider.resolve(spec));
+			} catch (error) {
+				await restore();
+				throw error;
+			}
+			if (failure === undefined) return c.json({ kind: "connected" } satisfies ConnectOutcome);
+			await restore();
+			return c.json({ kind: "failed", message: failure } satisfies ConnectOutcome);
 		});
 }
