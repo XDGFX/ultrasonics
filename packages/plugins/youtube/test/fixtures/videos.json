@@ -1,7 +1,7 @@
 {
 	"kind": "youtube#videoListResponse",
 	"etag": "v1D3oSL1stR3sp0ns3eTaG000AA",
-	"pageInfo": { "totalResults": 13, "resultsPerPage": 13 },
+	"pageInfo": { "totalResults": 21, "resultsPerPage": 21 },
 	"items": [
 		{
 			"kind": "youtube#video",
@@ -345,6 +345,181 @@
 			},
 			"contentDetails": {
 				"duration": "PT5M10S",
+				"dimension": "2d",
+				"definition": "hd",
+				"caption": "false",
+				"licensedContent": true,
+				"contentRating": {},
+				"projection": "rectangular"
+			}
+		},
+		{
+			"kind": "youtube#video",
+			"etag": "mV7mV7mV7mV7mV7mV7mV7mV7mV7",
+			"id": "MusicVid007",
+			"snippet": {
+				"publishedAt": "2009-10-02T00:00:00Z",
+				"channelId": "UCMusicVid007xxxxxxxxxx",
+				"title": "Daft Punk - Digital Love (Official Video)",
+				"description": "Official video for Digital Love",
+				"thumbnails": {},
+				"channelTitle": "Daft Punk",
+				"categoryId": "10",
+				"liveBroadcastContent": "none",
+				"localized": { "title": "Daft Punk - Digital Love (Official Video)", "description": "" }
+			},
+			"contentDetails": {
+				"duration": "PT5M1S",
+				"dimension": "2d",
+				"definition": "hd",
+				"caption": "false",
+				"licensedContent": true,
+				"contentRating": {},
+				"projection": "rectangular"
+			}
+		},
+		{
+			"kind": "youtube#video",
+			"etag": "mV8mV8mV8mV8mV8mV8mV8mV8mV8",
+			"id": "MusicVid008",
+			"snippet": {
+				"publishedAt": "2009-10-02T00:00:00Z",
+				"channelId": "UCMusicVid007xxxxxxxxxx",
+				"title": "Daft Punk - One More Time (Official Video)",
+				"description": "Official video for One More Time",
+				"thumbnails": {},
+				"channelTitle": "Daft Punk",
+				"categoryId": "10",
+				"liveBroadcastContent": "none",
+				"localized": { "title": "Daft Punk - One More Time (Official Video)", "description": "" }
+			},
+			"contentDetails": {
+				"duration": "PT5M21S",
+				"dimension": "2d",
+				"definition": "hd",
+				"caption": "false",
+				"licensedContent": true,
+				"contentRating": {},
+				"projection": "rectangular"
+			}
+		},
+		{
+			"kind": "youtube#video",
+			"etag": "lV1lV1lV1lV1lV1lV1lV1lV1lV1",
+			"id": "LiveVer0001",
+			"snippet": {
+				"publishedAt": "2007-06-14T00:00:00Z",
+				"channelId": "UCLiveVer0001xxxxxxxxxx",
+				"title": "Daft Punk - Around the World (Live)",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "Daft Punk",
+				"categoryId": "10",
+				"liveBroadcastContent": "none",
+				"localized": { "title": "Daft Punk - Around the World (Live)", "description": "" }
+			},
+			"contentDetails": {
+				"duration": "PT7M15S",
+				"dimension": "2d",
+				"definition": "hd",
+				"caption": "false",
+				"licensedContent": true,
+				"contentRating": {},
+				"projection": "rectangular"
+			}
+		},
+		{
+			"kind": "youtube#video",
+			"etag": "cV1cV1cV1cV1cV1cV1cV1cV1cV1",
+			"id": "CoverVer001",
+			"snippet": {
+				"publishedAt": "2020-03-01T00:00:00Z",
+				"channelId": "UCCoverVer001xxxxxxxxxx",
+				"title": "Daft Punk - Around the World (Piano Cover)",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "Keys Busker",
+				"categoryId": "10",
+				"liveBroadcastContent": "none",
+				"localized": { "title": "Daft Punk - Around the World (Piano Cover)", "description": "" }
+			},
+			"contentDetails": {
+				"duration": "PT7M5S",
+				"dimension": "2d",
+				"definition": "hd",
+				"caption": "false",
+				"licensedContent": true,
+				"contentRating": {},
+				"projection": "rectangular"
+			}
+		},
+		{
+			"kind": "youtube#video",
+			"etag": "oV1oV1oV1oV1oV1oV1oV1oV1oV1",
+			"id": "LoopVer0001",
+			"snippet": {
+				"publishedAt": "2019-05-05T00:00:00Z",
+				"channelId": "UCLoopVer0001xxxxxxxxxx",
+				"title": "Daft Punk - Around the World [10 Hours]",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "Loop Station",
+				"categoryId": "10",
+				"liveBroadcastContent": "none",
+				"localized": { "title": "Daft Punk - Around the World [10 Hours]", "description": "" }
+			},
+			"contentDetails": {
+				"duration": "PT10H",
+				"dimension": "2d",
+				"definition": "hd",
+				"caption": "false",
+				"licensedContent": true,
+				"contentRating": {},
+				"projection": "rectangular"
+			}
+		},
+		{
+			"kind": "youtube#video",
+			"etag": "mV9mV9mV9mV9mV9mV9mV9mV9mV9",
+			"id": "MusicVid009",
+			"snippet": {
+				"publishedAt": "2017-01-13T00:00:00Z",
+				"channelId": "UCMusicVid009xxxxxxxxxx",
+				"title": "Bonobo - Cirrus",
+				"description": "",
+				"thumbnails": {},
+				"channelTitle": "Bonobo",
+				"categoryId": "10",
+				"liveBroadcastContent": "none",
+				"localized": { "title": "Bonobo - Cirrus", "description": "" }
+			},
+			"contentDetails": {
+				"duration": "PT5M48S",
+				"dimension": "2d",
+				"definition": "hd",
+				"caption": "false",
+				"licensedContent": true,
+				"contentRating": {},
+				"projection": "rectangular"
+			}
+		},
+		{
+			"kind": "youtube#video",
+			"etag": "aT5aT5aT5aT5aT5aT5aT5aT5aT5",
+			"id": "ArtTrack005",
+			"snippet": {
+				"publishedAt": "2017-01-13T00:00:00Z",
+				"channelId": "UCArtTrack005xxxxxxxxxx",
+				"title": "Cirrus",
+				"description": "Auto-generated by YouTube.",
+				"thumbnails": {},
+				"channelTitle": "Bonobo - Topic",
+				"categoryId": "10",
+				"liveBroadcastContent": "none",
+				"localized": { "title": "Cirrus", "description": "" }
+			},
+			"contentDetails": {
+				"duration": "PT5M48S",
 				"dimension": "2d",
 				"definition": "hd",
 				"caption": "false",

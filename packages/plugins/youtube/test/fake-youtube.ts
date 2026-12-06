@@ -49,13 +49,20 @@ export interface RecordedRequest {
 }
 
 /**
- * What the fake's project has left of the day: `units` for every call but search, at Google's
- * costs. A call that would pass it answers `403 quotaExceeded` and spends nothing. A test raises
- * it again to start the next Pacific day.
+ * What the fake's project has left of the day: `searches` for `search.list`, and `units` for every
+ * other call at Google's costs. A call that would pass its bucket answers `403 quotaExceeded` and
+ * spends nothing. A test raises them again to start the next Pacific day.
  */
 export interface FakeQuota {
+	searches: number;
 	units: number;
 }
+
+/** The most results one `search.list` call gives. */
+export const maxSearchResults = 50;
+
+/** A query's words as the fake's search compares them: lower-cased letters and digits. */
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** Answers one request, or `undefined` to fall through to the fixtures. */
 export type Route = (request: RecordedRequest) => Response | undefined;
@@ -164,6 +171,11 @@ function bulk() {
 /** Google's cost of a call that isn't a search: 50 for a write, 1 for a read. */
 const unitsFor = (request: RecordedRequest) => (request.method === "GET" ? 1 : 50);
 
+interface SearchableVideo {
+	id: string;
+	snippet: { title: string; channelTitle: string };
+}
+
 interface Item {
 	id: string;
 	contentDetails: { videoId: string };
@@ -245,6 +257,34 @@ function library(pageSize: number) {
 		return googleError("playlistNotFound");
 	};
 
+	/**
+	 * `search.list` over the fake's videos: those whose title and channel hold every word of `q`,
+	 * in catalogue order, as `searchResult`s, which carry no length.
+	 */
+	const search = (query: URLSearchParams): Response => {
+		const asked = Number(query.get("maxResults") ?? 5);
+		if (query.get("type") !== "video" || !(asked >= 0 && asked <= maxSearchResults)) {
+			return googleError("tooManyIds");
+		}
+		const wanted = words(query.get("q") ?? "");
+		const found = (videos as SearchableVideo[]).filter((video) => {
+			const held = new Set(words(`${video.snippet.title} ${video.snippet.channelTitle}`));
+			return wanted.length > 0 && wanted.every((word) => held.has(word));
+		});
+		return Response.json({
+			kind: "youtube#searchListResponse",
+			etag: "fakeEtag",
+			regionCode: "GB",
+			pageInfo: { totalResults: found.length, resultsPerPage: asked },
+			items: found.slice(0, asked).map((video) => ({
+				kind: "youtube#searchResult",
+				etag: "fakeEtag",
+				id: { kind: "youtube#video", videoId: video.id },
+				snippet: { title: video.snippet.title, channelTitle: video.snippet.channelTitle },
+			})),
+		});
+	};
+
 	const answer = (request: RecordedRequest): Response => {
 		const { path, query } = request;
 		if (request.method !== "GET") return write(request);
@@ -268,6 +308,7 @@ function library(pageSize: number) {
 			if (!held) return googleError("playlistNotFound");
 			return page(held, query, pageSize, "youtube#playlistItemListResponse");
 		}
+		if (path === "/search") return search(query);
 		if (path === "/videos") {
 			const ids = (query.get("id") ?? "").split(",");
 			if (ids.length > maxResults) return googleError("tooManyIds");
@@ -302,7 +343,7 @@ function library(pageSize: number) {
  */
 export function startFakeYouTube(routes: Route[] = [], pageSize = maxResults): FakeYouTube {
 	const requests: RecordedRequest[] = [];
-	const quota: FakeQuota = { units: Number.POSITIVE_INFINITY };
+	const quota: FakeQuota = { searches: Number.POSITIVE_INFINITY, units: Number.POSITIVE_INFINITY };
 	const { answer, ...state } = library(pageSize);
 	const server = Bun.serve({
 		port: 0,
@@ -325,6 +366,11 @@ export function startFakeYouTube(routes: Route[] = [], pageSize = maxResults): F
 			}
 			if (raw.headers.get("Authorization") !== `Bearer ${fakeToken}`) {
 				return googleError("authError");
+			}
+			if (request.path === "/search") {
+				if (quota.searches < 1) return googleError("quotaExceeded");
+				quota.searches -= 1;
+				return answer(request);
 			}
 			const cost = unitsFor(request);
 			if (cost > quota.units) return googleError("quotaExceeded");

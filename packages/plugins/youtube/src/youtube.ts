@@ -1,6 +1,7 @@
 import { defineAuth, definePlugin, type Log, type TestResult } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { inputSettings } from "./input-settings.ts";
+import { MatchCache } from "./match-cache.ts";
 import { outputSettings } from "./output-settings.ts";
 import { readPlaylists } from "./playlist-input.ts";
 import { writePlaylists } from "./playlist-output.ts";
@@ -48,15 +49,19 @@ export function createYouTubePlugin(options: YouTubePluginOptions) {
 			},
 			async outputs(ctx) {
 				const store = openStore(ctx.configDir, now(), ctx.log);
+				const cache = new MatchCache(store, now);
 				try {
 					const call = {
 						client: clientFor(ctx.auth, ctx.log),
 						settings: ctx.instance,
 						ledger: new QuotaLedger(store, now),
+						cache,
 						log: ctx.log,
 					};
 					return await writePlaylists(call, ctx.songs.playlists, ctx);
 				} finally {
+					// Nothing about YouTube is kept past 30 days (spec #262, decision 10).
+					cache.purge();
 					store.close();
 				}
 			},

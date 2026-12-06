@@ -115,18 +115,29 @@ and the log warns that two playlists now share the name.
 
 A playlist's description and visibility are set only when the output creates it.
 
-**Which songs.** A song read from YouTube is written as the same video, and a video two songs of
-one playlist both name is written once. Songs from other services aren't written yet: they are
-listed as unmatched in the run.
+**Which songs.** A song read from YouTube is written as the same video. Any other song is looked
+up with one search for its first artist and its title, among videos YouTube files under Music, and
+the matcher every output shares picks the result that is the same recording. YouTube gives only a
+video's title, channel and length, so the length does most of the work: a live version, a cover or
+a ten-hour loop isn't chosen for a studio track. When YouTube Music's own version of a song and its
+music video both match, YouTube Music's version usually wins. Expect fewer matches than on other
+services. A song with no artist isn't searched for, since a title alone can't be told from a
+stranger's. A video two songs of one playlist both name is written once.
 
-**A day at a time.** Each video added or removed, and each playlist created, costs 50 of your
-project's 10,000 daily units, so the output adds at most 180 videos a day and leaves the rest of
-the quota for reading. When the day's quota runs out, the run still succeeds: a playlist shows how
-many of its songs are in it so far, with the songs still to add listed as unmatched, a playlist
-with none in it yet is skipped until a later run, and the log says the quota resets at midnight
-Pacific time. The next run carries on from what the playlist holds, so
-an applet that runs once a day finishes a long playlist over several days without your doing
-anything.
+Every answer is remembered, a match or no match, so a later run spends no search on a song it has
+looked up, whichever of your applets looked it up. YouTube's rules allow keeping what it says for
+30 days: a remembered video is checked with YouTube again after 25, and searched for again if it
+has gone; a song with no match is searched for again after 30; and anything older is deleted. A
+video YouTube has removed since is listed as unmatched and searched for again on the next run.
+
+**A day at a time.** Your project may search YouTube 100 times a day, and each video added or
+removed, and each playlist created, costs 50 of its 10,000 daily units. The output searches at most
+100 songs a day and adds at most 180 videos, and leaves the rest of the quota for reading. When the
+day's searches or units run out, the run still succeeds: a playlist shows how many of its songs are
+in it so far, with the songs still to look up or add listed as unmatched, a playlist with none in
+it yet is skipped until a later run, and the log says the quota resets at midnight Pacific time.
+The next run carries on from what is remembered and what the playlist holds, so an applet that runs
+once a day finishes a long playlist without your doing anything: about 100 new songs a day.
 
 A playlist with nothing to write is skipped, and nothing is created for it.
 
