@@ -2,7 +2,7 @@ import { type OpenDatabase, V1_IMPORT_MARKER_KEY, V1ImportMarker } from "@ultras
 import { authStore } from "@ultrasonics/db/auth-store";
 import { type Service, withMeta } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
-import { Exposure } from "./api.ts";
+import { Exposure, ReleaseVersion, UpdateDismissal } from "./api.ts";
 
 /**
  * The operator's own app on an `oauth2-pkce` service (ADR-0013 §7): a client ID and never a secret
@@ -24,12 +24,34 @@ export const OperatorClient = z.object({
 });
 export type OperatorClient = z.infer<typeof OperatorClient>;
 
+/** What the update check last learnt, and when it last asked (spec #287, decision 26). */
+export const UpdateCheckRecord = z.object({
+	/** The version that made the record. A record made by another version is ignored. */
+	runningVersion: z.string(),
+	/** Epoch milliseconds. */
+	attemptedAt: z.number(),
+	/** The release the last answer offered this install, or `null` for none. */
+	latest: z
+		.object({
+			version: ReleaseVersion,
+			/** GitHub's tag, a version too, so the release notes link built from it is safe. */
+			tag: z.string().refine((tag) => ReleaseVersion.safeParse(tag).success),
+			/** Epoch milliseconds. */
+			publishedAt: z.number().nullable(),
+		})
+		.nullable(),
+});
+export type UpdateCheckRecord = z.infer<typeof UpdateCheckRecord>;
+
 const clientKey = (service: Service) => `oauth-client:${service}`;
 const EXPOSURE_KEY = "exposure";
+const UPDATE_CHECK_KEY = "update-check";
+const UPDATE_DISMISSED_KEY = "update-dismissed";
 
 /**
- * The operator's client credentials, the install's exposure record and the v1 import's marker in
- * `instance_settings`, and nothing else. Writable by the install's account because Phase 1 refuses
+ * The operator's client credentials, the install's exposure record, the v1 import's marker and the
+ * update check's two records in `instance_settings`, and nothing else. Writable by the install's
+ * account because Phase 1 refuses
  * `AUTH_SOURCE=oauth`, so that account is the operator (spec #134, decision 5).
  */
 export function operatorSettings(db: OpenDatabase) {
@@ -62,6 +84,21 @@ export function operatorSettings(db: OpenDatabase) {
 			if (!marker) return false;
 			await store.instanceSettings.put(V1_IMPORT_MARKER_KEY, { ...marker, dismissed: true });
 			return true;
+		},
+		/** The update check's record, written only by the checker; one that does not parse is absent. */
+		async updateCheckRecord(): Promise<UpdateCheckRecord | undefined> {
+			return UpdateCheckRecord.safeParse(await store.instanceSettings.get(UPDATE_CHECK_KEY)).data;
+		},
+		async recordUpdateCheck(record: UpdateCheckRecord): Promise<void> {
+			await store.instanceSettings.put(UPDATE_CHECK_KEY, UpdateCheckRecord.parse(record));
+		},
+		/** The version whose update notice was dismissed; written only by the dismiss route. */
+		async dismissedUpdate(): Promise<string | undefined> {
+			return UpdateDismissal.safeParse(await store.instanceSettings.get(UPDATE_DISMISSED_KEY)).data
+				?.version;
+		},
+		async dismissUpdate(version: string): Promise<void> {
+			await store.instanceSettings.put(UPDATE_DISMISSED_KEY, UpdateDismissal.parse({ version }));
 		},
 	};
 }

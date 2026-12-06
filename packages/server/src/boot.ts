@@ -15,6 +15,7 @@ import {
 } from "./configuration.ts";
 import type { Logger } from "./logger.ts";
 import { IDLE_TIMEOUT_SECONDS } from "./run-routes.ts";
+import { UPDATE_CHECK_LINES, type UpdateCheckOptions, updateCheckState } from "./update-check.ts";
 import { isUpgradeFromV1 } from "./v1-upgrade.ts";
 import { runningVersion } from "./version.ts";
 
@@ -32,6 +33,8 @@ export interface BootOptions {
 	 * tests whose fixture plugins have no real path pass the in-process one.
 	 */
 	executor?: PluginExecutor;
+	/** Where and when the update check asks; GitHub's release list, daily, when absent. */
+	updateCheck?: UpdateCheckOptions;
 	/** How long `stop` waits for running runs; {@link SHUTDOWN_GRACE_MS} when absent. */
 	shutdownGraceMs?: number;
 }
@@ -119,7 +122,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			logger,
 		});
 
-		const { app, scheduler, runs } = await createApp({
+		const { app, scheduler, runs, updateChecker } = await createApp({
 			configuration,
 			db,
 			registry: options.registry,
@@ -132,6 +135,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			logger,
 			...(options.webRoot ? { webRoot: options.webRoot } : {}),
 			...(options.oauth ? { pkce: new PkceFlow(options.oauth) } : {}),
+			...(options.updateCheck ? { updateCheck: options.updateCheck } : {}),
 		});
 		// The first tick is now, which is how a slot missed while the server was down runs once.
 		scheduler.start();
@@ -141,10 +145,15 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			idleTimeout: IDLE_TIMEOUT_SECONDS,
 		});
 		logger.info(`${LISTENING} ${server.url} (AUTH_SOURCE=${configuration.authSource})`);
+		const checking = updateCheckState({ ...configuration, version });
+		if (checking !== "hosted") logger.info(UPDATE_CHECK_LINES[checking]);
+		// Never awaited: its first request is minutes away, and no answer is worth holding boot for.
+		updateChecker?.start();
 		return {
 			ok: true,
 			server,
 			stop: async () => {
+				await updateChecker?.stop();
 				await server.stop(true);
 				await scheduler.stop();
 				await runs.drain(options.shutdownGraceMs ?? SHUTDOWN_GRACE_MS);

@@ -47,11 +47,45 @@ export const Exposure = z.object({
 });
 export type Exposure = z.infer<typeof Exposure>;
 
+const SEMVER =
+	/^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$/;
+
+/**
+ * A SemVer 2.0.0 version, with one leading `v` allowed and dropped: `v2.0.0-beta.3` and
+ * `2.0.0-beta.3` are the same version.
+ */
+export const ReleaseVersion = z
+	.string()
+	.regex(SEMVER, "Not a version, such as 2.0.1 or 2.0.0-beta.3")
+	.transform((text) => text.replace(/^v/, ""));
+export type ReleaseVersion = z.infer<typeof ReleaseVersion>;
+
+/** A release newer than the one this install runs, which the UI shows as its update notice. */
+export const UpdateNotice = z.object({
+	version: z.string(),
+	/** The release's notes on GitHub, built by the server from the release's tag. */
+	url: z.string(),
+	/** Epoch milliseconds, or `null` when GitHub gave no time. */
+	publishedAt: z.number().nullable(),
+});
+export type UpdateNotice = z.infer<typeof UpdateNotice>;
+
+/** The body of `POST /api/instance/update/dismiss`: the version the notice named. */
+export const UpdateDismissal = z.object({ version: ReleaseVersion });
+export type UpdateDismissal = z.infer<typeof UpdateDismissal>;
+
 export const InstanceInfo = z.object({
 	/** Shown to everyone until dismissed with `DELETE /api/instance/exposure`. */
 	exposure: Exposure.nullable(),
 	/** The release this server was built as, or `0.0.0-dev` for a build nobody stamped. */
 	version: z.string(),
+	/**
+	 * Whether this install asks GitHub for newer releases. False with `UPDATE_CHECK=off`, on a build
+	 * with no release version, and when hosted.
+	 */
+	updateCheck: z.boolean(),
+	/** Null unless the update check found a newer release that has not been dismissed. */
+	update: UpdateNotice.nullable(),
 });
 export type InstanceInfo = z.infer<typeof InstanceInfo>;
 

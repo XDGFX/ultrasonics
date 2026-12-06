@@ -32,3 +32,7 @@ services:
       # Authentik) logs people in. Port 5000 must then be unreachable except through the proxy,
       # which compose.proxy.yaml sets up.
       AUTH_SOURCE: bootstrapped
+      # About once a day ultrasonics asks api.github.com for the public list of its own releases,
+      # so the UI can say when a newer one is out. The request sends nothing about this install:
+      # no id, no version, no account. Uncomment this line to stop it.
+      # UPDATE_CHECK: "off"

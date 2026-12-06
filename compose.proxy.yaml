@@ -33,6 +33,10 @@ services:
       AUTH_SOURCE: proxy
       # The proxy's address below, and nothing wider.
       TRUSTED_PROXIES: 172.30.0.2
+      # About once a day ultrasonics asks api.github.com for the public list of its own releases,
+      # so the UI can say when a newer one is out. The request sends nothing about this install:
+      # no id, no version, no account. Uncomment this line to stop it.
+      # UPDATE_CHECK: "off"
 
   proxy:
     image: caddy:2.10

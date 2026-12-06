@@ -85,7 +85,12 @@ async function collect(events: AsyncIterable<RunEvent>): Promise<RunEvent[]> {
 describe("the HTTP client against the real server", () => {
 	test("reads the instance and the plugin catalogue", async () => {
 		const { api } = await client();
-		expect(await api.instance()).toEqual({ exposure: null, version: "0.0.0-dev" });
+		expect(await api.instance()).toEqual({
+			exposure: null,
+			version: "0.0.0-dev",
+			updateCheck: false,
+			update: null,
+		});
 		await api.dismissExposure();
 		expect(await api.v1Import.get()).toBeNull();
 		// A 404, not the 415 a mutation without JSON gets: the dismissal reached its route.
