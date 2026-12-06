@@ -26,6 +26,7 @@ import {
 	times,
 } from "../test/fake-youtube.ts";
 import { createYouTubePlugin } from "./index.ts";
+import { missWords, resetsAt } from "./playlist-output.ts";
 import { dailyCaps, writeCost } from "./quota-ledger.ts";
 import { STORE_FILE, STORE_VERSION } from "./store.ts";
 import { rateLimit } from "./youtube-client.ts";
@@ -404,7 +405,8 @@ describe("results", () => {
 		);
 		const [warning, ...moreWarnings] = lines(logs, "warn");
 		expect(moreWarnings).toEqual([]);
-		expect(warning).toContain("1 a repeat");
+		expect(warning).toContain(`1 ${missWords.repeat}`);
+		expect(warning).toContain(`1 ${missWords["no-video"]}`);
 		const info = lines(logs, "info");
 		expect(info).toHaveLength(2);
 		expect(info[0]).toMatch(/^1 of 3 songs/);
@@ -422,7 +424,7 @@ describe("the quota", () => {
 		const { result, logs } = await runOutput(server, dict(filling(cap + 1)));
 		expect(adds(server)).toHaveLength(cap);
 		expect(result.playlists).toEqual([{ playlist: 0, status: "written", unmatched: [cap] }]);
-		expect(lines(logs, "info")[0]).toContain("midnight Pacific");
+		expect(lines(logs, "info")[0]).toContain(resetsAt);
 	});
 
 	test("no playlist is created without room for it and one add", async () => {
@@ -472,7 +474,7 @@ describe("the quota", () => {
 		expect(
 			server.requests.filter((request) => request.query.get("playlistId") === playlistIds.gym),
 		).toHaveLength(0);
-		expect(lines(logs, "info")[0]).toContain("midnight Pacific");
+		expect(lines(logs, "info")[0]).toContain(resetsAt);
 	});
 
 	test("a refusal another applet recorded stops this run's next write", async () => {
@@ -518,16 +520,35 @@ describe("the quota", () => {
 		expect(next.result.playlists).toEqual([{ playlist: 0, status: "written", unmatched: [] }]);
 	});
 
-	test("the day turns at midnight Pacific daylight time after the clocks change", async () => {
+	test("a day the clocks change on lasts until its own midnight, in daylight time", async () => {
 		const server = serve();
 		const songs = dict(playlist("Road trip", [own("ArtTrack001")]));
 		server.quota.units = 0;
-		clock.now = Date.UTC(2026, 2, 10, 6, 50); // 23:50 PDT on 9 March
+		clock.now = Date.UTC(2026, 2, 8, 9, 30); // 01:30 PST on 8 March, before the clocks go forward
 		await runOutput(server, songs);
 		server.quota.units = Number.POSITIVE_INFINITY;
-		clock.now = Date.UTC(2026, 2, 10, 7, 30); // 00:30 PDT on 10 March, 23:30 on 9 March at UTC−8
+		const sent = server.requests.length;
+
+		clock.now = Date.UTC(2026, 2, 9, 6, 50); // 23:50 PDT on 8 March, 9 March at UTC
+		await runOutput(server, songs);
+		expect(server.requests).toHaveLength(sent);
+
+		clock.now = Date.UTC(2026, 2, 9, 7, 30); // 00:30 PDT on 9 March, 23:30 on 8 March at UTC−8
 		const { result } = await runOutput(server, songs);
 		expect(result.playlists).toEqual([{ playlist: 0, status: "written", unmatched: [] }]);
+	});
+
+	test("with the day's units gone before the run, only songs that could be written wait", async () => {
+		const server = serve();
+		server.quota.units = 0;
+		const songs = dict(
+			playlist("Road trip", [own("ArtTrack001"), { title: "No id", artists: ["Nobody"] }]),
+		);
+		await runOutput(server, songs);
+		const { logs } = await runOutput(server, songs);
+		const [warning] = lines(logs, "warn");
+		expect(warning).toContain(`1 ${missWords.waiting}`);
+		expect(warning).toContain(`1 ${missWords["no-video"]}`);
 	});
 
 	test("a long sync carries on each day from what the playlist holds, writing nothing twice", async () => {

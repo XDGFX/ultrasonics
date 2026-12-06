@@ -114,14 +114,8 @@ export class YouTubeClient {
 
 	/** Deletes, expecting no body back. */
 	async delete(path: string, query: Record<string, string>): Promise<void> {
-		const response = await this.#send("DELETE", this.#url(path, query), `DELETE ${path}`, path);
+		const response = await this.#send("DELETE", path, query);
 		await response.body?.cancel();
-	}
-
-	#url(path: string, query: Record<string, string>): URL {
-		const url = new URL(`${this.#base}${path}`);
-		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-		return url;
 	}
 
 	async #json<T extends z.ZodType>(
@@ -132,7 +126,7 @@ export class YouTubeClient {
 		payload?: unknown,
 	): Promise<z.output<T>> {
 		const where = `${method} ${path}`;
-		const response = await this.#send(method, this.#url(path, query), where, path, payload);
+		const response = await this.#send(method, path, query, payload);
 		let body: unknown;
 		try {
 			body = await response.json();
@@ -179,12 +173,14 @@ export class YouTubeClient {
 
 	async #send(
 		method: "GET" | "POST" | "DELETE",
-		url: URL,
-		where: string,
 		path: string,
+		query: Record<string, string>,
 		payload?: unknown,
 	): Promise<Response> {
-		const json: Record<string, string> =
+		const url = new URL(`${this.#base}${path}`);
+		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+		const where = `${method} ${path}`;
+		const bodyHeaders: Record<string, string> =
 			payload === undefined ? {} : { "Content-Type": "application/json" };
 		for (let retries = 0; ; retries += 1) {
 			const token = await this.#options.accessToken();
@@ -192,7 +188,7 @@ export class YouTubeClient {
 			try {
 				response = await fetch(url, {
 					method,
-					headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...json },
+					headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...bodyHeaders },
 					...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
 					signal: AbortSignal.timeout(timeoutMs),
 				});

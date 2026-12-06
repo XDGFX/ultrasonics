@@ -1,9 +1,9 @@
 import type { Log, OutputResult, Playlist, PlaylistResult, Song } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import type { OutputSettings } from "./output-settings.ts";
-import { plural } from "./playlist-input.ts";
 import type { LinksLocation } from "./playlist-links.ts";
 import { Targets } from "./playlist-target.ts";
+import { plural } from "./plural.ts";
 import { dailyCaps, type QuotaLedger, writeCost } from "./quota-ledger.ts";
 import { type YouTubeClient, YouTubeError } from "./youtube-client.ts";
 
@@ -21,7 +21,7 @@ const videoId = /^[A-Za-z0-9_-]{11}$/;
 type Miss = "no-video" | "repeat" | "gone" | "full" | "waiting";
 
 /** How the per-playlist `warn` names each reason, in this order. */
-const missWords: Record<Miss, string> = {
+export const missWords: Record<Miss, string> = {
 	"no-video": "no YouTube video to write",
 	repeat: "a repeat",
 	gone: "a video YouTube no longer has",
@@ -30,7 +30,7 @@ const missWords: Record<Miss, string> = {
 };
 
 /** The reset line, said wherever songs wait. */
-const resetsAt = "the quota resets at midnight Pacific time";
+export const resetsAt = "the quota resets at midnight Pacific time";
 
 const Item = z.object({
 	id: z.string(),
@@ -92,9 +92,11 @@ export async function writePlaylists(
 
 /** A playlist not started because Google has refused this day's units: every song waits. */
 function waitingForQuota(call: OutputCall, playlist: Playlist): Outcome {
-	const misses = new Map(playlist.songs.map((_, position) => [position, "waiting" as const]));
+	const misses = new Map<number, Miss>();
+	const resolved = resolve(playlist.songs, misses);
+	for (const song of resolved) misses.set(song.position, "waiting");
 	report(call.log, playlist, undefined, 0, misses);
-	return quotaExhausted(playlist, misses.size);
+	return quotaExhausted(playlist, resolved.length);
 }
 
 function quotaExhausted(playlist: Playlist, waiting: number): Outcome {

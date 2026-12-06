@@ -109,8 +109,9 @@ and the log warns that two playlists now share the name.
 
 - **append**, the default, adds the videos the playlist doesn't already hold, at the end, in the
   source's order.
-- **update** also removes the videos the source doesn't have, once every song of the playlist has
-  been added. It doesn't reorder the playlist: moving a video costs as much quota as adding one.
+- **update** also removes the videos the source doesn't have, once no song of the playlist is
+  waiting for quota. It doesn't reorder the playlist: moving a video costs as much quota as adding
+  one.
 
 A playlist's description and visibility are set only when the output creates it.
 
@@ -120,9 +121,10 @@ listed as unmatched in the run.
 
 **A day at a time.** Each video added or removed, and each playlist created, costs 50 of your
 project's 10,000 daily units, so the output adds at most 180 videos a day and leaves the rest of
-the quota for reading. When the day's quota runs out, the run still succeeds: the playlist shows how
-many of its songs are in it so far, the songs still to add are listed as unmatched, and the log says
-the quota resets at midnight Pacific time. The next run carries on from what the playlist holds, so
+the quota for reading. When the day's quota runs out, the run still succeeds: a playlist shows how
+many of its songs are in it so far, with the songs still to add listed as unmatched, a playlist
+with none in it yet is skipped until a later run, and the log says the quota resets at midnight
+Pacific time. The next run carries on from what the playlist holds, so
 an applet that runs once a day finishes a long playlist over several days without your doing
 anything.
 
