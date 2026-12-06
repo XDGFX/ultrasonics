@@ -11,7 +11,8 @@ import {
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type SongDictInput, toFileUri } from "@ultrasonics/plugin-sdk";
+import { type OutputResult, type SongDictInput, toFileUri } from "@ultrasonics/plugin-sdk";
+import { outputSettings } from "./output-settings.ts";
 import { lines, readInputs, writeOutputs } from "./test-support.ts";
 
 let root: string | undefined;
@@ -166,13 +167,38 @@ describe("what is written", () => {
 		expect(readFileSync(join(run, "Evening.m3u"), "utf8")).toBe("/music/old.mp3\n");
 	});
 
+	test("leaves a file that already holds the playlist alone, so the backup of what it replaced outlives identical runs", async () => {
+		const { playlists, configDir } = folders();
+		writeFileSync(join(playlists, "Gym.m3u8"), "/music/hand-edited.mp3\n");
+		const kept = Number(outputSettings.parse({ dir: playlists }).backups);
+		const results: OutputResult[] = [];
+		for (let run = 1; run <= kept + 1; run++) {
+			setSystemTime(new Date(`2026-11-0${run}T00:00:00.000Z`));
+			const { result } = await writeOutputs(songs(located("Gym")), {
+				instance: { dir: playlists },
+				configDir,
+				appletId: "a1",
+			});
+			results.push(result);
+		}
+
+		const backups = join(configDir, "backups", "a1");
+		expect(readdirSync(backups)).toEqual(["2026-11-01T00-00-00.000Z"]);
+		expect(readFileSync(join(backups, "2026-11-01T00-00-00.000Z", "Gym.m3u8"), "utf8")).toBe(
+			"/music/hand-edited.mp3\n",
+		);
+		expect(results.at(-1)).toEqual({
+			playlists: [{ status: "written", playlist: 0, unmatched: [] }],
+		});
+	});
+
 	test("keeps the newest runs' backups up to the setting, and none at 0", async () => {
 		const { playlists, configDir } = folders();
 		writeFileSync(join(playlists, "Evening.m3u8"), "/music/old.mp3\n");
 		const days = ["01", "02", "03", "04"];
 		for (const day of days) {
 			setSystemTime(new Date(`2026-11-${day}T00:00:00.000Z`));
-			await writeOutputs(songs(located("Evening")), {
+			await writeOutputs(songs(located("Evening", `/music/${day}.mp3`)), {
 				instance: { dir: playlists, backups: "3" },
 				configDir,
 				appletId: "a1",

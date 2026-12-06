@@ -74,6 +74,15 @@ async function checkFolder(dir: string): Promise<void> {
 	if (!isFolder) throw new Error(`The playlists folder ${dir} isn't a folder.`);
 }
 
+/** Whether `file` already holds exactly `text`; a file that can't be read is taken not to. */
+async function holds(file: string, text: string): Promise<boolean> {
+	try {
+		return (await fs.readFile(file)).equals(Buffer.from(text));
+	} catch {
+		return false;
+	}
+}
+
 /** Writes `text` beside `target` under a hidden name, then renames it over `target`. */
 async function writeAtomically(dir: string, target: string, text: string): Promise<void> {
 	const temporary = join(dir, `.ultrasonics-${randomUUID()}.tmp`);
@@ -211,11 +220,17 @@ async function writePlaylist(
 
 	const legacy = join(run.instance.dir, `${stem}.m3u`);
 	const target = (await isFile(legacy)) ? legacy : join(run.instance.dir, `${stem}.m3u8`);
+	const text = `${lines.join("\n")}\n`;
+	const written: PlaylistResult = { status: "written", playlist: position, unmatched };
 	try {
-		if (await isFile(target)) await backups.copy(target);
-		await writeAtomically(run.instance.dir, target, `${lines.join("\n")}\n`);
+		if (await isFile(target)) {
+			// Each backup taken pushes an older one out, so a run that changes nothing takes none.
+			if (await holds(target, text)) return written;
+			await backups.copy(target);
+		}
+		await writeAtomically(run.instance.dir, target, text);
 	} catch (error) {
 		return failed(position, `Couldn't write playlist "${name}" to ${target} (${codeOf(error)}).`);
 	}
-	return { status: "written", playlist: position, unmatched };
+	return written;
 }
