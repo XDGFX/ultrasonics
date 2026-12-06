@@ -32,8 +32,8 @@ The fake server in `../fake-subsonic.ts` is seeded from them, then keeps its own
   carry their own, written in the fake.
 - `error-70.json` gives the shape of every Subsonic error the fake answers. The messages of errors
   10, 40 to 44 and 50 are the API's documented ones, written in the fake.
-- The two `search3` files are served by no endpoint yet: the fake answers `search3` from ticket
-  #258.
+- `search3-past-the-end.json` is served by no endpoint: the fake has no `search3`, which only the
+  output (#258) calls.
 
 To re-record, call each endpoint above on the home server's Navidrome with `f=json`, put the body
 under `response`, and set `source` to `recorded` with the server's version and the date in

@@ -17,8 +17,6 @@ export const fakeUsername = "ultra";
 export const fakePassword = "fake-subsonic-password-c0ffee";
 /** The same user's API key, which only the `navidrome` flavour takes. */
 export const fakeApiKey = "nds_fakeSubsonicKeyC0ffee01";
-/** The owner of the public playlist in `getPlaylists.json` that isn't the fake user's. */
-export const otherUsername = "someone-else";
 
 /** The playlist in `getPlaylists.json` whose songs `getPlaylist.json` holds. */
 export const morningPlaylistId = "800000001";
@@ -45,20 +43,22 @@ export type Route = (
 /** A song as the server holds it: raw, so a test can add one the API's schema wouldn't allow. */
 type Child = Record<string, unknown> & { id: string };
 
+/** A playlist a test adds: the fake user's own, and private. */
 export interface NewPlaylist {
 	name: string;
 	songIds?: string[];
 	comment?: string;
-	/** Defaults to the fake user. */
-	owner?: string;
-	public?: boolean;
-	/** A smart playlist: one the server fills itself and won't let anyone write. */
-	smart?: boolean;
 }
 
-interface StoredPlaylist extends Required<Omit<NewPlaylist, "comment">> {
+interface StoredPlaylist {
 	id: string;
+	name: string;
 	comment?: string;
+	owner: string;
+	public: boolean;
+	/** A smart playlist: one the server fills itself and won't let anyone write. */
+	smart: boolean;
+	songIds: string[];
 	/** Fields of the listing the fake doesn't model, carried as recorded. */
 	rest: Record<string, unknown>;
 }
@@ -227,9 +227,13 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 		return good ? undefined : failed(40);
 	}
 
+	/** The songs a playlist holds that the library still has, in order. */
+	const songsOf = (playlist: StoredPlaylist) =>
+		playlist.songIds.flatMap((id) => library.get(id) ?? []);
+
 	/** One playlist as `getPlaylists` lists it. Navidrome alone says which are read-only. */
 	function listing(playlist: StoredPlaylist): Record<string, unknown> {
-		const songs = playlist.songIds.flatMap((id) => library.get(id) ?? []);
+		const songs = songsOf(playlist);
 		return {
 			id: playlist.id,
 			name: playlist.name,
@@ -275,7 +279,7 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 				if (id === null) return failed(10);
 				const playlist = playlists.get(id);
 				if (playlist === undefined) return failed(70);
-				const entry = playlist.songIds.flatMap((songId) => library.get(songId) ?? []);
+				const entry = songsOf(playlist);
 				return ok(
 					{ playlist: { ...listing(playlist), ...(entry.length > 0 ? { entry } : {}) } },
 					flavour,
@@ -326,9 +330,9 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 				id,
 				name: playlist.name,
 				...(playlist.comment === undefined ? {} : { comment: playlist.comment }),
-				owner: playlist.owner ?? fakeUsername,
-				public: playlist.public ?? false,
-				smart: playlist.smart ?? false,
+				owner: fakeUsername,
+				public: false,
+				smart: false,
 				songIds: playlist.songIds ?? [],
 				rest: {},
 			});

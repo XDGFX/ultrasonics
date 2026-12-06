@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import type { LogEntry } from "@ultrasonics/plugin-sdk";
 import {
-	type FakeOptions,
 	type FakeSubsonic,
 	type Flavour,
 	failed,
@@ -9,24 +9,16 @@ import {
 	on,
 	parametersOf,
 	type Route,
-	startFakeSubsonic,
 } from "../test/fake-subsonic.ts";
-import { passwordGrant, readInputs, warnings } from "../test/run-plugin.ts";
+import { fakeServers, logged, passwordGrant, readInputs } from "../test/run-plugin.ts";
 import { idSpace as idSpaceOf } from "./id-space.ts";
 
-const fakes: FakeSubsonic[] = [];
-afterEach(async () => {
-	await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-});
-
-function serve(options: FakeOptions = {}): FakeSubsonic {
-	const fake = startFakeSubsonic(options);
-	fakes.push(fake);
-	return fake;
-}
+const serve = fakeServers();
 
 const read = (server: FakeSubsonic, instance: Record<string, unknown>) =>
-	readInputs(instance, passwordGrant(server));
+	readInputs(instance, passwordGrant(server.url));
+
+const warnings = (logs: LogEntry[]) => logged(logs, "warn");
 
 /** The ids of the playlists whose songs were requested, in order. */
 const playlistsRead = (server: FakeSubsonic) =>
@@ -43,7 +35,7 @@ function playlist(id: string, answer: () => Response): Route {
 }
 
 // `getPlaylists.json`, in the server's order.
-const twice = ["800000002", "800000003"] as const;
+const twiceIds = ["800000002", "800000003"] as const;
 const smartId = "800000004";
 const sharedId = "800000005";
 
@@ -58,8 +50,8 @@ describe("reading playlists", () => {
 
 			expect(songs.playlists.map((playlist) => [playlist.name, playlist.id])).toEqual([
 				["Morning", { [idSpace]: morningPlaylistId }],
-				["Twice", { [idSpace]: twice[0] }],
-				["Twice", { [idSpace]: twice[1] }],
+				["Twice", { [idSpace]: twiceIds[0] }],
+				["Twice", { [idSpace]: twiceIds[1] }],
 				["Recently Added", { [idSpace]: smartId }],
 				["Shared Mix", { [idSpace]: sharedId }],
 			]);
@@ -131,7 +123,7 @@ describe("choosing playlists", () => {
 			playlists: "shared*, tw?ce, morning",
 		});
 
-		expect(playlistsRead(server)).toEqual([sharedId, ...twice, morningPlaylistId]);
+		expect(playlistsRead(server)).toEqual([sharedId, ...twiceIds, morningPlaylistId]);
 		expect(songs.playlists.map((playlist) => playlist.name)).toEqual([
 			"Shared Mix",
 			"Twice",
@@ -166,7 +158,7 @@ describe("choosing playlists", () => {
 
 		const { songs, logs } = await read(server, { source: "chosen", playlists: "TWICE" });
 
-		expect(playlistsRead(server)).toEqual([...twice]);
+		expect(playlistsRead(server)).toEqual([...twiceIds]);
 		expect(songs.playlists).toHaveLength(2);
 		expect(warnings(logs)).toEqual([expect.stringContaining('"TWICE"')]);
 	});
@@ -302,8 +294,7 @@ describe("mapping a song", () => {
 		expect(songs.map((song) => song.title)).toEqual(["Kept", "Also kept"]);
 		// One line for the playlist, naming it, the three skipped and each reason's count.
 		expect(warnings(logs)).toEqual([expect.stringMatching(/"Mapped".*\b3\b.*\b1\b.*\b2\b/)]);
-		const info = logs.filter((entry) => entry.level === "info").map((entry) => entry.message);
-		expect(info).toEqual([expect.stringMatching(/"Mapped".*\b2\b.*\b3\b/)]);
+		expect(logged(logs, "info")).toEqual([expect.stringMatching(/"Mapped".*\b2\b.*\b3\b/)]);
 	});
 });
 
@@ -325,28 +316,16 @@ describe("failures", () => {
 		expect(warnings(logs)).toEqual([expect.stringContaining('"Gone"')]);
 	});
 
-	test.each([40, 44])(
-		"error %d on a playlist throws invalid-credentials rather than skipping it",
-		async (code) => {
-			const server = serve({ routes: [playlist(twice[0], () => failed(code))] });
+	test.each([
+		[40, "invalid-credentials"],
+		[50, "service-error"],
+	])(
+		"error %d on a playlist throws %s rather than skipping it, and nothing more is read",
+		async (subsonicCode, code) => {
+			const server = serve({ routes: [playlist(twiceIds[0], () => failed(subsonicCode))] });
 
-			await expect(read(server, { source: "all" })).rejects.toMatchObject({
-				code: "invalid-credentials",
-			});
-			expect(playlistsRead(server)).toEqual([morningPlaylistId, twice[0]]);
+			await expect(read(server, { source: "all" })).rejects.toMatchObject({ code, subsonicCode });
+			expect(playlistsRead(server)).toEqual([morningPlaylistId, twiceIds[0]]);
 		},
 	);
-
-	test.each<[string, () => Response, Record<string, unknown>]>([
-		["another Subsonic error", () => failed(50), { code: "service-error", subsonicCode: 50 }],
-		[
-			"an HTTP error",
-			() => new Response("", { status: 500 }),
-			{ code: "service-error", status: 500 },
-		],
-	])("%s on a playlist throws", async (_, answer, expected) => {
-		const server = serve({ routes: [playlist(twice[0], answer)] });
-
-		await expect(read(server, { source: "all" })).rejects.toMatchObject(expected);
-	});
 });

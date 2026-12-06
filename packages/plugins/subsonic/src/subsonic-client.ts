@@ -132,15 +132,16 @@ export class SubsonicClient {
 	readonly #username: string | undefined;
 	/** Whether signed-in requests travel as form `POST`s, which keeps credentials out of URLs. */
 	#formPost = false;
-	#openSubsonic = false;
+	/** The ID space of this server's song and playlist ids. */
+	readonly idSpace: string;
 
-	private constructor(grant: SubsonicGrant) {
+	private constructor(grant: SubsonicGrant, base: URL) {
 		this.#grant = grant;
 		this.#username = grant.username?.trim() || undefined;
 		// Each request's URL is resolved against this, which drops any query or fragment it has.
-		const base = new URL(grant.serverUrl);
 		if (!base.pathname.endsWith("/")) base.pathname += "/";
 		this.#base = base;
+		this.idSpace = idSpace(base.href);
 	}
 
 	/**
@@ -149,7 +150,15 @@ export class SubsonicClient {
 	 * then another: each wrong guess would count towards a lockout (spec #256, decision 5).
 	 */
 	static async connect(grant: SubsonicGrant, log: Log): Promise<SubsonicClient> {
-		const client = new SubsonicClient(grant);
+		// The grant's pattern admits what isn't an address, such as a port that is no number.
+		const base = URL.parse(grant.serverUrl);
+		if (base === null) {
+			throw new SubsonicError(
+				"misconfigured",
+				"The server URL isn't an address. Check it in the Subsonic connection.",
+			);
+		}
+		const client = new SubsonicClient(grant, base);
 		const extensions = await client.#extensions();
 		if (client.#username === undefined && !extensions.has("apiKeyAuthentication")) {
 			throw new SubsonicError(
@@ -159,22 +168,14 @@ export class SubsonicClient {
 		}
 		client.#formPost = extensions.has("formPost");
 		const server = await client.#request(Ping, "ping");
-		client.#openSubsonic = server.openSubsonic === true;
-		const name = [server.type, server.serverVersion].filter(Boolean).join(" ");
+		// The server's own words, so cut short: what answers is untrusted (#168).
+		const name = [server.type, server.serverVersion]
+			.flatMap((part) => (part ? [part.slice(0, 64)] : []))
+			.join(" ");
 		log.debug(
-			`Connected to ${name || "a Subsonic server"} at ${client.#base.origin}, ${client.#openSubsonic ? "with" : "without"} OpenSubsonic`,
+			`Connected to ${name || "a Subsonic server"} at ${client.#base.origin}, ${server.openSubsonic === true ? "with" : "without"} OpenSubsonic`,
 		);
 		return client;
-	}
-
-	/** The ID space of this server's song and playlist ids. */
-	get idSpace(): string {
-		return idSpace(this.#base.href);
-	}
-
-	/** Whether the server said it speaks OpenSubsonic. */
-	get openSubsonic(): boolean {
-		return this.#openSubsonic;
 	}
 
 	/** Every playlist the server lists for the user: their own and other users' public ones. */
@@ -238,7 +239,7 @@ export class SubsonicClient {
 		credentials: Credentials | undefined,
 	): Promise<unknown> {
 		const url = new URL(`rest/${endpoint}.view`, this.#base);
-		const all = new URLSearchParams({
+		const fields = new URLSearchParams({
 			v: "1.16.1",
 			// No version here: Navidrome ties a player's settings to the username, `c` and the user agent.
 			c: "ultrasonics",
@@ -247,13 +248,13 @@ export class SubsonicClient {
 			...credentials,
 		});
 		const asForm = credentials !== undefined && this.#formPost;
-		if (!asForm) url.search = all.toString();
+		if (!asForm) url.search = fields.toString();
 		let response: Response;
 		try {
 			response = await fetch(url, {
 				method: asForm ? "POST" : "GET",
 				headers: { Accept: "application/json", "User-Agent": `ultrasonics/${pluginVersion}` },
-				...(asForm ? { body: all } : {}),
+				...(asForm ? { body: fields } : {}),
 				// Following a redirect would hand the credentials on.
 				redirect: "manual",
 				signal: AbortSignal.timeout(timeoutMs),
@@ -362,7 +363,8 @@ export class SubsonicClient {
 		error: unknown,
 		credentials: Credentials | undefined,
 	): SubsonicError {
-		let reason = error instanceof Error ? error.message : String(error);
+		// A quoted URL loses its query, which is where a `GET` carries the credentials.
+		let reason = (error instanceof Error ? error.message : String(error)).replace(/\?\S*/g, "");
 		const secrets = [this.#grant.secret];
 		if (credentials !== undefined && "t" in credentials) secrets.push(credentials.t, credentials.s);
 		for (const secret of secrets) reason = reason.replaceAll(secret, "[secret]");

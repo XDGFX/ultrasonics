@@ -122,9 +122,9 @@ async function readPlaylist(
 	playlist: SubsonicPlaylist,
 	log: Log,
 ): Promise<PlaylistInput | undefined> {
-	let listed: Child[];
+	let children: Child[];
 	try {
-		listed = await client.playlistEntries(playlist.id);
+		children = await client.playlistEntries(playlist.id);
 	} catch (error) {
 		if (!(error instanceof SubsonicError && error.subsonicCode === 70)) throw error;
 		log.warn(`Skipped the Subsonic playlist "${playlist.name}": it was deleted while being read`);
@@ -133,7 +133,7 @@ async function readPlaylist(
 	const songs: SongInput[] = [];
 	let notSongs = 0;
 	let untitled = 0;
-	for (const entry of listed) {
+	for (const entry of children) {
 		const song = toSong(entry, client.idSpace);
 		if (song !== undefined) songs.push(song);
 		else if (entry.isDir === true) notSongs++;

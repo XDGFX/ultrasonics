@@ -1,24 +1,45 @@
 // Runs the plugin's handlers through the SDK harness, as the runner would.
+import { afterEach } from "bun:test";
 import {
 	createRunContext,
 	createTestContext,
 	type LogEntry,
+	type LogLevel,
 	type Plugin,
 	RunPayload,
 	type SongDictInput,
 	type TestResult,
 } from "@ultrasonics/plugin-sdk";
 import subsonic from "../src/index.ts";
-import { type FakeSubsonic, fakePassword, fakeUsername } from "./fake-subsonic.ts";
+import {
+	type FakeOptions,
+	type FakeSubsonic,
+	fakePassword,
+	fakeUsername,
+	startFakeSubsonic,
+} from "./fake-subsonic.ts";
 
 /** The plugin as the runner holds it, so its handlers take the contexts the harness builds. */
 export const plugin: Plugin = subsonic;
 
+/** Starts fakes for the calling test file, each stopped after the test that started it. */
+export function fakeServers(): (options?: FakeOptions) => FakeSubsonic {
+	const fakes: FakeSubsonic[] = [];
+	afterEach(async () => {
+		await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
+	});
+	return (options) => {
+		const fake = startFakeSubsonic(options);
+		fakes.push(fake);
+		return fake;
+	};
+}
+
 export type Grant = Record<string, unknown>;
 
-/** The fake user's username and password, for `server`. */
-export function passwordGrant(server: FakeSubsonic): Grant {
-	return { serverUrl: server.url, username: fakeUsername, secret: fakePassword };
+/** The fake user's username and password, for the server at `serverUrl`. */
+export function passwordGrant(serverUrl: string): Grant {
+	return { serverUrl, username: fakeUsername, secret: fakePassword };
 }
 
 function parsedGrant(grant: Grant): unknown {
@@ -57,7 +78,7 @@ export async function readInputs(
 }
 
 /** Runs `test()`, as "Test connection" does. */
-export async function check(grant: Grant, logs: LogEntry[] = []): Promise<TestResult> {
+export async function testConnection(grant: Grant, logs: LogEntry[] = []): Promise<TestResult> {
 	const context = createTestContext(
 		{ persistent: {}, configDir: "/nonexistent" },
 		{ credentials: async () => parsedGrant(grant), log: (entry) => logs.push(entry) },
@@ -68,5 +89,6 @@ export async function check(grant: Grant, logs: LogEntry[] = []): Promise<TestRe
 	return result;
 }
 
-export const warnings = (logs: LogEntry[]) =>
-	logs.filter((entry) => entry.level === "warn").map((entry) => entry.message);
+/** The messages logged at `level`, in order. */
+export const logged = (logs: LogEntry[], level: LogLevel) =>
+	logs.filter((entry) => entry.level === level).map((entry) => entry.message);

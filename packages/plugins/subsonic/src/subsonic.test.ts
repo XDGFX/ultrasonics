@@ -1,9 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import type { LogEntry } from "@ultrasonics/plugin-sdk";
 import {
 	expectedToken,
-	type FakeOptions,
-	type FakeSubsonic,
 	type Flavour,
 	failed,
 	fakeApiKey,
@@ -14,33 +12,29 @@ import {
 	parametersOf,
 	type RecordedRequest,
 	signedIn,
-	startFakeSubsonic,
 	unreachableUrl,
 } from "../test/fake-subsonic.ts";
-import { check, type Grant, passwordGrant, readInputs } from "../test/run-plugin.ts";
+import {
+	fakeServers,
+	type Grant,
+	logged,
+	passwordGrant,
+	readInputs,
+	testConnection,
+} from "../test/run-plugin.ts";
 import subsonic from "./index.ts";
 import { maxResponseBytes } from "./subsonic-client.ts";
 
-const fakes: FakeSubsonic[] = [];
-afterEach(async () => {
-	await Promise.all(fakes.splice(0).map((fake) => fake.stop()));
-});
+const serve = fakeServers();
 
-function serve(options: FakeOptions = {}): FakeSubsonic {
-	const fake = startFakeSubsonic(options);
-	fakes.push(fake);
-	return fake;
-}
-
-function keyGrant(server: FakeSubsonic): Grant {
-	return { serverUrl: server.url, secret: fakeApiKey };
+function keyGrant(serverUrl: string): Grant {
+	return { serverUrl, secret: fakeApiKey };
 }
 
 const endpoints = (requests: RecordedRequest[]) => requests.map((request) => request.endpoint);
 
-/** The names of the sign-in parameters a request carried, wherever they travelled. */
-function signInNames(request: RecordedRequest): string[] {
-	const parameters = parametersOf(request);
+/** The names of the sign-in parameters among `parameters`. */
+function signInNames(parameters: URLSearchParams): string[] {
 	return ["u", "p", "t", "s", "apiKey"].filter((name) => parameters.has(name));
 }
 
@@ -54,14 +48,14 @@ describe("signing in", () => {
 		async (flavour) => {
 			const server = serve({ flavour });
 
-			const { songs } = await readInputs({ source: "all" }, passwordGrant(server));
+			const { songs } = await readInputs({ source: "all" }, passwordGrant(server.url));
 
 			expect(songs.playlists.length).toBeGreaterThan(0);
 			const requests = signedIn(server.requests);
 			expect(requests.length).toBeGreaterThan(2);
 			for (const request of requests) {
-				expect(signInNames(request)).toEqual(["u", "t", "s"]);
 				const parameters = parametersOf(request);
+				expect(signInNames(parameters)).toEqual(["u", "t", "s"]);
 				expect(parameters.get("u")).toBe(fakeUsername);
 				expect(parameters.get("s")).toMatch(/^[0-9a-f]{16}$/);
 			}
@@ -73,7 +67,10 @@ describe("signing in", () => {
 	test("a username is trimmed before it is sent", async () => {
 		const server = serve();
 
-		const result = await check({ ...passwordGrant(server), username: `  ${fakeUsername} ` });
+		const result = await testConnection({
+			...passwordGrant(server.url),
+			username: `  ${fakeUsername} `,
+		});
 
 		expect(result).toEqual({ ok: true });
 	});
@@ -81,13 +78,13 @@ describe("signing in", () => {
 	test("an API key is sent alone, with no u, on a server that lists apiKeyAuthentication", async () => {
 		const server = serve();
 
-		const { songs } = await readInputs({ source: "all" }, keyGrant(server));
+		const { songs } = await readInputs({ source: "all" }, keyGrant(server.url));
 
 		expect(songs.playlists.length).toBeGreaterThan(0);
 		const requests = signedIn(server.requests);
 		expect(requests.length).toBeGreaterThan(2);
 		for (const request of requests) {
-			expect(signInNames(request)).toEqual(["apiKey"]);
+			expect(signInNames(parametersOf(request))).toEqual(["apiKey"]);
 			expect(parametersOf(request).get("apiKey")).toBe(fakeApiKey);
 		}
 	});
@@ -101,7 +98,7 @@ describe("signing in", () => {
 		async (flavour, username) => {
 			const server = serve({ flavour });
 
-			const result = await check({ serverUrl: server.url, username, secret: fakeApiKey });
+			const result = await testConnection({ serverUrl: server.url, username, secret: fakeApiKey });
 
 			expect(result).toMatchObject({ ok: false, code: "misconfigured" });
 			expect(endpoints(server.requests)).toEqual(["getOpenSubsonicExtensions"]);
@@ -117,8 +114,8 @@ describe("signing in", () => {
 	])("a probe answered with %s means the server has no extensions", async (_, answer) => {
 		const server = serve({ routes: [on("getOpenSubsonicExtensions", answer)] });
 
-		const withPassword = await check(passwordGrant(server));
-		const withKey = await check(keyGrant(server));
+		const withPassword = await testConnection(passwordGrant(server.url));
+		const withKey = await testConnection(keyGrant(server.url));
 
 		expect(withPassword).toEqual({ ok: true });
 		expect(withKey).toMatchObject({ ok: false, code: "misconfigured" });
@@ -135,7 +132,7 @@ describe("requests", () => {
 		async (flavour) => {
 			const server = serve({ flavour });
 
-			await readInputs({ source: "all" }, passwordGrant(server));
+			await readInputs({ source: "all" }, passwordGrant(server.url));
 
 			expect(new Set(endpoints(server.requests))).toEqual(
 				new Set(["getOpenSubsonicExtensions", "ping", "getPlaylists", "getPlaylist"]),
@@ -159,7 +156,7 @@ describe("requests", () => {
 
 			const { songs } = await readInputs(
 				{ source: "all" },
-				{ ...passwordGrant(server), serverUrl },
+				{ ...passwordGrant(server.url), serverUrl },
 			);
 
 			expect(songs.playlists.length).toBeGreaterThan(0);
@@ -179,7 +176,7 @@ describe("requests", () => {
 		async (flavour, grant) => {
 			const server = serve({ flavour });
 
-			await readInputs({ source: "all" }, { ...passwordGrant(server), ...grant });
+			await readInputs({ source: "all" }, { ...passwordGrant(server.url), ...grant });
 
 			expect(server.requests.length).toBeGreaterThan(3);
 			for (const request of signedIn(server.requests)) {
@@ -188,9 +185,7 @@ describe("requests", () => {
 				expect(request.form.get("f")).toBe("json");
 			}
 			for (const request of server.requests) {
-				expect(["u", "p", "t", "s", "apiKey"].filter((name) => request.query.has(name))).toEqual(
-					[],
-				);
+				expect(signInNames(request.query)).toEqual([]);
 			}
 		},
 	);
@@ -198,7 +193,7 @@ describe("requests", () => {
 	test("on a server without formPost, every request is a GET", async () => {
 		const server = serve({ flavour: "legacy" });
 
-		await readInputs({ source: "all" }, passwordGrant(server));
+		await readInputs({ source: "all" }, passwordGrant(server.url));
 
 		expect(server.requests.length).toBeGreaterThan(3);
 		expect(new Set(server.requests.map((request) => request.method))).toEqual(new Set(["GET"]));
@@ -208,10 +203,22 @@ describe("requests", () => {
 		const server = serve();
 		const logs: LogEntry[] = [];
 
-		await check(passwordGrant(server), logs);
+		await testConnection(passwordGrant(server.url), logs);
 
-		const debug = logs.filter((entry) => entry.level === "debug").map((entry) => entry.message);
-		expect(debug).toEqual([expect.stringMatching(/navidrome.*0\.65\.0/)]);
+		expect(logged(logs, "debug")).toEqual([expect.stringMatching(/navidrome.*0\.65\.0/)]);
+	});
+
+	test("what the server says it is can't fill the log", async () => {
+		const long = "x".repeat(100_000);
+		const server = serve({
+			routes: [on("ping", () => ok({ type: long, serverVersion: long }))],
+		});
+		const logs: LogEntry[] = [];
+
+		await testConnection(passwordGrant(server.url), logs);
+
+		expect(logs).toHaveLength(1);
+		expect(logs[0]?.message.length).toBeLessThan(500);
 	});
 });
 
@@ -225,16 +232,16 @@ describe("failures", () => {
 		return thrown;
 	}
 
-	test.each<[string, Flavour, (server: FakeSubsonic) => Grant]>([
-		["a wrong password (error 40)", "navidrome", (s) => ({ ...passwordGrant(s), secret: "wrong" })],
-		["a wrong password (error 40)", "legacy", (s) => ({ ...passwordGrant(s), secret: "wrong" })],
-		["a wrong API key (error 44)", "navidrome", (s) => ({ serverUrl: s.url, secret: "nds_wrong" })],
+	test.each<[string, Flavour, Grant]>([
+		["a wrong password (error 40)", "navidrome", { username: fakeUsername, secret: "wrong" }],
+		["a wrong password (error 40)", "legacy", { username: fakeUsername, secret: "wrong" }],
+		["a wrong API key (error 44)", "navidrome", { secret: "nds_wrong" }],
 	])(
 		"%s on %s is invalid-credentials after exactly one signed-in request",
 		async (_, flavour, grant) => {
 			const server = serve({ flavour });
 
-			const error = await failure(grant(server));
+			const error = await failure({ serverUrl: server.url, ...grant });
 
 			expect(error).toMatchObject({ name: "SubsonicError", code: "invalid-credentials" });
 			expect(endpoints(server.requests)).toEqual(["getOpenSubsonicExtensions", "ping"]);
@@ -244,7 +251,7 @@ describe("failures", () => {
 	test.each([41, 42, 43])("error %d is misconfigured, with no second sign-in", async (code) => {
 		const server = serve({ routes: [on("ping", () => failed(code))] });
 
-		const error = await failure(passwordGrant(server));
+		const error = await failure(passwordGrant(server.url));
 
 		expect(error).toMatchObject({ code: "misconfigured", subsonicCode: code });
 		expect(endpoints(signedIn(server.requests))).toEqual(["ping"]);
@@ -254,7 +261,7 @@ describe("failures", () => {
 		const marker = "the-servers-own-words";
 		const server = serve({ routes: [on("getPlaylists", () => failed(50, marker))] });
 
-		const error = await failure(passwordGrant(server));
+		const error = await failure(passwordGrant(server.url));
 
 		expect(error).toMatchObject({ code: "service-error", subsonicCode: 50 });
 		expect(error.message).toContain(new URL(server.url).origin);
@@ -266,7 +273,7 @@ describe("failures", () => {
 	test("any other HTTP status is a service-error naming the status", async () => {
 		const server = serve({ routes: [on("ping", () => new Response("down", { status: 503 }))] });
 
-		const error = await failure(passwordGrant(server));
+		const error = await failure(passwordGrant(server.url));
 
 		expect(error).toMatchObject({ code: "service-error", status: 503 });
 		expect(error.message).toContain("ping");
@@ -286,7 +293,7 @@ describe("failures", () => {
 				const redirect = () => new Response(null, { status, headers: { Location: location } });
 				const server = serve({ routes: [on(endpoint, redirect)] });
 
-				const error = await failure(passwordGrant(server));
+				const error = await failure(passwordGrant(server.url));
 
 				expect(elsewhere.requests).toEqual([]);
 				expect(error).toMatchObject({ code: "misconfigured" });
@@ -314,7 +321,7 @@ describe("failures", () => {
 		test("a body longer than the cap is a service-error, without reading the rest", async () => {
 			const server = serve({ routes: [on("ping", endless)] });
 
-			const error = await failure(passwordGrant(server));
+			const error = await failure(passwordGrant(server.url));
 
 			expect(error).toMatchObject({ code: "service-error" });
 			expect(error.message).toContain(`${maxResponseBytes / 1024 / 1024} MiB`);
@@ -333,11 +340,7 @@ describe("failures", () => {
 				},
 			});
 			try {
-				const error = await failure({
-					serverUrl: `http://127.0.0.1:${dropping.port}/`,
-					username: fakeUsername,
-					secret: fakePassword,
-				});
+				const error = await failure(passwordGrant(`http://127.0.0.1:${dropping.port}/`));
 
 				expect(error).toMatchObject({ name: "SubsonicError", code: "unreachable" });
 			} finally {
@@ -356,7 +359,7 @@ describe("failures", () => {
 			const messages: string[] = [];
 			for (const answer of answers) {
 				const server = serve({ routes: [on("getPlaylists", answer)] });
-				const error = await failure(passwordGrant(server));
+				const error = await failure(passwordGrant(server.url));
 				expect(error).toMatchObject({ code: "service-error" });
 				messages.push(error.message.replace(new URL(server.url).origin, "<origin>"));
 			}
@@ -370,11 +373,46 @@ describe("failures", () => {
 	test("a server nothing answers at is unreachable, naming the origin and the endpoint", async () => {
 		const serverUrl = await unreachableUrl();
 
-		const error = await failure({ serverUrl, username: fakeUsername, secret: fakePassword });
+		const error = await failure(passwordGrant(serverUrl));
 
 		expect(error).toMatchObject({ code: "unreachable" });
 		expect(error.message).toContain(new URL(serverUrl).origin);
 		expect(error.message).toContain("getOpenSubsonicExtensions");
+	});
+
+	test.each(["http://nas:port", "http://music.example.net:99999"])(
+		"a server URL that is no address (%s) is misconfigured, not a crash",
+		async (serverUrl) => {
+			const error = await failure(passwordGrant(serverUrl));
+
+			expect(error).toMatchObject({ name: "SubsonicError", code: "misconfigured" });
+		},
+	);
+
+	test("a failure message from the runtime that quotes the request loses its query and credentials", async () => {
+		const server = serve({ flavour: "legacy" });
+		const quoted: URL[] = [];
+		const realFetch = globalThis.fetch;
+		// A runtime that names the URL and the secret it was given when a signed-in request fails.
+		const stub = spyOn(globalThis, "fetch").mockImplementation(((input, init) => {
+			const url = new URL(String(input));
+			if (!url.pathname.endsWith("/ping.view")) return realFetch(input, init);
+			quoted.push(url);
+			return Promise.reject(new Error(`Could not connect to ${url.href} as "${fakePassword}"`));
+		}) as typeof fetch);
+		try {
+			const error = await failure(passwordGrant(server.url));
+
+			expect(error).toMatchObject({ code: "unreachable" });
+			const [url] = quoted;
+			const secrets = [fakePassword, url?.searchParams.get("t"), url?.searchParams.get("s")];
+			expect(secrets.map((secret) => typeof secret)).toEqual(["string", "string", "string"]);
+			for (const secret of secrets) expect(error.message).not.toContain(secret ?? "");
+			expect(error.message).not.toContain("?");
+			expect(error.message).toContain("Could not connect to");
+		} finally {
+			stub.mockRestore();
+		}
 	});
 
 	test.each<Flavour>(["navidrome", "legacy"])(
@@ -384,7 +422,7 @@ describe("failures", () => {
 			const logs: LogEntry[] = [];
 			// A server URL pasted with a credential in its query must not carry it onward.
 			const pasted = (url: string) => `${url}?u=${fakeUsername}&p=${fakePassword}`;
-			const grant = { ...passwordGrant(server), serverUrl: pasted(server.url) };
+			const grant = { ...passwordGrant(server.url), serverUrl: pasted(server.url) };
 			const failing = serve({
 				flavour,
 				routes: [on("getPlaylists", () => new Response(null, { status: 500 }))],
@@ -397,7 +435,7 @@ describe("failures", () => {
 				(await failure({ ...grant, serverUrl: pasted(await unreachableUrl()) }, logs)).message,
 				...(flavour === "navidrome"
 					? [
-							JSON.stringify(await check(keyGrant(server), logs)),
+							JSON.stringify(await testConnection(keyGrant(server.url), logs)),
 							(await failure({ serverUrl: server.url, secret: `${fakeApiKey}-wrong` }, logs))
 								.message,
 						]
@@ -419,7 +457,7 @@ describe("failures", () => {
 });
 
 describe("test()", () => {
-	test.each<[string, Flavour, (server: FakeSubsonic) => Grant]>([
+	test.each<[string, Flavour, (serverUrl: string) => Grant]>([
 		["a username and password", "navidrome", passwordGrant],
 		["an API key", "navidrome", keyGrant],
 		["a username and password", "gonic", passwordGrant],
@@ -427,39 +465,29 @@ describe("test()", () => {
 	])("ok with %s on %s, after the probe and one signed-in ping", async (_, flavour, grant) => {
 		const server = serve({ flavour });
 
-		expect(await check(grant(server))).toEqual({ ok: true });
+		expect(await testConnection(grant(server.url))).toEqual({ ok: true });
 		expect(endpoints(server.requests)).toEqual(["getOpenSubsonicExtensions", "ping"]);
 	});
 
 	test("invalid-credentials when the server refuses the password, after one signed-in request", async () => {
 		const server = serve();
 
-		const result = await check({ ...passwordGrant(server), secret: "wrong" });
+		const result = await testConnection({ ...passwordGrant(server.url), secret: "wrong" });
 
 		expect(result).toMatchObject({ ok: false, code: "invalid-credentials" });
 		expect(endpoints(signedIn(server.requests))).toEqual(["ping"]);
 	});
 
 	test("unreachable when nothing answers", async () => {
-		const result = await check({
-			serverUrl: await unreachableUrl(),
-			username: fakeUsername,
-			secret: fakePassword,
-		});
+		const result = await testConnection(passwordGrant(await unreachableUrl()));
 
 		expect(result).toMatchObject({ ok: false, code: "unreachable" });
 	});
 
-	test("misconfigured when the server doesn't take this kind of credential", async () => {
-		const server = serve({ routes: [on("ping", () => failed(41))] });
-
-		expect(await check(passwordGrant(server))).toMatchObject({ ok: false, code: "misconfigured" });
-	});
-
-	test("misconfigured, with the status, when the server answers with an error", async () => {
+	test("misconfigured, with the status, for a service-error", async () => {
 		const server = serve({ routes: [on("ping", () => new Response(null, { status: 404 }))] });
 
-		expect(await check(passwordGrant(server))).toMatchObject({
+		expect(await testConnection(passwordGrant(server.url))).toMatchObject({
 			ok: false,
 			code: "misconfigured",
 			message: expect.stringContaining("404"),
