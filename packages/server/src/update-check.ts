@@ -172,6 +172,13 @@ export function updateNotice(
 	};
 }
 
+/**
+ * Whether dismissing `version` is to be stored over `dismissed`. An older one is not: a tab left
+ * open on an older notice would bring a dismissed newer one back.
+ */
+export const replacesDismissal = (version: string, dismissed: string | undefined) =>
+	dismissed === undefined || isNewer(version, dismissed);
+
 /** Where and when the check asks; the real release list, clock and delays when absent. */
 export interface UpdateCheckOptions {
 	releasesUrl?: string;

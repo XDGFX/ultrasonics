@@ -274,6 +274,19 @@ describe("the update check", () => {
 		expect((await instance()).update).toBeNull();
 	});
 
+	test("dismissing a version older than the dismissed one changes nothing", async () => {
+		const { checker, instance, dismiss } = await checkingInstall("2.0.0");
+		fake.releases = [release("v2.0.2"), release("v2.0.1")];
+		await checker.check();
+		await dismiss({ version: "2.0.2" });
+
+		// As a tab left open on the older notice sends.
+		const stale = await dismiss({ version: "2.0.1" });
+
+		expect(stale.status).toBe(204);
+		expect((await instance()).update).toBeNull();
+	});
+
 	test("checks asked for together are one attempt", async () => {
 		const { checker } = await checkingInstall("2.0.0");
 		await Promise.all([checker.check(), checker.check()]);
