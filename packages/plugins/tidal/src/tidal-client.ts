@@ -159,29 +159,58 @@ export class TidalClient {
 		return { available: true, songs };
 	}
 
+	/**
+	 * Sends `body` as a JSON:API document and reads the answer as `schema`. Each write carries a
+	 * fresh `Idempotency-Key`, the same on its `429` retries, so Tidal applies it at most once.
+	 */
+	async write<T extends z.ZodType>(
+		method: "POST" | "DELETE",
+		schema: T,
+		path: string,
+		body: unknown,
+	): Promise<z.output<T>> {
+		const where = `${method} ${path}`;
+		const response = await this.#send(new URL(`${this.#base}${path}`), where, {
+			method,
+			body: JSON.stringify(body),
+			headers: {
+				"Content-Type": "application/vnd.api+json",
+				"Idempotency-Key": crypto.randomUUID(),
+			},
+		});
+		// The document promises a body, but a write that answers with none has still been taken.
+		const empty = response.status === 204 || response.headers.get("Content-Length") === "0";
+		const parsed = schema.safeParse(empty ? undefined : await readJson(response, where));
+		if (!parsed.success) {
+			throw new TidalError("service-error", `Tidal answered ${where} in an unexpected shape`);
+		}
+		return parsed.data;
+	}
+
 	async #json(path: string, query: Record<string, string>): Promise<unknown> {
 		const url = new URL(`${this.#base}${path}`);
 		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 		const where = `GET ${path}`;
-		const response = await this.#send(url, where);
-		try {
-			return await response.json();
-		} catch {
-			throw new TidalError(
-				"service-error",
-				`Tidal answered ${where} with something other than JSON`,
-			);
-		}
+		return readJson(await this.#send(url, where), where);
 	}
 
-	async #send(url: URL, where: string): Promise<Response> {
+	async #send(
+		url: URL,
+		where: string,
+		write?: { method: string; body: string; headers: Record<string, string> },
+	): Promise<Response> {
 		for (let retries = 0; ; retries += 1) {
 			const token = await this.#options.accessToken();
 			let response: Response;
 			try {
 				response = await fetch(url, {
-					method: "GET",
-					headers: { Accept: "application/vnd.api+json", Authorization: `Bearer ${token}` },
+					method: write?.method ?? "GET",
+					headers: {
+						...write?.headers,
+						Accept: "application/vnd.api+json",
+						Authorization: `Bearer ${token}`,
+					},
+					...(write ? { body: write.body } : {}),
 					redirect: "manual",
 					signal: AbortSignal.timeout(timeoutMs),
 				});
@@ -246,6 +275,14 @@ export class TidalClient {
 			`Tidal is rate-limiting ${where}; waiting ${waitMs / 1000} s before retrying`,
 		);
 		await this.#options.sleep(waitMs);
+	}
+}
+
+async function readJson(response: Response, where: string): Promise<unknown> {
+	try {
+		return await response.json();
+	} catch {
+		throw new TidalError("service-error", `Tidal answered ${where} with something other than JSON`);
 	}
 }
 

@@ -32,6 +32,10 @@ runConformance(createTidalPlugin({ apiBase: server.apiBase }), {
 				{ source: "favourites", name: "" },
 			],
 		},
+		outputs: {
+			valid: [{}, { existing: "update" }, { visibility: "public" }],
+			invalid: [{ visibility: "private" }, { existing: "replace" }],
+		},
 	},
 	credentials: { accessToken: fakeToken },
 });

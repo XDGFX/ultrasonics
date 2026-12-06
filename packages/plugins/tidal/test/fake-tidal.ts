@@ -1,7 +1,10 @@
 // An in-process Tidal API that answers from `fixtures/` in the JSON:API shapes of Tidal's OpenAPI
-// document (`info.version` 2026.12.04.1), pages by cursor and records every request it receives.
+// document (`info.version` 2026.12.04.1), pages by cursor, takes the playlist writes on a copy of
+// the fixtures and records every request it receives.
 // Code, so it lives outside `test/fixtures`, where the type-check would not see it.
 import { join } from "node:path";
+import { normaliseIsrc } from "@ultrasonics/plugin-sdk";
+import { z } from "zod";
 
 const fixtures = join(import.meta.dir, "fixtures");
 
@@ -24,13 +27,34 @@ export const playlistIds = {
 	missing: "f0f0f0f0-0000-4000-8000-000000000404",
 } as const;
 
-/** The playlists `filter[owners.id]=me` lists, in order. */
+/** The playlists `filter[owners.id]=me` lists, in order; a created one joins the end. */
 const owned = [playlistIds.focus, playlistIds.roadTrip, playlistIds.gym];
 /** The playlists `filter[collaborators.id]=me` lists, in order: Road Trip is in both. */
 const collaborative = [playlistIds.roadTrip, playlistIds.sharedMix];
 
 /** The most ISRCs one lookup may carry, as the document says; more answers `400`. */
 export const isrcsPerRequest = 20;
+
+/** The most items one add or remove may carry, as the document says; more answers `400`. */
+export const itemsPerWrite = 50;
+
+/** A track Tidal no longer offers: an add reports it in `meta.skipped` as `NOT_FOUND`. */
+export const unavailableTrackId = "3999";
+
+/** An item of a playlist, as the fake holds it. */
+export interface PlaylistItem {
+	id: string;
+	type: string;
+	itemId: string;
+}
+
+/** A playlist `POST /playlists` made, with the attributes it was sent. */
+export interface CreatedPlaylist {
+	id: string;
+	name: string;
+	description?: string;
+	accessType?: string;
+}
 
 /**
  * How `GET /tracks?filter[isrc]` answers. The document lists it for client credentials or an
@@ -45,6 +69,8 @@ export interface RecordedRequest {
 	path: string;
 	query: URLSearchParams;
 	headers: Headers;
+	/** A write's JSON body, parsed. */
+	body?: unknown;
 }
 
 /** Answers one request, or `undefined` to fall through to the fixtures. */
@@ -63,6 +89,10 @@ export interface FakeTidal {
 	/** The API base, as `createTidalPlugin({ apiBase })` takes it. */
 	apiBase: string;
 	requests: RecordedRequest[];
+	/** What a playlist holds now, in order; `undefined` for one the fake doesn't know. */
+	items(playlistId: string): PlaylistItem[] | undefined;
+	/** The playlists created, in order. */
+	created(): CreatedPlaylist[];
 	stop(): Promise<void>;
 }
 
@@ -78,6 +108,36 @@ interface Identifier {
 	type: string;
 	meta: Record<string, string>;
 }
+
+// The write payloads, as the document's `Playlists…Operation_Payload` schemas describe them.
+const CreateAttributes = z.strictObject({
+	name: z.string().min(1).max(250),
+	description: z.string().max(500).optional(),
+	accessType: z.enum(["PUBLIC", "UNLISTED"]).optional(),
+});
+const CreateBody = z.object({
+	data: z.object({ type: z.literal("playlists"), attributes: CreateAttributes }),
+});
+const ItemType = z.enum(["tracks", "videos"]);
+const AddBody = z.object({
+	data: z
+		.array(z.object({ id: z.string().min(1), type: ItemType }))
+		.min(1)
+		.max(itemsPerWrite),
+	meta: z.object({ onDuplicates: z.enum(["ADD", "FAIL", "SKIP"]).optional() }).optional(),
+});
+const RemoveBody = z.object({
+	data: z
+		.array(
+			z.object({
+				id: z.string().min(1),
+				type: ItemType,
+				meta: z.object({ itemId: z.string().min(1).max(36) }),
+			}),
+		)
+		.min(1)
+		.max(itemsPerWrite),
+});
 
 const load = <T>(name: string): Promise<T> => Bun.file(join(fixtures, name)).json();
 
@@ -139,6 +199,16 @@ export function startFakeTidal(options: FakeTidalOptions = {}): FakeTidal {
 	const { routes = [], pageSize = 20, cursors = "meta", isrcLookup = "accepted" } = options;
 	const requests: RecordedRequest[] = [];
 
+	// What writes change, copied so that each fake starts from the fixtures.
+	const ownedNow: string[] = [...owned];
+	const collaborators: string[] = [...collaborative];
+	const holding = new Map(Object.entries(playlistItems).map(([id, list]) => [id, [...list]]));
+	const createdPlaylists = new Map<string, Resource>();
+	const createRequests: CreatedPlaylist[] = [];
+	let itemsAdded = 0;
+	const playlistOf = (id: string) => createdPlaylists.get(id) ?? find("playlists", id);
+	const writable = (id: string) => ownedNow.includes(id) || collaborators.includes(id);
+
 	/** One page of `all`, by an opaque cursor that is the offset, base64url-encoded. */
 	function page<T>(all: T[], request: RecordedRequest) {
 		const cursor = request.query.get("page[cursor]");
@@ -159,17 +229,110 @@ export function startFakeTidal(options: FakeTidalOptions = {}): FakeTidal {
 	const includeOf = (request: RecordedRequest) =>
 		(request.query.get("include") ?? "").split(",").filter((path) => path !== "");
 
+	/** `POST /playlists`, as `PlaylistsCreateOperation_Payload` describes its body. */
+	function create(body: unknown): Response {
+		const attributes = CreateBody.safeParse(body).data?.data.attributes;
+		if (!attributes) return errorResponse(400, "INVALID_REQUEST", "Invalid playlist");
+		const id = crypto.randomUUID();
+		const resource: Resource = {
+			id,
+			type: "playlists",
+			attributes: { ...attributes, numberOfItems: 0, playlistType: "USER" },
+		};
+		createdPlaylists.set(id, resource);
+		createRequests.push({ id, ...attributes });
+		ownedNow.push(id);
+		holding.set(id, []);
+		return Response.json(
+			{ data: resource, links: { self: `/playlists/${id}` } },
+			{ status: 201, headers: { "Content-Type": "application/vnd.api+json" } },
+		);
+	}
+
+	/**
+	 * `POST /playlists/{id}/relationships/items`: adds at the end, honouring `meta.onDuplicates`
+	 * against what the playlist held before the request, and reports what it left out in
+	 * `meta.skipped`.
+	 */
+	function add(id: string, body: unknown): Response {
+		const parsed = AddBody.safeParse(body);
+		if (!parsed.success) return errorResponse(400, "INVALID_REQUEST", "Invalid items");
+		const items = holding.get(id) ?? [];
+		const present = new Set(items.map((item) => `${item.type}:${item.id}`));
+		const onDuplicates = parsed.data.meta?.onDuplicates ?? "ADD";
+		const requested = parsed.data.data;
+		if (onDuplicates === "FAIL" && requested.some((r) => present.has(`${r.type}:${r.id}`))) {
+			return errorResponse(409, "CONFLICT", "Already present");
+		}
+		const added: Identifier[] = [];
+		const skipped: { id: string; type: string; reason: string }[] = [];
+		for (const { id: itemId, type } of requested) {
+			if (itemId === unavailableTrackId) {
+				skipped.push({ id: itemId, type, reason: "NOT_FOUND" });
+			} else if (onDuplicates === "SKIP" && present.has(`${type}:${itemId}`)) {
+				skipped.push({ id: itemId, type, reason: "ALREADY_PRESENT" });
+			} else {
+				itemsAdded += 1;
+				added.push({ id: itemId, type, meta: { itemId: `added-${itemsAdded}` } });
+			}
+		}
+		holding.set(id, [...items, ...added]);
+		return document({
+			data: added,
+			links: { self: `/playlists/${id}/relationships/items` },
+			meta: { skipped },
+		});
+	}
+
+	/** `DELETE /playlists/{id}/relationships/items`: removes each occurrence named by `itemId`. */
+	function remove(id: string, body: unknown): Response {
+		const parsed = RemoveBody.safeParse(body);
+		if (!parsed.success) return errorResponse(400, "INVALID_REQUEST", "Invalid items");
+		const items = holding.get(id) ?? [];
+		const byItemId = new Map(items.map((item) => [item.meta.itemId, item]));
+		for (const entry of parsed.data.data) {
+			const item = byItemId.get(entry.meta.itemId);
+			if (!item || item.id !== entry.id || item.type !== entry.type) {
+				return errorResponse(400, "INVALID_REQUEST", "No such item");
+			}
+		}
+		const removed = new Set(parsed.data.data.map((entry) => entry.meta.itemId));
+		holding.set(
+			id,
+			items.filter((item) => !removed.has(item.meta.itemId ?? "")),
+		);
+		return document({ links: { self: `/playlists/${id}/relationships/items` } });
+	}
+
+	function write(request: RecordedRequest): Response | undefined {
+		const { method, path, headers, body } = request;
+		if (method === "GET") return undefined;
+		if (headers.get("Content-Type") !== "application/vnd.api+json") {
+			return errorResponse(415, "UNSUPPORTED_MEDIA_TYPE", "Unsupported media type");
+		}
+		if (method === "POST" && path === "/playlists") return create(body);
+		const items = /^\/playlists\/([^/]+)\/relationships\/items$/.exec(path);
+		const id = decodeURIComponent(items?.[1] ?? "");
+		if (!items || !playlistOf(id)) return errorResponse(404, "NOT_FOUND", "Resource not found");
+		if (!writable(id)) return errorResponse(403, "UNAUTHORIZED", "Access forbidden");
+		if (method === "POST") return add(id, body);
+		if (method === "DELETE") return remove(id, body);
+		return errorResponse(405, "METHOD_NOT_ALLOWED", "Method not allowed");
+	}
+
 	function answer(request: RecordedRequest): Response | Promise<Response> {
 		const { path, query } = request;
+		const written = write(request);
+		if (written) return written;
 		if (path === "/users/me") return document(user);
 
 		if (path === "/playlists") {
 			const owner = query.get("filter[owners.id]");
 			const collaborator = query.get("filter[collaborators.id]");
-			const ids = owner === "me" ? owned : collaborator === "me" ? collaborative : undefined;
+			const ids = owner === "me" ? ownedNow : collaborator === "me" ? collaborative : undefined;
 			if (!ids) return errorResponse(400, "INVALID_REQUEST", "A filter is required");
 			const { items, links } = page(ids, request);
-			return document({ data: items.map((id) => find("playlists", id)), links });
+			return document({ data: items.map(playlistOf), links });
 		}
 
 		const playlist = /^\/playlists\/([^/]+)(\/relationships\/items)?$/.exec(path);
@@ -178,10 +341,10 @@ export function startFakeTidal(options: FakeTidalOptions = {}): FakeTidal {
 			if (id === playlistIds.forbidden) {
 				return errorResponse(403, "UNAUTHORIZED", "Access forbidden");
 			}
-			const resource = find("playlists", id);
+			const resource = playlistOf(id);
 			if (!resource) return errorResponse(404, "NOT_FOUND", "Resource not found");
 			if (!playlist[2]) return document({ data: resource, links: { self: path } });
-			const { items, links } = page(playlistItems[id] ?? [], request);
+			const { items, links } = page(holding.get(id) ?? [], request);
 			return document({ data: items, links, included: includedFor(items, includeOf(request)) });
 		}
 
@@ -209,7 +372,9 @@ export function startFakeTidal(options: FakeTidalOptions = {}): FakeTidal {
 				isrcLookup === "empty-200"
 					? []
 					: isrcs.flatMap((isrc) => {
-							const track = tracks.find((t) => t.attributes.isrc === isrc);
+							const track = tracks.find(
+								(t) => normaliseIsrc(String(t.attributes.isrc ?? "")) === normaliseIsrc(isrc),
+							);
 							return track ? [track] : [];
 						});
 			const include = includeOf(request);
@@ -244,6 +409,7 @@ export function startFakeTidal(options: FakeTidalOptions = {}): FakeTidal {
 				query: url.searchParams,
 				headers: raw.headers,
 			};
+			if (raw.method !== "GET") request.body = await raw.json().catch(() => undefined);
 			requests.push(request);
 			for (const route of routes) {
 				const routed = route(request);
@@ -259,6 +425,11 @@ export function startFakeTidal(options: FakeTidalOptions = {}): FakeTidal {
 	return {
 		apiBase: `${server.url.origin}/v2`,
 		requests,
+		items: (id) =>
+			holding
+				.get(id)
+				?.map((item) => ({ id: item.id, type: item.type, itemId: item.meta.itemId ?? "" })),
+		created: () => [...createRequests],
 		stop: () => server.stop(true),
 	};
 }

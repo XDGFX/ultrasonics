@@ -1,7 +1,9 @@
 import { defineAuth, definePlugin, type Log, type TestResult } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { inputSettings } from "./input-settings.ts";
+import { outputSettings } from "./output-settings.ts";
 import { readPlaylists } from "./playlist-input.ts";
+import { writePlaylists } from "./playlist-output.ts";
 import { TidalClient, TidalError } from "./tidal-client.ts";
 
 export interface TidalPluginOptions {
@@ -44,10 +46,14 @@ export function createTidalPlugin(options: TidalPluginOptions) {
 		version: "1.0.0",
 		mode: ["playlists"],
 		auth: defineAuth({ service: "tidal", flow: "oauth2-pkce", scopes }),
-		instanceSettings: { inputs: inputSettings },
+		instanceSettings: { inputs: inputSettings, outputs: outputSettings },
 		run: {
 			async inputs(ctx) {
 				return readPlaylists(clientFor(ctx.auth, ctx.log), ctx.instance, ctx.log);
+			},
+			async outputs(ctx) {
+				const client = clientFor(ctx.auth, ctx.log);
+				return writePlaylists(client, ctx.instance, ctx.songs.playlists, ctx.log, ctx);
 			},
 		},
 		async test(ctx): Promise<TestResult> {
