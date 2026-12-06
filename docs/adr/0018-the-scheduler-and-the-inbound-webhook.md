@@ -103,6 +103,11 @@ v1's Hours, Days and Weeks map to the matching `unit` with `count: 1`, anchored 
 (ADR-0017 §4). v1's "Months" was a fixed 2,628,000 seconds, not a calendar month; it becomes four
 weeks, noted in the import report. The zone comes from `TZ`, or UTC when it is unset.
 
+*Amended by [Spec: the v1 importer and the shared name filter](https://github.com/XDGFX/ultrasonics/issues/177),
+decision 2 (Cal, 2026-11-16):* the importer keeps v1's interval count, rounded to a whole number,
+and turns "Months" into days at v1's 2,628,000 seconds a month, with a note in the import report
+when the schedule changed. The code follows that decision (#324).
+
 ## Consequences
 
 - A scheduled run starts up to 60 seconds late. With a one-hour minimum, nobody will notice.
