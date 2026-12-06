@@ -124,4 +124,18 @@ export const playlistFolder: FakePlugin = {
 			: { ok: false, code: "misconfigured", message: "that folder can't be read" },
 };
 
+/** A second `oauth2-pkce` service, whose client form carries its own notice. Seeded on its own. */
+export const tidal: FakePlugin = {
+	name: "tidal",
+	description: "Reads and writes playlists on your Tidal account",
+	version: "1.0.0",
+	mode: ["playlists"],
+	auth: defineAuth({
+		service: "tidal",
+		flow: "oauth2-pkce",
+		scopes: ["playlists.read", "playlists.write", "collection.read", "search.read", "user.read"],
+	}),
+	instanceSettings: { inputs: z.object({}) },
+};
+
 export const catalogue = [spotify, plex, deduplicate, playlistFolder];

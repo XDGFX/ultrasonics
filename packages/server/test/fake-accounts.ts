@@ -1,6 +1,7 @@
-// An in-process Spotify accounts service: `/authorize` and `/api/token`, enough of PKCE to check
-// what the provider sends, recording every token request. Its answers follow Spotify's
-// "Authorization Code with PKCE" and "Refreshing tokens" tutorials.
+// An in-process accounts service for Spotify and Tidal: `/authorize` and `/api/token`, enough of PKCE
+// to check what the provider sends, recording every token request. Its answers follow Spotify's
+// "Authorization Code with PKCE" and "Refreshing tokens" tutorials; Tidal's authorisation guide
+// documents the same exchange and refresh.
 import { createHash } from "node:crypto";
 import type { OAuthEndpoints } from "../src/auth/pkce-flow.ts";
 
@@ -34,7 +35,7 @@ const base64url = (buffer: Buffer) => buffer.toString("base64url");
 
 export function startFakeAccounts(): FakeAccounts {
 	const codes = new Map<string, Issued>();
-	const refreshTokens = new Map<string, string>(); // refresh token -> client id
+	const refreshTokens = new Map<string, { clientId: string; scope: string }>();
 	let serial = 0;
 	let held: Promise<void> | undefined;
 	const next = (prefix: string) => `${prefix}-${++serial}-${crypto.randomUUID()}`;
@@ -70,7 +71,7 @@ export function startFakeAccounts(): FakeAccounts {
 		if (refresh) {
 			const refreshToken = next("refresh");
 			fake.issued.push(refreshToken);
-			refreshTokens.set(refreshToken, clientId);
+			refreshTokens.set(refreshToken, { clientId, scope });
 			body.refresh_token = refreshToken;
 		}
 		return Response.json(body);
@@ -139,27 +140,26 @@ export function startFakeAccounts(): FakeAccounts {
 						return Response.json({ error: "invalid_client" }, { status: 400 });
 					}
 					const token = form.get("refresh_token") ?? "";
-					if (answer === "invalid_grant" || refreshTokens.get(token) !== clientId) {
+					const granted = refreshTokens.get(token);
+					if (answer === "invalid_grant" || granted?.clientId !== clientId) {
 						return Response.json(
 							{ error: "invalid_grant", error_description: "Refresh token revoked" },
 							{ status: 400 },
 						);
 					}
-					const scope = "playlist-read-private playlist-read-collaborative user-library-read";
-					if (answer === "keep") return tokens(clientId, scope, false);
+					if (answer === "keep") return tokens(clientId, granted.scope, false);
 					refreshTokens.delete(token);
-					return tokens(clientId, scope, true);
+					return tokens(clientId, granted.scope, true);
 				}
 				return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
 			}
 			return new Response("Not Found", { status: 404 });
 		},
 	});
-	fake.endpoints = {
-		spotify: {
-			authoriseUrl: `${server.url.origin}/authorize`,
-			tokenUrl: `${server.url.origin}/api/token`,
-		},
+	const endpoint = {
+		authoriseUrl: `${server.url.origin}/authorize`,
+		tokenUrl: `${server.url.origin}/api/token`,
 	};
+	fake.endpoints = { spotify: endpoint, tidal: endpoint };
 	return fake;
 }

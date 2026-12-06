@@ -14,6 +14,10 @@ export const serviceEndpoints: OAuthEndpoints = {
 		authoriseUrl: "https://accounts.spotify.com/authorize",
 		tokenUrl: "https://accounts.spotify.com/api/token",
 	},
+	tidal: {
+		authoriseUrl: "https://login.tidal.com/authorize",
+		tokenUrl: "https://auth.tidal.com/v1/oauth2/token",
+	},
 };
 
 /** How long a started connect may wait for its return. */

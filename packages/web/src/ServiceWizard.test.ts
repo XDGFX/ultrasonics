@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { defineAuth } from "@ultrasonics/plugin-sdk";
 import { mountApp, settle } from "../test/mount-app.ts";
 import { EXAMPLE_CLIENT_ID, type FakePlugin } from "./fake-api.ts";
-import { plex, spotify } from "./fake-catalogue.ts";
+import { catalogue, plex, spotify, tidal } from "./fake-catalogue.ts";
 
 afterEach(() => {
 	document.body.innerHTML = "";
@@ -80,6 +80,17 @@ describe("the service-auth wizard", () => {
 			await settle();
 			expect(await navigator.clipboard.readText()).toBe(uri);
 			expect(step.find('input[name="clientId"]').exists()).toBe(true);
+		});
+
+		test("draws a client form's own warning above its client ID field", async () => {
+			const { wrapper } = await mountApp("/services/tidal", {
+				plugins: [...catalogue, tidal],
+				unregisteredClients: ["tidal"],
+			});
+			const step = wrapper.get('[data-requirement="client"]');
+			const warning = step.get('[role="note"]').element;
+			const field = step.get('input[name="clientId"]').element;
+			expect(warning.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		});
 
 		test("moves on to connect once the client is saved", async () => {

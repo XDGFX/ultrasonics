@@ -12,7 +12,7 @@ import {
 	type FakeAccounts,
 	type RefreshAnswer,
 	startFakeAccounts,
-} from "../../test/fake-spotify-accounts.ts";
+} from "../../test/fake-accounts.ts";
 import { ConnectOutcome, ErrorBody, IssuesBody, RedirectUri, ServiceStatus } from "../api.ts";
 import { operatorSettings } from "../operator-settings.ts";
 import { bodyOf, eventually, type TestApp, useTestApp } from "../test-support.ts";

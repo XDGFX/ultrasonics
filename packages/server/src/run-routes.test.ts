@@ -10,7 +10,7 @@ import {
 } from "@ultrasonics/core";
 import type { RunTrigger } from "@ultrasonics/db";
 import { AuthChallenge } from "@ultrasonics/plugin-sdk";
-import { startFakeAccounts } from "../test/fake-spotify-accounts.ts";
+import { startFakeAccounts } from "../test/fake-accounts.ts";
 import { heldSpotify, holds, registryOf, sink, spotify } from "../test/fixture-plugins.ts";
 import {
 	Applet,

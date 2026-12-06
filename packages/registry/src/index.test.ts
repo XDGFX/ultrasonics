@@ -17,6 +17,7 @@ test("each entry loads the plugin registered under its name", async () => {
 		"plex",
 		"spotify",
 		"subsonic",
+		"tidal",
 	]);
 });
 
