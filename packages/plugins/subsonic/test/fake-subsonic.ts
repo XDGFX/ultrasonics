@@ -63,15 +63,55 @@ interface StoredPlaylist {
 	rest: Record<string, unknown>;
 }
 
+/** A playlist as the server holds it now. */
+export interface HeldPlaylist {
+	id: string;
+	name: string;
+	comment?: string;
+	owner: string;
+	/** The songs `getPlaylist` would list, in order. */
+	songIds: string[];
+}
+
 export interface FakeSubsonic {
 	/** The server's base URL, with any base path and a trailing slash. */
 	url: string;
 	requests: RecordedRequest[];
 	/** Adds a song to the library, exactly as given. */
 	addSong(child: Child): void;
+	/** Takes a song out of the library, as deleting its file would. */
+	removeSong(id: string): void;
 	/** Adds a playlist after those already held, and answers its id. */
 	addPlaylist(playlist: NewPlaylist): string;
+	/** Deletes a playlist, as its owner would in the server's own UI. */
+	removePlaylist(id: string): void;
+	/** Renames a playlist, as its owner would in the server's own UI. */
+	renamePlaylist(id: string, name: string): void;
+	/** Every playlist the server holds now, in the order `getPlaylists` lists them. */
+	playlists(): HeldPlaylist[];
 	stop(): Promise<void>;
+}
+
+/** The id of the `n`th generated song. */
+export const generatedId = (n: number) => `generated-${n}`;
+
+/**
+ * A song for a generated library. Its title, artist and length resemble no other's, so the
+ * matcher pairs it with nothing but itself.
+ */
+export function generatedSong(n: number): Child {
+	const hash = createHash("md5").update(String(n)).digest();
+	const word = (from: number, length: number) =>
+		[...hash.subarray(from, from + length)]
+			.map((byte) => String.fromCharCode(97 + (byte % 26)))
+			.join("");
+	return {
+		id: generatedId(n),
+		isDir: false,
+		title: word(0, 9),
+		artist: word(9, 7),
+		duration: 60 + ((n * 7) % 600),
+	};
 }
 
 interface Fixture {
@@ -178,15 +218,21 @@ export interface FakeOptions {
 	basePath?: string;
 	/** Tried in order before the fake's own answer. */
 	routes?: Route[];
+	/** `false` for a server of this flavour that doesn't list `formPost`. */
+	formPost?: boolean;
+	/** The most songs one `search3` page holds, whatever was asked for: a server that caps the page size. */
+	maxPageSize?: number;
 }
 
 /** Starts the fake on a free local port, as `navidrome` unless told otherwise. */
 export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 	const { flavour = "navidrome", basePath = "", routes = [] } = options;
+	const { maxPageSize = Number.POSITIVE_INFINITY } = options;
+	const offered = extensions[flavour]?.filter((extension) => {
+		return options.formPost !== false || (extension as { name: string }).name !== "formPost";
+	});
 	const takesFormPost =
-		extensions[flavour]?.some((extension) => {
-			return (extension as { name: string }).name === "formPost";
-		}) ?? false;
+		offered?.some((extension) => (extension as { name: string }).name === "formPost") ?? false;
 
 	const library = new Map<string, Child>();
 	for (const song of (payloadOf("search3.json").searchResult3 as { song: Child[] }).song) {
@@ -211,6 +257,7 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 		});
 	}
 	let nextPlaylistId = 800001000;
+	const pastTheEnd = payloadOf("search3-past-the-end.json");
 
 	/** `undefined` when the sign-in is good, else the refusal a server would send. */
 	function refusal(parameters: URLSearchParams): Response | undefined {
@@ -249,13 +296,45 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 		};
 	}
 
+	/** One playlist as `getPlaylist` and `createPlaylist` answer it. Navidrome leaves an empty `entry` out. */
+	function detail(playlist: StoredPlaylist): Record<string, unknown> {
+		const entry = songsOf(playlist);
+		return { ...listing(playlist), ...(entry.length > 0 ? { entry } : {}) };
+	}
+
+	/** Whether the fake user may write `playlist`. Gonic has no smart playlists. */
+	const isWritable = (playlist: StoredPlaylist) =>
+		playlist.owner === fakeUsername && !(flavour === "navidrome" && playlist.smart);
+
+	/**
+	 * Gonic fails a whole write that names a song it doesn't hold. What Navidrome does is
+	 * unverified: the fake keeps the id and never lists it, which is a write that says more than it
+	 * did.
+	 */
+	const refusesUnknown = (songIds: string[]) =>
+		flavour === "gonic" && songIds.some((id) => !library.has(id));
+
+	function add(playlist: NewPlaylist): StoredPlaylist {
+		const stored: StoredPlaylist = {
+			id: String(nextPlaylistId++),
+			name: playlist.name,
+			...(playlist.comment === undefined ? {} : { comment: playlist.comment }),
+			owner: fakeUsername,
+			public: false,
+			smart: false,
+			songIds: playlist.songIds ?? [],
+			rest: {},
+		};
+		playlists.set(stored.id, stored);
+		return stored;
+	}
+
 	function answer(request: RecordedRequest): Response {
 		// A server without the extension reads nothing from a form body.
 		const parameters = takesFormPost ? parametersOf(request) : request.query;
 		if (request.endpoint === "") return notFound();
 		if (parameters.get("f") !== "json") return xml();
 		if (request.endpoint === "getOpenSubsonicExtensions") {
-			const offered = extensions[flavour];
 			return offered === undefined ? notFound() : ok({ openSubsonicExtensions: offered }, flavour);
 		}
 		const refused = refusal(parameters);
@@ -279,11 +358,58 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 				if (id === null) return failed(10);
 				const playlist = playlists.get(id);
 				if (playlist === undefined) return failed(70);
-				const entry = songsOf(playlist);
-				return ok(
-					{ playlist: { ...listing(playlist), ...(entry.length > 0 ? { entry } : {}) } },
-					flavour,
-				);
+				return ok({ playlist: detail(playlist) }, flavour);
+			}
+			case "tokenInfo":
+				// Only a server with API keys has the endpoint, and only a key is a token to describe.
+				if (flavour !== "navidrome" || !parameters.has("apiKey")) return notFound();
+				return ok({ tokenInfo: { username: fakeUsername } }, flavour);
+			case "search3": {
+				const query = parameters.get("query");
+				if (query === null) return failed(10);
+				// Gonic reads only the two-character `""` as "everything"; Navidrome takes a blank query too.
+				const everything = query === '""' || (flavour === "navidrome" && query === "");
+				const count = Math.min(Number(parameters.get("songCount") ?? 20), maxPageSize);
+				const offset = Number(parameters.get("songOffset") ?? 0);
+				const song = everything ? [...library.values()].slice(offset, offset + count) : [];
+				// Navidrome leaves an empty list out of its JSON.
+				const result = song.length > 0 ? { searchResult3: { song } } : pastTheEnd;
+				return ok(result, flavour);
+			}
+			case "createPlaylist": {
+				const playlistId = parameters.get("playlistId");
+				const name = parameters.get("name");
+				const songIds = parameters.getAll("songId");
+				if (refusesUnknown(songIds)) return failed(70);
+				if (playlistId === null) {
+					if (name === null) return failed(10);
+					const created = add({ name, songIds });
+					return ok({ playlist: detail(created) }, flavour);
+				}
+				const playlist = playlists.get(playlistId);
+				if (playlist === undefined) return failed(70);
+				if (!isWritable(playlist)) return failed(50);
+				if (flavour === "gonic") {
+					// Gonic replaces the songs whatever it was sent, and renames when sent a name.
+					playlist.songIds = songIds;
+					if (name !== null) playlist.name = name;
+				} else if (songIds.length > 0) {
+					// Navidrome ignores `name` here, and keeps the songs when sent none.
+					playlist.songIds = songIds;
+				}
+				return ok({ playlist: detail(playlist) }, flavour);
+			}
+			case "updatePlaylist": {
+				const playlist = playlists.get(parameters.get("playlistId") ?? "");
+				if (playlist === undefined) return failed(70);
+				// Gonic answers a write to someone else's playlist with success, and does nothing.
+				if (!isWritable(playlist)) return flavour === "gonic" ? ok({}, flavour) : failed(50);
+				const toAdd = parameters.getAll("songIdToAdd");
+				if (refusesUnknown(toAdd)) return failed(70);
+				playlist.songIds.push(...toAdd);
+				const comment = parameters.get("comment");
+				if (comment !== null) playlist.comment = comment;
+				return ok({}, flavour);
 			}
 			default:
 				return notFound();
@@ -324,20 +450,21 @@ export function startFakeSubsonic(options: FakeOptions = {}): FakeSubsonic {
 		url: `${server.url.origin}${basePath}/`,
 		requests,
 		addSong: (child) => void library.set(child.id, child),
-		addPlaylist(playlist) {
-			const id = String(nextPlaylistId++);
-			playlists.set(id, {
-				id,
+		removeSong: (id) => void library.delete(id),
+		addPlaylist: (playlist) => add(playlist).id,
+		removePlaylist: (id) => void playlists.delete(id),
+		renamePlaylist(id, name) {
+			const playlist = playlists.get(id);
+			if (playlist) playlist.name = name;
+		},
+		playlists: () =>
+			[...playlists.values()].map((playlist) => ({
+				id: playlist.id,
 				name: playlist.name,
 				...(playlist.comment === undefined ? {} : { comment: playlist.comment }),
-				owner: fakeUsername,
-				public: false,
-				smart: false,
-				songIds: playlist.songIds ?? [],
-				rest: {},
-			});
-			return id;
-		},
+				owner: playlist.owner,
+				songIds: songsOf(playlist).map((song) => song.id),
+			})),
 		stop: () => server.stop(true),
 	};
 }

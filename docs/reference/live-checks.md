@@ -10,3 +10,5 @@ No host name, address, token or song data goes in this file.
 | Plugin | Direction | Date | Commit | Outcome | Notes |
 |---|---|---|---|---|---|
 | `apple-music` | input | — | — | `not yet` | Built against pages saved on 2026-12-06 (spec #269). No run through the UI yet. |
+| `subsonic` | input | — | — | `not yet` | Waits on the home server's Navidrome (#242). Spec #256: connect with an API key and with a username and password, then read a playlist. |
+| `subsonic` | output | — | — | `not yet` | Waits on the home server's Navidrome (#242). Spec #256: create, append to and update a playlist, and settle the four unverified points in `packages/plugins/subsonic/README.md`. |
