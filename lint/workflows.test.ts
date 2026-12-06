@@ -10,15 +10,16 @@ const root = join(import.meta.dir, "..");
 const directory = join(root, ".github", "workflows");
 
 const Workflow = z.object({
+	on: z.record(z.string(), z.unknown()),
 	permissions: z.unknown(),
 	env: z.record(z.string(), z.string()).optional(),
 	jobs: z.record(
 		z.string(),
-		z.object({
+		// Loose, so that a job's whole text can be searched, whatever its steps are made of.
+		z.looseObject({
 			if: z.string().optional(),
 			permissions: z.record(z.string(), z.string()).optional(),
 			env: z.record(z.string(), z.string()).optional(),
-			steps: z.array(z.object({ run: z.string().optional() })),
 		}),
 	),
 });
@@ -35,8 +36,9 @@ const jobs = workflows.flatMap(({ file, jobs }) =>
 
 /** The only condition under which a job may reach the registry. */
 const ON_A_RELEASE_ALONE = "github.event_name == 'release'";
-/** A command that logs in to a registry, pushes an image or writes a tag. */
-const REACHES_A_REGISTRY = /docker login|docker push|push=true|--push\b|imagetools create/;
+/** A command or an action, in a job's JSON, that logs in to a registry, pushes an image or writes a tag. */
+const REACHES_A_REGISTRY =
+	/docker login|docker push|login-action|build-push-action|push=true|"push":"?true|--push\b|type=registry|imagetools create/;
 
 describe("the workflows", () => {
 	test("pin every action to a commit, with its version in a comment", () => {
@@ -70,12 +72,18 @@ describe("the workflows", () => {
 	});
 
 	test("reach a registry only from jobs that run on a release alone", () => {
-		const reaching = jobs.filter((job) =>
-			job.steps.some((step) => REACHES_A_REGISTRY.test(step.run ?? "")),
-		);
+		const reaching = jobs.filter((job) => REACHES_A_REGISTRY.test(JSON.stringify(job)));
 		expect(reaching.length).toBeGreaterThan(0);
 		for (const { job, if: condition } of reaching) {
 			expect({ job, condition }).toEqual({ job, condition: ON_A_RELEASE_ALONE });
+		}
+	});
+
+	test("treat a release as published once, when it is published", () => {
+		const onRelease = workflows.filter(({ on }) => "release" in on);
+		expect(onRelease.length).toBeGreaterThan(0);
+		for (const { file, on } of onRelease) {
+			expect({ file, release: on.release }).toEqual({ file, release: { types: ["published"] } });
 		}
 	});
 

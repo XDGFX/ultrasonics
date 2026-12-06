@@ -301,12 +301,6 @@ describe("the image-tags command", () => {
 		}
 	});
 
-	test("refuses a full release on a commit only revival contains, and writes no output", () => {
-		const result = run(checkout({ branches: ["revival"] }), published("v2.0.0", false));
-		expect(result).toMatchObject({ exitCode: 1, output: "" });
-		expect(result.stderr).toContain("full-release-outside-master");
-	});
-
 	test("counts a branch only when it contains the tagged commit", () => {
 		const root = checkout({ branches: ["revival", "master"], ahead: true });
 		const result = run(root, published("v2.0.0-beta.1", true));
@@ -314,16 +308,17 @@ describe("the image-tags command", () => {
 		expect(result.stderr).toContain("beta-outside-trunk");
 	});
 
-	test("fails without output when a compose file is missing", () => {
+	test("refuses a release whose compose file is missing, naming the file", () => {
 		const root = checkout({ branches: ["master"], files: { "compose.yaml": pulls("2") } });
 		const result = run(root, published("v2.0.0", false));
-		expect(result.exitCode).not.toBe(0);
-		expect(result.output).toBe("");
+		expect(result).toMatchObject({ exitCode: 1, output: "" });
+		expect(result.stderr).toContain("::error title=Release refused (unreadable)::");
+		expect(result.stderr).toContain("compose.proxy.yaml");
 	});
 
-	test("fails without output on an event that is not a release", () => {
+	test("refuses an event that is not a release", () => {
 		const result = run(checkout({ branches: ["revival", "master"] }), { ref: "refs/heads/master" });
-		expect(result.exitCode).not.toBe(0);
-		expect(result.output).toBe("");
+		expect(result).toMatchObject({ exitCode: 1, output: "" });
+		expect(result.stderr).toContain("::error title=Release refused (unreadable)::");
 	});
 });

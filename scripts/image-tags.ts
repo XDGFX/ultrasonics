@@ -37,7 +37,7 @@ const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-beta\.(0|[1-9]\d*))?$/;
 
 /** The version and tags to publish a release under, or why it must not be published. */
 export function imageTags(release: Release): Verdict {
-	const { tagName, prerelease, branches, composeImageTags } = release;
+	const { tagName, prerelease, branches } = release;
 	const refuse = (rule: Rule, reason: string): Verdict => ({ kind: "refuse", rule, reason });
 
 	const parts = TAG.exec(tagName);
@@ -82,7 +82,7 @@ export function imageTags(release: Release): Verdict {
 			`The commit ${tagName} tags is not in master, the only branch a full release, and so \`latest\`, comes from.`,
 		);
 	}
-	const strays = composeImageTags.filter((tag) => tag !== major);
+	const strays = release.composeImageTags.filter((tag) => tag !== major);
 	if (strays.length > 0) {
 		return refuse(
 			"compose-tag",
@@ -153,6 +153,13 @@ function releaseFromRunner(root: string, eventPath: string): Release {
 	};
 }
 
+/** Ends the job with an error on the run's page; a workflow command's text is one escaped line. */
+function failJob(why: Rule | "unreadable", reason: string): never {
+	const escaped = reason.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+	console.error(`::error title=Release refused (${why})::${escaped}`);
+	process.exit(1);
+}
+
 if (import.meta.main) {
 	const { GITHUB_EVENT_PATH: eventPath, GITHUB_OUTPUT: outputPath } = process.env;
 	if (!eventPath || !outputPath) {
@@ -161,11 +168,13 @@ if (import.meta.main) {
 		);
 		process.exit(2);
 	}
-	const verdict = imageTags(releaseFromRunner(process.cwd(), eventPath));
-	if (verdict.kind === "refuse") {
-		console.error(`::error title=Release refused (${verdict.rule})::${verdict.reason}`);
-		process.exit(1);
+	let verdict: Verdict;
+	try {
+		verdict = imageTags(releaseFromRunner(process.cwd(), eventPath));
+	} catch (error) {
+		failJob("unreadable", error instanceof Error ? error.message : String(error));
 	}
+	if (verdict.kind === "refuse") failJob(verdict.rule, verdict.reason);
 	console.log(`Publishing ${verdict.version} as: ${verdict.tags.join(" ")}`);
 	appendFileSync(outputPath, `version=${verdict.version}\ntags=${verdict.tags.join(" ")}\n`);
 }
