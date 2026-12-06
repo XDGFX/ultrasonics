@@ -2,6 +2,7 @@ import { MatchIndex } from "@ultrasonics/matcher";
 import type { Log, Playlist, PlaylistInput, Song } from "@ultrasonics/plugin-sdk";
 import type { LastfmClient } from "./lastfm-client.ts";
 import { type ModifierSettings, sourceName } from "./modifier-settings.ts";
+import type { SimilarCache } from "./similar-cache.ts";
 import { requestCeiling, type Seed, SimilarAnswers, type SimilarTrack } from "./similar-tracks.ts";
 import { trackKey } from "./track.ts";
 
@@ -54,25 +55,29 @@ interface Ranking {
 	/** Every similar track, the highest sum of `match` first. */
 	tracks: SimilarTrack[];
 	askedAbout: number;
+	/** How many of those the cache answered, at no request. */
+	cached: number;
 	unknown: number;
 }
 
 /** Asks about each seed and ranks the answers by the sum of `match` (spec #271, decision 6). */
 async function rank(seeds: readonly Seed[], answers: SimilarAnswers): Promise<Ranking> {
 	const scores = new Map<string, { track: SimilarTrack; score: number }>();
+	let cached = 0;
 	let unknown = 0;
 	let unasked = 0;
 	for (const seed of seeds) {
-		const answer = await answers.of(seed);
-		if (answer === "unasked") {
+		const found = await answers.of(seed);
+		if (found === "unasked") {
 			unasked += 1;
 			continue;
 		}
-		if (answer === "unknown") {
+		if (found.cached) cached += 1;
+		if (found.answer === "unknown") {
 			unknown += 1;
 			continue;
 		}
-		for (const track of answer) {
+		for (const track of found.answer) {
 			const key = trackKey(track.artist, track.title);
 			const seen = scores.get(key);
 			if (seen) seen.score += track.match;
@@ -82,7 +87,7 @@ async function rank(seeds: readonly Seed[], answers: SimilarAnswers): Promise<Ra
 	// The sort is stable, so tracks that tie stay in the order they were first seen in.
 	const ranked = [...scores.values()].sort((a, b) => b.score - a.score);
 	const askedAbout = seeds.length - unasked;
-	return { tracks: ranked.map(({ track }) => track), askedAbout, unknown };
+	return { tracks: ranked.map(({ track }) => track), askedAbout, cached, unknown };
 }
 
 /**
@@ -128,9 +133,9 @@ async function similarPlaylist(
 		log.info(`Left out "${source.name}": it has no song with an artist to ask Last.fm about.`);
 		return undefined;
 	}
-	const { tracks, askedAbout, unknown } = await rank(seeds, answers);
+	const { tracks, askedAbout, cached, unknown } = await rank(seeds, answers);
 	const { taken, dropped } = pick(tracks, source, settings.count);
-	const counts = `Songs asked about: ${askedAbout}; unknown to Last.fm: ${unknown}; similar songs added: ${taken.length}; dropped as already in the playlist: ${dropped}.`;
+	const counts = `Songs asked about: ${askedAbout}; answered from the cache: ${cached}; unknown to Last.fm: ${unknown}; similar songs added: ${taken.length}; dropped as already in the playlist: ${dropped}.`;
 	if (taken.length === 0) {
 		// An empty or unchanged playlist would wipe what an earlier run wrote through an output.
 		const why =
@@ -157,11 +162,12 @@ async function similarPlaylist(
  */
 export async function findSimilar(
 	client: LastfmClient,
+	cache: SimilarCache,
 	settings: ModifierSettings,
 	playlists: readonly Playlist[],
 	log: Log,
 ): Promise<{ playlists: PlaylistInput[] }> {
-	const answers = new SimilarAnswers(client, log);
+	const answers = new SimilarAnswers(client, cache, log);
 	const made: PlaylistInput[] = [];
 	for (const source of playlists) {
 		const playlist = await similarPlaylist(source, settings, answers, log);
