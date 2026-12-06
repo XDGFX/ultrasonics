@@ -1,0 +1,36 @@
+{
+	"similartracks": {
+		"track": [
+			{
+				"name": "Ray of Light",
+				"mbid": "",
+				"match": "10.95",
+				"url": "https://www.last.fm/music/Madonna/_/Ray+of+Light",
+				"streamable": { "fulltrack": "0", "#text": "1" },
+				"artist": { "name": "Madonna", "mbid": "79239441-bfd5-4981-a70c-55c3f15c1287", "url": "https://www.last.fm/music/Madonna" },
+				"image": [{"size":"small","#text":"https://lastfm.freetls.fastly.net/i/u/34s/2a96cbd8b46e442fc41c2b86b821562f.png"},{"size":"medium","#text":"https://lastfm.freetls.fastly.net/i/u/64s/2a96cbd8b46e442fc41c2b86b821562f.png"},{"size":"large","#text":"https://lastfm.freetls.fastly.net/i/u/174s/2a96cbd8b46e442fc41c2b86b821562f.png"}]
+			},
+			{
+				"name": " Frozen ",
+				"mbid": "",
+				"match": "9.5",
+				"url": "https://www.last.fm/music/Madonna/_/Frozen",
+				"streamable": { "fulltrack": "0", "#text": "1" },
+				"duration": "372",
+				"artist": { "name": "Madonna", "mbid": "79239441-bfd5-4981-a70c-55c3f15c1287", "url": "https://www.last.fm/music/Madonna" },
+				"image": [{"size":"small","#text":"https://lastfm.freetls.fastly.net/i/u/34s/2a96cbd8b46e442fc41c2b86b821562f.png"},{"size":"medium","#text":"https://lastfm.freetls.fastly.net/i/u/64s/2a96cbd8b46e442fc41c2b86b821562f.png"},{"size":"large","#text":"https://lastfm.freetls.fastly.net/i/u/174s/2a96cbd8b46e442fc41c2b86b821562f.png"}]
+			},
+			{
+				"name": "Strong Enough",
+				"mbid": "",
+				"match": "8.25",
+				"url": "https://www.last.fm/music/Cher/_/Strong+Enough",
+				"streamable": { "fulltrack": "0", "#text": "1" },
+				"duration": "0",
+				"artist": { "name": "Cher", "mbid": "bfcc6d75-a6a5-4bc6-8282-47aec8531818", "url": "https://www.last.fm/music/Cher" },
+				"image": [{"size":"small","#text":"https://lastfm.freetls.fastly.net/i/u/34s/2a96cbd8b46e442fc41c2b86b821562f.png"},{"size":"medium","#text":"https://lastfm.freetls.fastly.net/i/u/64s/2a96cbd8b46e442fc41c2b86b821562f.png"},{"size":"large","#text":"https://lastfm.freetls.fastly.net/i/u/174s/2a96cbd8b46e442fc41c2b86b821562f.png"}]
+			}
+		],
+		"@attr": { "track": "Believe", "artist": "Cher" }
+	}
+}

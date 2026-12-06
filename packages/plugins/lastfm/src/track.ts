@@ -19,6 +19,15 @@ const blankToAbsent = (value: string | null | undefined) => {
 	return trimmed ? trimmed : undefined;
 };
 
+/** An answer's `track` as a list: a lone track arrives as an object, and none as `[]` or absent. */
+export function tracksOf(track: unknown): unknown[] {
+	return track === undefined ? [] : Array.isArray(track) ? track : [track];
+}
+
+/** A track as Last.fm tells two apart: artist and title in lower case (spec #185, decision 2). */
+export const trackKey = (artist: string, title: string) =>
+	JSON.stringify([artist.toLowerCase(), title.toLowerCase()]);
+
 /** Whether a recent track is the one playing now, which has not been scrobbled yet. */
 export function isNowPlaying(raw: unknown): boolean {
 	return Track.safeParse(raw).data?.["@attr"]?.nowplaying === "true";
