@@ -1,16 +1,20 @@
 import { Database, SQLiteError } from "bun:sqlite";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { coreTitle } from "@ultrasonics/matcher";
 import { type Log, Song, type SongInput, toFileUri } from "@ultrasonics/plugin-sdk";
 
 /** The index's file in the plugin's `configDir` (spec #179, "The index"). */
 export const INDEX_FILE = "library.db";
 
 /** Bumped whenever the tables change: the index is a cache, rebuilt rather than migrated. */
-const SCHEMA_VERSION = "1";
+const SCHEMA_VERSION = "2";
 
-/** Each candidate query's cap, so a common title can't flood the matcher. */
-const CANDIDATE_LIMIT = 25;
+/**
+ * The cap on the files one ISRC or MusicBrainz id finds. A title has none: the files that share
+ * one are different recordings, and only the matcher can choose among them.
+ */
+const ID_CANDIDATE_LIMIT = 25;
 
 /** How long a run waits for another run's write before failing (ADR-0011 §5). */
 const BUSY_TIMEOUT_MS = 30_000;
@@ -22,6 +26,7 @@ const SCHEMA = `
 		mtime_ms REAL NOT NULL,
 		title TEXT NOT NULL,
 		title_key TEXT NOT NULL,
+		core_title TEXT NOT NULL,
 		artists TEXT NOT NULL,
 		album TEXT,
 		date TEXT,
@@ -32,6 +37,7 @@ const SCHEMA = `
 	CREATE INDEX files_isrc ON files (isrc);
 	CREATE INDEX files_musicbrainz ON files (musicbrainz);
 	CREATE INDEX files_title_key ON files (title_key);
+	CREATE INDEX files_core_title ON files (core_title);
 `;
 
 /** A file as the last scan saw it on disk. */
@@ -155,8 +161,8 @@ export class LibraryIndex {
 	write(files: readonly IndexedFile[]): void {
 		const upsert = this.db.prepare(
 			`INSERT OR REPLACE INTO files
-				(path, size, mtime_ms, title, title_key, artists, album, date, isrc, duration_ms, musicbrainz)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				(path, size, mtime_ms, title, title_key, core_title, artists, album, date, isrc, duration_ms, musicbrainz)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		);
 		this.db
 			.transaction(() => {
@@ -167,6 +173,7 @@ export class LibraryIndex {
 						mtimeMs,
 						song.title,
 						titleKey(song.title),
+						coreTitle(song.title),
 						JSON.stringify(song.artists),
 						song.album ?? null,
 						song.date ?? null,
@@ -190,29 +197,42 @@ export class LibraryIndex {
 	}
 
 	/**
-	 * The indexed files that could be `song`: by ISRC, MusicBrainz id and normalised title, or by the
-	 * cut title when none of those finds any (spec #179, "Matching").
+	 * The indexed files that could be `song`: by ISRC, MusicBrainz id and title, or by the cut title
+	 * when none of those finds any (spec #179, "Matching").
 	 */
 	candidates(song: Song): Song[] {
 		const found = new Map<string, FileRow>();
-		const add = (column: "isrc" | "musicbrainz" | "title_key", value: string | undefined) => {
-			if (!value) return;
-			const rows = this.db
-				.query<FileRow, [string, number]>(
-					`SELECT * FROM files WHERE ${column} = ? ORDER BY path LIMIT ?`,
-				)
-				.all(value, CANDIDATE_LIMIT);
+		const add = (rows: FileRow[]) => {
 			for (const row of rows) found.set(row.path, row);
 		};
-		add("isrc", song.isrc);
-		add("musicbrainz", song.id.musicbrainz);
-		const key = titleKey(song.title);
-		add("title_key", key);
-		if (found.size === 0) {
-			const cut = titleKey(cutTitle(song.title));
-			if (cut !== key) add("title_key", cut);
-		}
+		add(this.withId("isrc", song.isrc));
+		add(this.withId("musicbrainz", song.id.musicbrainz));
+		add(this.withTitle(song.title));
+		const cut = cutTitle(song.title);
+		if (found.size === 0 && cut !== song.title) add(this.withTitle(cut));
 		return [...found.values()].map(songOf);
+	}
+
+	private withId(column: "isrc" | "musicbrainz", value: string | undefined): FileRow[] {
+		if (!value) return [];
+		return this.db
+			.query<FileRow, [string, number]>(
+				`SELECT * FROM files WHERE ${column} = ? ORDER BY path LIMIT ?`,
+			)
+			.all(value, ID_CANDIDATE_LIMIT);
+	}
+
+	/**
+	 * The files whose title shares `title`'s normalised form or its core, so a decoration on either
+	 * side doesn't hide a file.
+	 */
+	private withTitle(title: string): FileRow[] {
+		// An empty key is NULL, which equals nothing, so it never finds every file without one.
+		return this.db
+			.query<FileRow, [string | null, string | null]>(
+				"SELECT * FROM files WHERE title_key = ?1 OR core_title = ?2 ORDER BY path",
+			)
+			.all(titleKey(title) || null, coreTitle(title) || null);
 	}
 
 	close(): void {

@@ -48,6 +48,13 @@ export function parseTitle(raw: string): Title {
 		: { core: normalised, decorations };
 }
 
+/**
+ * The name a title gives its song, as the matcher compares it: folded, without the decorations
+ * and credits of one release. Two titles that share it agree fully on title, so a store can look
+ * candidates up by it (ADR-0034).
+ */
+export const coreTitle = (title: string): string => parseTitle(title).core;
+
 const separator = /\s*(?:[,;&/+]|\s(?:and|x|with|vs\.?|feat\.?|ft\.?|featuring|[-‐–—])\s)\s*/iu;
 
 /** Each artist named in the list, so "Flume & Kai" and `["Flume", "Kai"]` agree. */
