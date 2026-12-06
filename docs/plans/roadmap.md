@@ -106,8 +106,8 @@ held in `packages/matcher/src/floor.ts` as a floor that CI won't let a change re
 
 ## Phase 2 — Plugin parity (fan out)
 **Status:** opened by Cal on 2026-11-16, alongside Phase 1's last check. Specs grilled and filed
-on 2026-11-16 on the [Phase 2 specs](https://github.com/XDGFX/ultrasonics/issues/176) map, each with its tickets · **Owner mix:** heavily
-parallel — one worktree + agent per plugin
+on 2026-11-16 on the [Phase 2 specs](https://github.com/XDGFX/ultrasonics/issues/176) map, each with its tickets · **Exit gate green** on 2026-12-06 (see the exit gate below) ·
+**Owner mix:** heavily parallel — one worktree + agent per plugin
 
 **Overlap with Phase 1.** Phases normally open only once the previous gate is green. Cal waived
 that order for this one overlap: Phase 1 is built and its remaining checks wait only on Spotify's
@@ -158,8 +158,12 @@ conformance + a smoke test · every plugin's v1 import mapping tested against a 
 ([#241](https://github.com/XDGFX/ultrasonics/issues/241)). A plugin whose service is unavailable
 that day is recorded as *not yet live-checked* and does not hold the gate (Cal, 2026-12-06). Every
 plugin is built: the Spotify output, the last, landed on 2026-12-06
-([#183](https://github.com/XDGFX/ultrasonics/issues/183)). The gate now waits only on
-[the home-server run](https://github.com/XDGFX/ultrasonics/issues/244).
+([#183](https://github.com/XDGFX/ultrasonics/issues/183)).
+
+**The gate is green** (2026-12-06). [The home-server run](https://github.com/XDGFX/ultrasonics/issues/244)
+ran every plugin it could that day, and each did what its spec says (`../reference/live-checks.md`);
+the parity matrix is marked complete. The Last.fm input and modifier and the Spotify input and
+output are `not yet`, for want of credentials only Cal can supply, and do not hold the gate.
 
 ## Phase 3 — Beyond v1 (requested services + AI seams)
 **Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 4. Specs on the
