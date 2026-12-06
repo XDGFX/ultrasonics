@@ -57,6 +57,8 @@ export type FakeApplet = Applet & Partial<Pick<AppletListing, "state" | "lastRun
 export interface FakeSeed {
 	plugins: FakePlugin[];
 	exposure?: Exposure;
+	/** The version the server reports; an unstamped build's `0.0.0-dev` when absent. */
+	version?: string;
 	/** The v1 import's report; no import ran when absent. */
 	v1Import?: V1ImportReport;
 	applets?: FakeApplet[];
@@ -246,7 +248,7 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 	};
 
 	return {
-		instance: async () => ({ exposure: exposure ?? null }),
+		instance: async () => ({ exposure: exposure ?? null, version: seed.version ?? "0.0.0-dev" }),
 		dismissExposure: async () => {
 			exposure = undefined;
 		},

@@ -1,9 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LISTENING } from "./boot.ts";
+import { V1_DATABASE_FILE } from "./configuration.ts";
 import { TEST_KEY_HEX } from "./test-support.ts";
+import { V1_UPGRADE_NOTICE } from "./v1-upgrade.ts";
 
 let dataDir: string | undefined;
 afterEach(() => {
@@ -44,3 +46,22 @@ test.each(["SIGTERM", "SIGINT"] as const)(
 		expect(await server.exited).toBe(0);
 	},
 );
+
+test("a refusal on a v1 volume opens with the upgrade notice, then lists what to fix", async () => {
+	dataDir = mkdtempSync(join(tmpdir(), "ultrasonics-main-"));
+	writeFileSync(join(dataDir, V1_DATABASE_FILE), "");
+	const { ENCRYPTION_KEY: _, AUTH_SOURCE: __, ...unconfigured } = process.env;
+	const server = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], {
+		env: { ...unconfigured, DATA_DIR: dataDir },
+		stdout: "ignore",
+		stderr: "pipe",
+	});
+
+	const refusal = await new Response(server.stderr).text();
+
+	expect(await server.exited).toBe(1);
+	expect(refusal.startsWith(V1_UPGRADE_NOTICE)).toBe(true);
+	const problems = refusal.slice(V1_UPGRADE_NOTICE.length);
+	expect(problems).toContain("\nENCRYPTION_KEY\n");
+	expect(problems).toContain("\nAUTH_SOURCE\n");
+});

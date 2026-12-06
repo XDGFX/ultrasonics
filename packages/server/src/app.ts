@@ -39,6 +39,8 @@ export interface AppDeps {
 	/** The registry the catalogue was loaded from; the runner loads plugins through it. */
 	registry: PluginRegistry;
 	catalogue: Catalogue;
+	/** What `runningVersion` read at boot, for `GET /api/instance`. */
+	version: string;
 	/** The one run queue for the whole server: run now, the scheduler and the webhook (#110). */
 	queue: RunQueue;
 	clientAddress: ClientAddress;
@@ -91,7 +93,10 @@ export async function createApp(deps: AppDeps) {
 		.use(requireJson)
 		.use(session)
 		.get("/instance", async (c) =>
-			c.json({ exposure: (await operator.exposure()) ?? null } satisfies InstanceInfo),
+			c.json({
+				exposure: (await operator.exposure()) ?? null,
+				version: deps.version,
+			} satisfies InstanceInfo),
 		)
 		.delete("/instance/exposure", async (c) => {
 			await operator.dismissExposure();

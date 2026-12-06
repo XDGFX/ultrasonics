@@ -39,7 +39,7 @@ export interface ConfigurationProblem {
 
 export type ConfigurationResult =
 	| { ok: true; configuration: Configuration }
-	| { ok: false; problems: ConfigurationProblem[] };
+	| { ok: false; problems: ConfigurationProblem[]; dataDir: string };
 
 const AUTH_SOURCE_CHOICES = `Set AUTH_SOURCE to one of:
   bootstrapped  no login: whoever reaches the app is its owner. For a trusted network.
@@ -119,7 +119,7 @@ or to "auto" to keep a key file beside the database, which a backup of the data 
 		!authSource.success ||
 		authSource.data === "oauth"
 	) {
-		return { ok: false, problems };
+		return { ok: false, problems, dataDir };
 	}
 	return {
 		ok: true,

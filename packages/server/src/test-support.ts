@@ -17,6 +17,7 @@ import { parseIpRange } from "./ip-range.ts";
 import type { Logger } from "./logger.ts";
 import type { RunStarter } from "./run-starter.ts";
 import type { Scheduler } from "./scheduler.ts";
+import { DEV_VERSION } from "./version.ts";
 
 /** A logger that keeps every line, prefixed with its level, for a test to read. */
 export function recordingLogger(): Logger & { lines: string[] } {
@@ -137,6 +138,7 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 			db,
 			registry,
 			catalogue: catalogue.catalogue,
+			version: DEV_VERSION,
 			queue: createRunQueue(),
 			// The fixtures' paths are made up, and the held ones wait on this thread.
 			executor: new InProcessExecutor(),
