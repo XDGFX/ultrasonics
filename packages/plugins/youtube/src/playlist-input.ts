@@ -258,7 +258,9 @@ async function songsOf(
 	return songs;
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+/** `count` and the noun for it, as a log line says it. */
+export const plural = (count: number, one: string, many: string) =>
+	`${count} ${count === 1 ? one : many}`;
 
 /** The videos `ids` name that YouTube returns, fetched `maxResults` distinct ids at a time. */
 async function videosById(

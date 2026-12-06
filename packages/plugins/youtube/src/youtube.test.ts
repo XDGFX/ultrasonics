@@ -83,14 +83,14 @@ async function readInputs(
 const lines = (logs: LogEntry[], level: LogEntry["level"]) =>
 	logs.filter((entry) => entry.level === level).map((entry) => entry.message);
 
-test("is an input only, asking to read YouTube and nothing more, through the oauth2 flow", () => {
+test("is an input and an output, asking to manage YouTube and nothing more, through the oauth2 flow", () => {
 	const plugin: Plugin = createYouTubePlugin({ apiBase: "http://unused.invalid" });
 	expect(plugin.name).toBe("youtube");
-	expect(plugin.components).toEqual(["inputs"]);
+	expect(plugin.components).toEqual(["inputs", "outputs"]);
 	expect(plugin.auth).toMatchObject({
 		service: "youtube",
 		flow: "oauth2",
-		scopes: ["https://www.googleapis.com/auth/youtube.readonly"],
+		scopes: ["https://www.googleapis.com/auth/youtube"],
 	});
 });
 

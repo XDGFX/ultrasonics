@@ -185,7 +185,7 @@ describe("tidal", () => {
 });
 
 describe("youtube, on the oauth2 flow", () => {
-	const SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+	const SCOPE = "https://www.googleapis.com/auth/youtube";
 	const youtubeSpec = defineAuth({ service: "youtube", flow: "oauth2", scopes: [SCOPE] });
 	const CLIENT = {
 		clientId: "1234567890-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com",
@@ -488,6 +488,20 @@ describe("youtube, on the oauth2 flow", () => {
 		const failure = await (await h.provider()).resolve(youtubeSpec).catch((reason) => reason);
 		expect(isAuthFailure(failure) && failure.code).toBe("reconnect");
 		expect(await h.stored()).toHaveProperty("failed");
+	});
+
+	test("a grant made for reading alone resolves to reconnect, naming the permission it lacks", async () => {
+		const readOnly = "https://www.googleapis.com/auth/youtube.readonly";
+		const h = await connecting(
+			defineAuth({ service: "youtube", flow: "oauth2", scopes: [readOnly] }),
+		);
+		await h.connect();
+		const failure = await (await h.provider()).resolve(youtubeSpec).catch((reason) => reason);
+		expect(failure).toMatchObject({
+			code: "reconnect",
+			message:
+				"ultrasonics now needs permission to change your playlists on youtube; connect again",
+		});
 	});
 
 	test("a connect whose test fails stores nothing", async () => {

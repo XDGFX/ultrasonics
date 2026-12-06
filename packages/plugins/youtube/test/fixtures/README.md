@@ -18,4 +18,7 @@ are documented, not recorded: none came from a live account.
   YouTube's `Provided to YouTube by` convention, which no page documents.
 - `errors.json`: Google's error bodies, `{ error: { code, errors: [{ reason }] } }`, by reason.
 
-The fake makes one more playlist from the same shapes: 120 generated art tracks, for paging.
+The fake makes one more playlist from the same shapes: 120 generated art tracks, for paging. It
+also takes the output's writes (`playlists.insert`, `playlistItems.insert` and `.delete`), answering
+from the `playlist` and `playlistItem` shapes, and counts the day's units at Google's costs so a
+test can run it out of quota.

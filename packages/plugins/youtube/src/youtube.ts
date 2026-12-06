@@ -1,7 +1,11 @@
 import { defineAuth, definePlugin, type Log, type TestResult } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { inputSettings } from "./input-settings.ts";
+import { outputSettings } from "./output-settings.ts";
 import { readPlaylists } from "./playlist-input.ts";
+import { writePlaylists } from "./playlist-output.ts";
+import { QuotaLedger } from "./quota-ledger.ts";
+import { openStore } from "./store.ts";
 import { YouTubeClient, YouTubeError } from "./youtube-client.ts";
 
 export interface YouTubePluginOptions {
@@ -9,14 +13,20 @@ export interface YouTubePluginOptions {
 	apiBase: string;
 	/** How a rate-limit wait is spent; tests pass one that returns at once. */
 	sleep?: (ms: number) => Promise<void>;
+	/** The time, in epoch milliseconds, which sets the quota's Pacific day; tests pass a clock. */
+	now?: () => number;
 }
 
-/** Read access and nothing more; the output widens it to `youtube` (spec #259, decision 5). */
-export const scopes = ["https://www.googleapis.com/auth/youtube.readonly"] as const;
+/**
+ * Leave to manage the user's YouTube account, which covers every read the input makes and the
+ * output's writes; a grant made for reading alone reconnects once (spec #262, decision 1).
+ */
+export const scopes = ["https://www.googleapis.com/auth/youtube"] as const;
 
 /** The YouTube plugin against one Data API, so tests can point it at a fake (spec #259). */
 export function createYouTubePlugin(options: YouTubePluginOptions) {
 	const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
+	const now = options.now ?? Date.now;
 	const clientFor = (auth: { get(): Promise<{ accessToken: string }> }, log: Log) =>
 		new YouTubeClient({
 			apiBase: options.apiBase,
@@ -27,14 +37,28 @@ export function createYouTubePlugin(options: YouTubePluginOptions) {
 
 	return definePlugin({
 		name: "youtube",
-		description: "Reads playlists and liked videos from your YouTube account",
+		description: "Reads and writes playlists on your YouTube account",
 		version: "1.0.0",
 		mode: ["playlists"],
 		auth: defineAuth({ service: "youtube", flow: "oauth2", scopes }),
-		instanceSettings: { inputs: inputSettings },
+		instanceSettings: { inputs: inputSettings, outputs: outputSettings },
 		run: {
 			async inputs(ctx) {
 				return readPlaylists(clientFor(ctx.auth, ctx.log), ctx.instance, ctx.log);
+			},
+			async outputs(ctx) {
+				const store = openStore(ctx.configDir, now(), ctx.log);
+				try {
+					const call = {
+						client: clientFor(ctx.auth, ctx.log),
+						settings: ctx.instance,
+						ledger: new QuotaLedger(store, now),
+						log: ctx.log,
+					};
+					return await writePlaylists(call, ctx.songs.playlists, ctx);
+				} finally {
+					store.close();
+				}
 			},
 		},
 		async test(ctx): Promise<TestResult> {

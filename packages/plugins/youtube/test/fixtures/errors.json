@@ -122,5 +122,72 @@
 				}
 			]
 		}
+	},
+	"videoNotFound": {
+		"error": {
+			"code": 404,
+			"message": "The video identified by the videoId parameter cannot be found.",
+			"errors": [
+				{
+					"message": "The video identified by the videoId parameter cannot be found.",
+					"domain": "youtube.playlistItem",
+					"reason": "videoNotFound"
+				}
+			]
+		}
+	},
+	"videoAlreadyInPlaylist": {
+		"error": {
+			"code": 409,
+			"message": "The playlist already contains the video.",
+			"errors": [
+				{
+					"message": "The playlist already contains the video.",
+					"domain": "youtube.playlistItem",
+					"reason": "videoAlreadyInPlaylist"
+				}
+			]
+		}
+	},
+	"playlistContainsMaximumNumberOfVideos": {
+		"error": {
+			"code": 403,
+			"message": "The playlist already contains the maximum allowed number of items.",
+			"errors": [
+				{
+					"message": "The playlist already contains the maximum allowed number of items.",
+					"domain": "youtube.playlistItem",
+					"reason": "playlistContainsMaximumNumberOfVideos"
+				}
+			]
+		}
+	},
+	"playlistItemNotFound": {
+		"error": {
+			"code": 404,
+			"message": "The playlist item identified with the request's id parameter cannot be found.",
+			"errors": [
+				{
+					"message": "The playlist item identified with the request's id parameter cannot be found.",
+					"domain": "youtube.playlistItem",
+					"reason": "playlistItemNotFound",
+					"location": "id",
+					"locationType": "parameter"
+				}
+			]
+		}
+	},
+	"backendError": {
+		"error": {
+			"code": 500,
+			"message": "Backend Error",
+			"errors": [
+				{
+					"message": "Backend Error",
+					"domain": "global",
+					"reason": "backendError"
+				}
+			]
+		}
 	}
 }
