@@ -171,17 +171,41 @@ own. A track a playlist names twice is written once, and the repeats are reporte
   the number of playlists. Nothing is kept between runs, because a retag changes a song's id.
 - **The read ends** at a page with no song it hasn't seen, and advances by what each page held,
   so a server that caps the page size is still read in full.
-- **Ceiling:** past 500,000 songs (`maxLibrarySongs`) the output throws.
-- **Measured** once by hand on the in-process fake, 2026-12-06 (Apple M4 Pro, Bun 1.4.2,
-  `bun scripts/measure-library-read.ts`): a 100,000-song library of fully tagged songs was read
-  in 0.7 s over 202 requests, and the whole call, which matched and wrote a 1,000-song playlist,
-  took 1.5 s. Resident memory peaked between 430 and 590 MiB over two runs, from 60 MiB before;
-  about 125 MiB of that is the library and its index, and the rest is response garbage not yet
-  collected. A real server adds its own time per request.
-- **The ceiling is looser than the spec took it to be.** Spec #256 set 500,000 songs to keep
-  memory under the container's 1 GB limit. At the measured 125 MiB held per 100,000 songs, a
-  library near the ceiling would hold about 625 MiB before any garbage, so it is unlikely to fit.
-  The ceiling stays where the spec put it, and the measurement is recorded on #258 for a decision.
+- **Ceiling: 250,000 songs** (`maxLibrarySongs`). Before the first page the output asks
+  `getScanStatus` how many songs the server holds, and refuses a library past the ceiling there,
+  naming both counts, with nothing read or written. A server that doesn't give a count is read
+  anyway, and the read itself throws once it passes the ceiling, still before any write.
+- **Measured** by hand on Linux under the container's 1 GiB limit, 2026-12-06 (Bun 1.4.2, the
+  fake in its own container; #306 has every figure). The container's peak for the whole output
+  call, which matched and wrote a 1,000-song playlist, against a library of fully tagged songs:
+
+  | Songs   | Peak        | Whole call |
+  | ------- | ----------- | ---------- |
+  | 100,000 | 347–350 MiB | 2.1–2.3 s  |
+  | 250,000 | 635–652 MiB | 6.5–6.9 s  |
+  | 300,000 | 775 MiB     | 8.5 s      |
+  | 500,000 | 899 MiB     | 32.5 s     |
+
+  The last two were measured with the ceiling raised. Spec #256 set it at 500,000, which leaves
+  the server and the other three workers almost nothing of the 1 GiB. 250,000 leaves them about
+  370 MiB; the idle server takes 45 MiB. Two outputs reading libraries near the ceiling at once
+  would still pass the limit, and the container would restart (ADR-0031).
+  The library holds about 1,100 bytes a song once indexed, and the peak is about twice that, from
+  the responses not yet collected. A real server adds its own time per request.
+- **To measure again**, run the fake in one container and the script in another that shares its
+  network, under the limit, from the repo root:
+
+  ```sh
+  docker run -d --name fake -v "$PWD":/w -w /w/packages/plugins/subsonic oven/bun:1.4.2-slim \
+    bun scripts/measure-library-read.ts --serve 250000
+  docker run --rm --memory 1g --network container:fake -v "$PWD":/w \
+    -w /w/packages/plugins/subsonic oven/bun:1.4.2-slim \
+    bun scripts/measure-library-read.ts --server "$(docker logs fake | head -1)" 250000
+  docker rm -f fake
+  ```
+
+  The fake adds six songs of its own, so `249994` makes a library of exactly 250,000. Wait for
+  the first container to print its URL before starting the second.
 
 ## Not yet checked against a real server
 
@@ -195,3 +219,7 @@ written to:
 - whether Gonic's playlist id changes when a playlist is renamed there. A link to an id that is
   gone falls back to the name;
 - the URL length a server without `formPost` accepts. 100 ids a request is about 4 kB.
+
+One more needs only a read: whether `getScanStatus`'s `count` is the number of songs on Navidrome
+and Gonic, as the API's documentation leaves open. If it counts more than songs, the ceiling
+refuses a library a little early; if it is missing, the read's own count stands in.
