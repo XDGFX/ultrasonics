@@ -18,8 +18,8 @@ it would go stale when the rule changes, as ADR-0032 found for the length veto.
 
 **`@ultrasonics/matcher` exports `coreTitle(title)`**: the title as `match` compares it, folded and
 without the decorations and credits of one release. Two titles with the same core agree fully on
-title. A plugin whose candidates live in a store keys them by it, and still hands every candidate
-to `bestMatch`.
+title. A plugin whose candidates live in a store keys them by it, beside any key its spec gives
+it, and still hands every candidate to `bestMatch`.
 
 It is a key for exact lookup, not blocking that can't lose a match: a misspelt title has another
 core. `MatchIndex` stays the answer for songs held in memory.

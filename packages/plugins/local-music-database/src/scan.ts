@@ -43,33 +43,41 @@ export interface ScanCounts {
 	unreadable: number;
 }
 
+/** A folder the walk couldn't list, and why. */
+interface UnlistedFolder {
+	folder: string;
+	error: unknown;
+}
+
 /**
  * The audio files under `dir`, skipping hidden names and never following a symlinked folder. A
- * folder that can't be listed goes into `unlisted`: its files weren't looked for, so nothing
- * shows they are gone.
+ * folder that can't be listed goes into `unlisted` and is passed over.
  */
-async function* audioFiles(dir: string, unlisted: string[], log: Log): AsyncGenerator<string> {
+async function* audioFiles(dir: string, unlisted: UnlistedFolder[]): AsyncGenerator<string> {
 	let entries: Dirent[];
 	try {
 		entries = await readdir(dir, { withFileTypes: true });
 	} catch (error) {
-		unlisted.push(dir);
-		log.warn(
-			`Couldn't list the folder ${dir}, so the files indexed under it were kept: ${String(error)}`,
-		);
+		unlisted.push({ folder: dir, error });
 		return;
 	}
 	entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 	for (const entry of entries) {
 		if (entry.name.startsWith(".")) continue;
 		const path = join(dir, entry.name);
-		if (entry.isDirectory()) yield* audioFiles(path, unlisted, log);
+		if (entry.isDirectory()) yield* audioFiles(path, unlisted);
 		else if (AUDIO_EXTENSIONS.has(extname(entry.name).toLowerCase())) yield path;
 	}
 }
 
-/** The file's stamp, following a symlink to its file; `"not a file"` for anything else. */
-async function stampOf(path: string, log: Log): Promise<FileStamp | "not a file" | "unreadable"> {
+/**
+ * The file's stamp, following a symlink to its file; `"not a file"` for anything else. `"missing"`
+ * is a name with nothing behind it, and `"unreadable"` a file that is there but can't be read.
+ */
+async function stampOf(
+	path: string,
+	log: Log,
+): Promise<FileStamp | "not a file" | "missing" | "unreadable"> {
 	try {
 		const info = await stat(path);
 		if (!info.isFile()) return "not a file";
@@ -77,7 +85,8 @@ async function stampOf(path: string, log: Log): Promise<FileStamp | "not a file"
 		return { size: info.size, mtimeMs: info.mtimeMs };
 	} catch (error) {
 		log.debug(`Couldn't read ${path}, so it was skipped: ${String(error)}`);
-		return "unreadable";
+		const gone = error instanceof Error && "code" in error && error.code === "ENOENT";
+		return gone ? "missing" : "unreadable";
 	}
 }
 
@@ -112,15 +121,17 @@ export async function scanMusicFolder(
 	const changed: { path: string; stamp: FileStamp }[] = [];
 	/** Files that are there but can't be parsed: kept out of the index, not counted as removed. */
 	const unparsed: string[] = [];
-	const unlisted: string[] = [];
+	const unlisted: UnlistedFolder[] = [];
 
-	let found = 0;
-	for await (const path of audioFiles(musicDir, unlisted, log)) {
-		found += 1;
+	let listed = 0;
+	for await (const path of audioFiles(musicDir, unlisted)) {
+		listed += 1;
 		const stamp = await stampOf(path, log);
 		if (stamp === "not a file") continue;
-		if (stamp === "unreadable") {
+		if (stamp === "missing" || stamp === "unreadable") {
 			counts.unreadable += 1;
+			// A file that is there but can't be read isn't gone, so the index keeps it.
+			if (stamp === "unreadable") unseen.delete(path);
 			continue;
 		}
 		unseen.delete(path);
@@ -128,12 +139,23 @@ export async function scanMusicFolder(
 		if (before?.size === stamp.size && before.mtimeMs === stamp.mtimeMs) counts.unchanged += 1;
 		else changed.push({ path, stamp });
 	}
-	counts.unreadable += unlisted.length;
 	// A folder that held music and now holds none is likelier an unmounted volume than a library
 	// deleted whole, so the index is kept and the run fails.
-	if (found === 0 && unlisted.length === 0 && known.size > 0) {
+	if (listed === 0 && unlisted.length === 0 && known.size > 0) {
 		throw new Error(
-			`The ${MUSIC_FOLDER} ${musicDir} holds no music files, though ${known.size} were indexed on an earlier run. Is it mounted?`,
+			`The ${MUSIC_FOLDER} ${musicDir} holds no music files, though ${known.size} were indexed on an earlier run. If it is a mount, check that it is mounted; if your music has moved, choose its folder in this plugin's settings.`,
+		);
+	}
+	for (const { folder, error } of unlisted) {
+		counts.unreadable += 1;
+		// The walk never looked for the files under it, so nothing shows they are gone.
+		const inside = join(folder, sep);
+		let kept = 0;
+		for (const path of unseen) {
+			if (path.startsWith(inside) && unseen.delete(path)) kept += 1;
+		}
+		log.warn(
+			`Couldn't list the folder ${folder}, so the ${kept} files indexed under it were kept: ${String(error)}`,
 		);
 	}
 
@@ -164,11 +186,8 @@ export async function scanMusicFolder(
 	await Promise.all(Array.from({ length: READ_CONCURRENCY }, readNext));
 	index.write(batch);
 
-	const gone = [...unseen].filter(
-		(path) => !unlisted.some((folder) => path.startsWith(folder + sep)),
-	);
-	index.remove([...gone, ...unparsed]);
-	counts.removed = gone.length;
+	index.remove([...unseen, ...unparsed]);
+	counts.removed = unseen.size;
 	const seconds = ((performance.now() - started) / 1000).toFixed(1);
 	log.info(
 		`Scanned the ${MUSIC_FOLDER} in ${seconds} s: ${counts.read} read, ${counts.unchanged} unchanged, ${counts.removed} removed, ${counts.unreadable} unreadable`,

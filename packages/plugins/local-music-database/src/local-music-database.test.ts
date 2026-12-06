@@ -216,11 +216,9 @@ describe("locating songs", () => {
 		expect(lines(logs, "info")).toContain('"Mix": located 1 of 1');
 	});
 
+	// The matcher's own tests cover what a core title drops; these two show the index asks by it.
 	test.each([
-		["Low Tide", "Low Tide (feat. Grace Hopper)"],
 		["Paper Boats", "Paper Boats - 2017 Remaster"],
-		["Glass Harbour", "Glass Harbour (Remastered 2011)"],
-		["Signal 2", "Signal 2 [Explicit]"],
 		["Don’t Wake the House", "Dont Wake the House"],
 	])("finds the song %p in a file whose title tag is %p", async (title, tagged) => {
 		const { music, configDir } = seed();
@@ -228,7 +226,7 @@ describe("locating songs", () => {
 			title: tagged,
 			artist: "Ada Lovelace",
 		});
-		const { songs } = await locate([{ title, artists: ["Ada Lovelace", "Grace Hopper"], id: {} }], {
+		const { songs } = await locate([{ title, artists: ["Ada Lovelace"], id: {} }], {
 			music,
 			configDir,
 		});
@@ -340,6 +338,20 @@ describe("scanning the music folder", () => {
 			const { songs, logs } = await locate([stillAir], options);
 			expect(scanned(logs)).toMatchObject({ read: 3, unreadable: 1 });
 			expect(locationsOf(songs)).toEqual([undefined]);
+		} finally {
+			chmodSync(still, 0o644);
+		}
+	});
+
+	test("keeps an indexed file it can no longer read", async () => {
+		const options = seed();
+		await locate([], options);
+		const still = join(options.music, "Grace Hopper/Still Air.flac");
+		chmodSync(still, 0o000);
+		try {
+			const { songs, logs } = await locate([stillAir], options);
+			expect(scanned(logs)).toEqual({ read: 0, unchanged: 3, removed: 0, unreadable: 1 });
+			expect(locationsOf(songs)).toEqual([toFileUri(still)]);
 		} finally {
 			chmodSync(still, 0o644);
 		}

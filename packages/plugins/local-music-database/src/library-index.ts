@@ -11,9 +11,8 @@ export const INDEX_FILE = "library.db";
 const SCHEMA_VERSION = "2";
 
 /**
- * The cap on the files one ISRC or MusicBrainz id finds. They are one recording, so which of them
- * the cap keeps doesn't decide whether the song is found. A title has no cap: the files that share
- * one are different recordings, and only the matcher can choose among them (#249).
+ * The cap on the files one ISRC or MusicBrainz id finds. A title has none: the files that share
+ * one are different recordings, and only the matcher can choose among them.
  */
 const ID_CANDIDATE_LIMIT = 25;
 
@@ -199,39 +198,41 @@ export class LibraryIndex {
 
 	/**
 	 * The indexed files that could be `song`: by ISRC, MusicBrainz id and title, or by the cut title
-	 * when none of those finds any (spec #179, "Matching"). A title finds the files that share its
-	 * normalised form or its core, so a decoration on either side doesn't hide a file (#248).
+	 * when none of those finds any (spec #179, "Matching").
 	 */
 	candidates(song: Song): Song[] {
 		const found = new Map<string, FileRow>();
-		const keep = (rows: FileRow[]) => {
+		const add = (rows: FileRow[]) => {
 			for (const row of rows) found.set(row.path, row);
 		};
-		const withId = (column: "isrc" | "musicbrainz", value: string | undefined) => {
-			if (!value) return;
-			keep(
-				this.db
-					.query<FileRow, [string, number]>(
-						`SELECT * FROM files WHERE ${column} = ? ORDER BY path LIMIT ?`,
-					)
-					.all(value, ID_CANDIDATE_LIMIT),
-			);
-		};
-		const titled = (title: string) => {
-			// An empty key is NULL, which equals nothing, so it never finds every file without one.
-			keep(
-				this.db
-					.query<FileRow, [string | null, string | null]>(
-						"SELECT * FROM files WHERE title_key = ?1 OR core_title = ?2 ORDER BY path",
-					)
-					.all(titleKey(title) || null, coreTitle(title) || null),
-			);
-		};
-		withId("isrc", song.isrc);
-		withId("musicbrainz", song.id.musicbrainz);
-		titled(song.title);
-		if (found.size === 0) titled(cutTitle(song.title));
+		add(this.withId("isrc", song.isrc));
+		add(this.withId("musicbrainz", song.id.musicbrainz));
+		add(this.withTitle(song.title));
+		const cut = cutTitle(song.title);
+		if (found.size === 0 && cut !== song.title) add(this.withTitle(cut));
 		return [...found.values()].map(songOf);
+	}
+
+	private withId(column: "isrc" | "musicbrainz", value: string | undefined): FileRow[] {
+		if (!value) return [];
+		return this.db
+			.query<FileRow, [string, number]>(
+				`SELECT * FROM files WHERE ${column} = ? ORDER BY path LIMIT ?`,
+			)
+			.all(value, ID_CANDIDATE_LIMIT);
+	}
+
+	/**
+	 * The files whose title shares `title`'s normalised form or its core, so a decoration on either
+	 * side doesn't hide a file.
+	 */
+	private withTitle(title: string): FileRow[] {
+		// An empty key is NULL, which equals nothing, so it never finds every file without one.
+		return this.db
+			.query<FileRow, [string | null, string | null]>(
+				"SELECT * FROM files WHERE title_key = ?1 OR core_title = ?2 ORDER BY path",
+			)
+			.all(titleKey(title) || null, coreTitle(title) || null);
 	}
 
 	close(): void {
