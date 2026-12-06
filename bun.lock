@@ -48,6 +48,14 @@
         "zod": "4.6.7",
       },
     },
+    "packages/plugins/apple-music": {
+      "name": "@ultrasonics/plugin-apple-music",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ultrasonics/plugin-sdk": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "packages/plugins/custom-file": {
       "name": "@ultrasonics/plugin-custom-file",
       "version": "0.0.0",
@@ -139,6 +147,7 @@
       "name": "@ultrasonics/registry",
       "version": "0.0.0",
       "dependencies": {
+        "@ultrasonics/plugin-apple-music": "workspace:*",
         "@ultrasonics/plugin-custom-file": "workspace:*",
         "@ultrasonics/plugin-deezer": "workspace:*",
         "@ultrasonics/plugin-lastfm": "workspace:*",
@@ -408,6 +417,8 @@
     "@ultrasonics/db": ["@ultrasonics/db@workspace:packages/db"],
 
     "@ultrasonics/matcher": ["@ultrasonics/matcher@workspace:packages/matcher"],
+
+    "@ultrasonics/plugin-apple-music": ["@ultrasonics/plugin-apple-music@workspace:packages/plugins/apple-music"],
 
     "@ultrasonics/plugin-custom-file": ["@ultrasonics/plugin-custom-file@workspace:packages/plugins/custom-file"],
 

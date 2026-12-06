@@ -8,4 +8,7 @@
 **/node_modules
 **/dist
 **/*.test.ts
-packages/matcher/test
+**/test
+**/test-support.ts
+**/__snapshots__
+packages/*/scripts

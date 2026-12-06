@@ -50,6 +50,8 @@ export type Exposure = z.infer<typeof Exposure>;
 export const InstanceInfo = z.object({
 	/** Shown to everyone until dismissed with `DELETE /api/instance/exposure`. */
 	exposure: Exposure.nullable(),
+	/** The release this server was built as, or `0.0.0-dev` for a build nobody stamped. */
+	version: z.string(),
 });
 export type InstanceInfo = z.infer<typeof InstanceInfo>;
 

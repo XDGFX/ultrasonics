@@ -9,8 +9,16 @@ import { statusDetail, wizardAction } from "./service-status.ts";
 const api = useApi();
 const services = ref<ServiceStatus[]>([]);
 const catalogue = ref<PluginInfo[]>([]);
+const version = ref<string>();
 onMounted(async () => {
-	[services.value, catalogue.value] = await Promise.all([api.services.list(), api.plugins()]);
+	const [listed, plugins, instance] = await Promise.all([
+		api.services.list(),
+		api.plugins(),
+		api.instance(),
+	]);
+	services.value = listed;
+	catalogue.value = plugins;
+	version.value = instance.version;
 });
 
 const configurable = computed(() =>
@@ -85,6 +93,8 @@ const checkState = (checked: Checked) =>
 			<span class="acts"><button type="button" title="edit settings" @click="edit(plugin)">✎</button></span>
 		</div>
 
+		<p v-if="version" class="muted version" data-version>ultrasonics {{ version }}</p>
+
 		<template v-if="editing" #panel>
 			<h3><span class="key">plugin:</span> {{ editing.plugin.name }}</h3>
 			<SettingsForm
@@ -131,5 +141,6 @@ h3.key:not(:first-child) { margin-top: 28px; }
 .acts a:hover, .acts button:hover { background: var(--accent); color: var(--accent-fg); }
 .check { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .check p { margin: 0; }
+.version { margin: 28px 0 0; }
 .check .failed { padding: 10px 12px; border: 1px solid var(--bad); border-radius: var(--radius); color: var(--bad); }
 </style>

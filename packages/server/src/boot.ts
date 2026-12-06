@@ -15,6 +15,8 @@ import {
 } from "./configuration.ts";
 import type { Logger } from "./logger.ts";
 import { IDLE_TIMEOUT_SECONDS } from "./run-routes.ts";
+import { isUpgradeFromV1 } from "./v1-upgrade.ts";
+import { runningVersion } from "./version.ts";
 
 export interface BootOptions {
 	env: Record<string, string | undefined>;
@@ -50,7 +52,12 @@ function v1DatabaseRefusal(path: string): string {
 /** What refused boot: a setting, or `plugins` for a build bug in the catalogue. */
 export type BootResult =
 	| { ok: true; server: Bun.Server<undefined>; stop(): Promise<void> }
-	| { ok: false; problems: ConfigurationProblem[] };
+	| {
+			ok: false;
+			problems: ConfigurationProblem[];
+			/** Configuration was refused on v1's volume, which the caller explains before the problems. */
+			upgradingFromV1: boolean;
+	  };
 
 /**
  * Boots in ADR-0015 §3's order: configuration, the database (backup, migrate, the account),
@@ -59,10 +66,18 @@ export type BootResult =
  */
 export async function boot(options: BootOptions): Promise<BootResult> {
 	const { logger } = options;
+	const version = runningVersion(options.env);
+	logger.info(`ultrasonics ${version}`);
 	const parsed = await parseConfiguration(options.env, {
 		dataDir: options.defaultDataDir ?? "./data",
 	});
-	if (!parsed.ok) return parsed;
+	if (!parsed.ok) {
+		return {
+			ok: false,
+			problems: parsed.problems,
+			upgradingFromV1: isUpgradeFromV1(parsed.dataDir),
+		};
+	}
 	const { configuration } = parsed;
 
 	let db: OpenDatabase;
@@ -76,6 +91,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 		return {
 			ok: false,
 			problems: [{ setting: "DATA_DIR", message: v1DatabaseRefusal(error.path) }],
+			upgradingFromV1: false,
 		};
 	}
 	try {
@@ -90,6 +106,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			return {
 				ok: false,
 				problems: catalogue.problems.map((message) => ({ setting: "plugins", message })),
+				upgradingFromV1: false,
 			};
 		}
 
@@ -107,6 +124,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			db,
 			registry: options.registry,
 			catalogue: catalogue.catalogue,
+			version,
 			queue: createRunQueue(),
 			// One for the whole server, so the cap holds across runs and accounts.
 			executor: options.executor ?? new WorkerExecutor({ cap: WORKER_CAP }),

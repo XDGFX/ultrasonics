@@ -126,3 +126,8 @@ describe("settings", () => {
 		expect(wrapper.get('.panel button[type="submit"]').attributes("disabled")).toBeDefined();
 	});
 });
+
+test("the settings screen shows the version the server reports", async () => {
+	const { wrapper } = await mountApp("/settings", { version: "2.0.0-beta.1" });
+	expect(wrapper.get("[data-version]").text()).toBe("ultrasonics 2.0.0-beta.1");
+});
