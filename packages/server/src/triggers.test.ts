@@ -1,19 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { holds } from "../test/fixture-plugins.ts";
+import { flaky, held, heldSpotify, holds, registryOf, sink } from "../test/fixture-plugins.ts";
 import {
 	Applet,
 	AppletListing,
 	ErrorBody,
 	IssuesBody,
 	MAX_SCHEDULE_COUNT,
+	RunNowResult,
 	WebhookFired,
 	WebhookUrl,
 } from "./api.ts";
+import { SHUTDOWN_GRACE_MS } from "./boot.ts";
 import { UNEXPECTED_ERROR_MESSAGE } from "./error-response.ts";
+import { RETRY_DELAY_MS } from "./run-starter.ts";
+import { TICK_INTERVAL_MS } from "./scheduler.ts";
 import {
 	bodyOf,
 	CLIENT_ADDRESS_HEADER,
 	eventually,
+	runStreamOf,
 	type TestApp,
 	useTestApp,
 } from "./test-support.ts";
@@ -48,6 +53,41 @@ const listingOf = async (call: TestApp["call"], id: string) =>
 	(await bodyOf(await call("GET", "/api/applets"), AppletListing.array())).find(
 		(applet) => applet.id === id,
 	);
+
+/** Every run of the applet, newest first, once the queue has let them all finish. */
+async function settledRuns(t: TestApp, id: string) {
+	await eventually(async () => expect((await listingOf(t.call, id))?.state).toBe("idle"));
+	return t.db.storeFor(t.mine).runs.listForApplet(id);
+}
+
+/** Seeds a session of the install's account straight into the database. */
+const insertSession = (t: TestApp, id: string, expiresAt: number) =>
+	t.raw((sqlite) =>
+		sqlite
+			.query(
+				"INSERT INTO sessions (id, account_id, token_hash, created_at, authenticated_at, last_seen_at, expires_at) VALUES (?, ?, ?, 0, 0, 0, ?)",
+			)
+			.run(id, t.mine, `hash-${id}`, expiresAt),
+	);
+
+/** Generates the applet's webhook from `headers`' point of view, and returns its URL. */
+async function generate(t: TestApp, id: string, headers: Record<string, string> = {}) {
+	const response = await t.call("POST", `/api/applets/${id}/webhook`, undefined, headers);
+	expect(response.status).toBe(200);
+	return new URL((await bodyOf(response, WebhookUrl)).url);
+}
+
+/** A request as an automation sends it: whatever method, headers and body it likes. */
+const hook = (t: TestApp, path: string, init: RequestInit = {}) =>
+	t.app.request(path, {
+		...init,
+		headers: { [CLIENT_ADDRESS_HEADER]: "192.168.1.30", ...init.headers },
+	});
+
+async function fired(response: Response) {
+	expect(response.status).toBe(202);
+	return (await bodyOf(response, WebhookFired)).status;
+}
 
 describe("the schedule route", () => {
 	test("setting a schedule stores it with the next future slot, and clearing it removes both", async () => {
@@ -167,12 +207,6 @@ describe("the scheduler", () => {
 		return id;
 	}
 
-	/** Every run of the applet, newest first, once the queue has let them all finish. */
-	async function settledRuns(t: TestApp, id: string) {
-		await eventually(async () => expect((await listingOf(t.call, id))?.state).toBe("idle"));
-		return t.db.storeFor(t.mine).runs.listForApplet(id);
-	}
-
 	test("a due applet runs once, triggered by the schedule, and its next run moves on", async () => {
 		const t = await testApp();
 		const id = await scheduledApplet(t);
@@ -273,16 +307,8 @@ describe("the scheduler", () => {
 	test("each tick sweeps expired sessions", async () => {
 		const t = await testApp();
 		t.clock.now = at("2026-02-11T00:00Z");
-		const insert = (id: string, expiresAt: number) =>
-			t.raw((sqlite) =>
-				sqlite
-					.query(
-						"INSERT INTO sessions (id, account_id, token_hash, created_at, authenticated_at, last_seen_at, expires_at) VALUES (?, ?, ?, 0, 0, 0, ?)",
-					)
-					.run(id, t.mine, `hash-${id}`, expiresAt),
-			);
-		insert("expired", t.clock.now - 1);
-		insert("live", t.clock.now + 60_000);
+		insertSession(t, "expired", t.clock.now - 1);
+		insertSession(t, "live", t.clock.now + 60_000);
 
 		await t.scheduler.tick();
 		const left = t.raw((sqlite) => sqlite.query("SELECT id FROM sessions ORDER BY id").all());
@@ -291,25 +317,6 @@ describe("the scheduler", () => {
 });
 
 describe("the webhook", () => {
-	/** Generates the applet's webhook from `headers`' point of view, and returns its URL. */
-	async function generate(t: TestApp, id: string, headers: Record<string, string> = {}) {
-		const response = await t.call("POST", `/api/applets/${id}/webhook`, undefined, headers);
-		expect(response.status).toBe(200);
-		return new URL((await bodyOf(response, WebhookUrl)).url);
-	}
-
-	/** A request as an automation sends it: whatever method, headers and body it likes. */
-	const hook = (t: TestApp, path: string, init: RequestInit = {}) =>
-		t.app.request(path, {
-			...init,
-			headers: { [CLIENT_ADDRESS_HEADER]: "192.168.1.30", ...init.headers },
-		});
-
-	async function fired(response: Response) {
-		expect(response.status).toBe(202);
-		return (await bodyOf(response, WebhookFired)).status;
-	}
-
 	test("GET, POST and a bearer token each start a run, triggered by the webhook", async () => {
 		const t = await testApp();
 		const id = await createApplet(t.call);
@@ -474,5 +481,364 @@ describe("the webhook", () => {
 			expect((await t.call("DELETE", path)).status).toBe(404);
 		}
 		expect((await t.db.storeFor(t.theirs).applets.get(id))?.webhookTokenHash).toBeNull();
+	});
+});
+
+describe("the retry of a failed run", () => {
+	const registry = registryOf(flaky, held, heldSpotify, sink);
+	const retryDraft = (inputs: string[] = ["flaky"], enabled = true) => ({
+		name: "Flaky sync",
+		enabled,
+		definition: {
+			inputs: inputs.map((plugin) => ({ plugin, settings: {} })),
+			modifiers: [],
+			outputs: [{ plugin: "sink", settings: {} }],
+		},
+	});
+
+	/** Decides whether the coming runs of `flaky` throw. */
+	async function setBroken(t: TestApp, broken: boolean) {
+		expect((await t.call("PUT", "/api/settings/flaky", { broken })).status).toBe(200);
+	}
+
+	async function createRetryApplet(t: TestApp, inputs?: string[]): Promise<string> {
+		const response = await t.call("POST", "/api/applets", retryDraft(inputs));
+		return (await bodyOf(response, Applet)).id;
+	}
+
+	/** A finished run's events, read as the run view reads them. */
+	const eventsOf = async (t: TestApp, runId: string) =>
+		runStreamOf(await t.call("GET", `/api/runs/${runId}/events`)).rest();
+
+	const logOf = async (t: TestApp, runId: string) =>
+		(await eventsOf(t, runId)).flatMap((event) => (event.type === "log" ? [event.text] : []));
+
+	/** The run that is not the failed one, of an applet with two runs. */
+	const otherRun = <T extends { id: string }>(runs: T[], failedId: string) =>
+		runs.find((run) => run.id !== failedId);
+
+	/**
+	 * A broken applet on the daily schedule whose run of 11 February, started by the tick at 03:00:20,
+	 * has failed.
+	 */
+	async function failedScheduledRun(t: TestApp) {
+		t.clock.now = at("2026-02-10T12:00Z");
+		await setBroken(t, true);
+		const id = await createRetryApplet(t);
+		expect((await t.call("PUT", `/api/applets/${id}/schedule`, daily)).status).toBe(200);
+		t.clock.now = at("2026-02-11T03:00:20Z");
+		await t.scheduler.tick();
+		const runs = await settledRuns(t, id);
+		expect(runs.map((run) => [run.trigger, run.status])).toEqual([["schedule", "failed"]]);
+		return { id, failedId: runs[0]?.id ?? "" };
+	}
+
+	/** Ticks at each time of 11 February in turn. */
+	async function tickAt(t: TestApp, ...times: string[]) {
+		for (const time of times) {
+			t.clock.now = at(`2026-02-11T${time}Z`);
+			await t.scheduler.tick();
+		}
+	}
+
+	/** Moves the clock on by `ms`, then ticks. */
+	async function tickAfter(t: TestApp, ms: number, scheduler = t.scheduler) {
+		t.clock.now += ms;
+		await scheduler.tick();
+	}
+
+	/** Ticks when a retry earned now would come due, and again on the tick after it. */
+	async function tickPastRetry(t: TestApp, scheduler = t.scheduler) {
+		await tickAfter(t, RETRY_DELAY_MS, scheduler);
+		await tickAfter(t, TICK_INTERVAL_MS, scheduler);
+	}
+
+	test("a scheduled run that failed on a thrown input is retried once, five minutes after it ended", async () => {
+		const t = await testApp({ registry });
+		const { id, failedId } = await failedScheduledRun(t);
+		const failedLog = await logOf(t, failedId);
+		expect(failedLog.at(-1)).toContain("5 minutes");
+		expect((await listingOf(t.call, id))?.nextRunAt).toBe(at("2026-02-11T03:05:20Z"));
+
+		await setBroken(t, false);
+		await tickAt(t, "03:04:20");
+		expect(await settledRuns(t, id)).toHaveLength(1);
+
+		await tickAt(t, "03:05:20");
+		const runs = await settledRuns(t, id);
+		expect(runs).toHaveLength(2);
+		const retry = otherRun(runs, failedId);
+		expect(retry).toMatchObject({ trigger: "schedule", status: "succeeded" });
+		expect(await logOf(t, retry?.id ?? "")).toContainEqual(expect.stringContaining(failedId));
+		expect((await listingOf(t.call, id))?.nextRunAt).toBe(at("2026-02-12T03:00Z"));
+	});
+
+	test("a retry that fails is not retried: the next attempt is the next slot", async () => {
+		const t = await testApp({ registry });
+		const { id } = await failedScheduledRun(t);
+
+		await tickAfter(t, RETRY_DELAY_MS);
+		const runs = await settledRuns(t, id);
+		expect(runs.map((run) => [run.trigger, run.status])).toEqual([
+			["schedule", "failed"],
+			["schedule", "failed"],
+		]);
+		expect((await listingOf(t.call, id))?.nextRunAt).toBe(at("2026-02-12T03:00Z"));
+
+		await tickPastRetry(t);
+		expect(await settledRuns(t, id)).toHaveLength(2);
+	});
+
+	/** A broken applet with a webhook and no schedule, whose webhook run at `time` has failed. */
+	async function failedWebhookRun(t: TestApp, time: string, inputs?: string[]) {
+		t.clock.now = at(`2026-02-11T${time}Z`);
+		await setBroken(t, true);
+		const id = await createRetryApplet(t, inputs);
+		const { pathname } = await generate(t, id);
+		expect(await fired(await hook(t, pathname, { method: "POST" }))).toBe("started");
+		const runs = await settledRuns(t, id);
+		expect(runs.map((run) => [run.trigger, run.status])).toEqual([["webhook", "failed"]]);
+		return { id, pathname, failedId: runs[0]?.id ?? "" };
+	}
+
+	test("a failed webhook run is retried as a webhook run, and its applet lists the retry until it starts", async () => {
+		const t = await testApp({ registry });
+		const { id, failedId } = await failedWebhookRun(t, "09:00:00");
+		expect((await listingOf(t.call, id))?.nextRunAt).toBe(t.clock.now + RETRY_DELAY_MS);
+
+		await setBroken(t, false);
+		await tickAfter(t, RETRY_DELAY_MS);
+		const runs = await settledRuns(t, id);
+		expect(otherRun(runs, failedId)).toMatchObject({
+			trigger: "webhook",
+			status: "succeeded",
+		});
+		expect(runs).toHaveLength(2);
+		expect((await listingOf(t.call, id))?.nextRunAt).toBeNull();
+	});
+
+	test("a failed run now is not retried", async () => {
+		const t = await testApp({ registry });
+		t.clock.now = at("2026-02-11T09:00Z");
+		await setBroken(t, true);
+		const id = await createRetryApplet(t);
+		const started = await bodyOf(await t.call("POST", `/api/applets/${id}/run`), RunNowResult);
+		const [run] = await settledRuns(t, id);
+		expect(run).toMatchObject({ trigger: "manual", status: "failed" });
+		expect(started).toEqual({ kind: "started", runId: run?.id ?? "" });
+
+		expect((await listingOf(t.call, id))?.nextRunAt).toBeNull();
+		await tickPastRetry(t);
+		expect(await settledRuns(t, id)).toHaveLength(1);
+	});
+
+	test("a run that failed because its service is not connected is not retried", async () => {
+		const t = await testApp({ registry });
+		const { id, failedId } = await failedWebhookRun(t, "09:00:00", ["held-spotify"]);
+		const errors = (await eventsOf(t, failedId)).flatMap((event) =>
+			event.type === "stage" && event.state === "finished" && event.error ? [event.error] : [],
+		);
+		expect(errors).toEqual([expect.objectContaining({ auth: expect.anything() })]);
+
+		expect((await listingOf(t.call, id))?.nextRunAt).toBeNull();
+		await tickPastRetry(t);
+		expect(await settledRuns(t, id)).toHaveLength(1);
+	});
+
+	describe("another run of the applet during the wait stands in for the retry", () => {
+		test.each([
+			[
+				"run now",
+				"manual",
+				async (t: TestApp, id: string) => {
+					expect((await t.call("POST", `/api/applets/${id}/run`)).status).toBe(202);
+				},
+			],
+			[
+				"a webhook",
+				"webhook",
+				async (t: TestApp, _: string, pathname: string) => {
+					expect(await fired(await hook(t, pathname, { method: "POST" }))).toBe("started");
+				},
+			],
+		] as const)("%s", async (_, trigger, fire) => {
+			const t = await testApp({ registry });
+			const { id, pathname, failedId } = await failedWebhookRun(t, "09:00:00");
+
+			await setBroken(t, false);
+			await fire(t, id, pathname);
+			const runs = await settledRuns(t, id);
+			expect(otherRun(runs, failedId)).toMatchObject({ trigger, status: "succeeded" });
+			expect((await listingOf(t.call, id))?.nextRunAt).toBeNull();
+
+			await tickPastRetry(t);
+			expect(await settledRuns(t, id)).toHaveLength(2);
+		});
+
+		test("a due slot, which the applet lists while it is the sooner of the two", async () => {
+			const t = await testApp({ registry });
+			const { id, failedId } = await failedWebhookRun(t, "02:58:00");
+			expect((await listingOf(t.call, id))?.nextRunAt).toBe(at("2026-02-11T03:03Z"));
+			expect((await t.call("PUT", `/api/applets/${id}/schedule`, daily)).status).toBe(200);
+			expect((await listingOf(t.call, id))?.nextRunAt).toBe(at("2026-02-11T03:00Z"));
+
+			await setBroken(t, false);
+			await tickAt(t, "03:00:20");
+			const runs = await settledRuns(t, id);
+			expect(otherRun(runs, failedId)).toMatchObject({ trigger: "schedule", status: "succeeded" });
+
+			await tickAt(t, "03:03:00", "03:04:00");
+			expect(await settledRuns(t, id)).toHaveLength(2);
+		});
+
+		test("a slot due on the same tick as the retry, which fires first", async () => {
+			const t = await testApp({ registry });
+			const { id, failedId } = await failedWebhookRun(t, "02:55:20");
+			expect((await t.call("PUT", `/api/applets/${id}/schedule`, daily)).status).toBe(200);
+
+			await setBroken(t, false);
+			await tickAt(t, "03:00:20");
+			const runs = await settledRuns(t, id);
+			expect(runs.filter((run) => run.id !== failedId).map((run) => run.trigger)).toEqual([
+				"schedule",
+			]);
+
+			await tickAt(t, "03:01:20");
+			expect(await settledRuns(t, id)).toHaveLength(2);
+		});
+
+		test("a firing queued behind the failed run", async () => {
+			const t = await testApp({ registry });
+			t.clock.now = at("2026-02-11T09:00Z");
+			await setBroken(t, true);
+			const id = await createRetryApplet(t, ["held", "flaky"]);
+			const { pathname } = await generate(t, id);
+			expect(await fired(await hook(t, pathname, { method: "POST" }))).toBe("started");
+			const first = await holds.next();
+			expect((await t.call("POST", `/api/applets/${id}/run`)).status).toBe(202);
+			expect((await listingOf(t.call, id))?.state).toBe("queued");
+
+			first.release();
+			(await holds.next()).release();
+			const runs = await settledRuns(t, id);
+			expect(runs.map((run) => [run.trigger, run.status]).sort()).toEqual([
+				["manual", "failed"],
+				["webhook", "failed"],
+			]);
+
+			await tickPastRetry(t);
+			expect(await settledRuns(t, id)).toHaveLength(2);
+		});
+
+		test("a run in flight that has no row yet: the retry is dropped, never queued behind it", async () => {
+			const t = await testApp({ registry });
+			const { id } = await failedWebhookRun(t, "09:00:00");
+			const inFlight = Promise.withResolvers<void>();
+			expect(t.queue.submit(id, "webhook", () => inFlight.promise)).toBe("started");
+
+			await tickAfter(t, RETRY_DELAY_MS);
+			expect((await listingOf(t.call, id))?.state).toBe("running");
+			inFlight.resolve();
+
+			expect(await settledRuns(t, id)).toHaveLength(1);
+			await tickAfter(t, TICK_INTERVAL_MS);
+			expect(await settledRuns(t, id)).toHaveLength(1);
+		});
+	});
+
+	test("a retry that comes due on a disabled applet does not start, and the server says so", async () => {
+		const t = await testApp({ registry });
+		const { id, failedId } = await failedScheduledRun(t);
+		expect((await t.call("PUT", `/api/applets/${id}`, retryDraft(["flaky"], false))).status).toBe(
+			200,
+		);
+		// A disabled applet's triggers are off, so it lists its slot, not the retry.
+		expect((await listingOf(t.call, id))?.nextRunAt).toBe(at("2026-02-12T03:00Z"));
+
+		await tickAfter(t, RETRY_DELAY_MS);
+		expect(await settledRuns(t, id)).toHaveLength(1);
+		const said = t.logger.lines.filter(
+			(line) => line.includes(id) && line.includes(`the retry of run ${failedId}`),
+		);
+		expect(said).toEqual([expect.stringMatching(/^info: /)]);
+
+		// Dropped for good: enabling the applet again brings no retry back.
+		expect((await t.call("PUT", `/api/applets/${id}`, retryDraft())).status).toBe(200);
+		await tickAfter(t, TICK_INTERVAL_MS);
+		expect(await settledRuns(t, id)).toHaveLength(1);
+	});
+
+	test("a retry that comes due on a deleted applet does not start, and logs no error", async () => {
+		const t = await testApp({ registry });
+		const { id, failedId } = await failedScheduledRun(t);
+		expect((await t.call("DELETE", `/api/applets/${id}`)).status).toBe(204);
+
+		await tickPastRetry(t);
+		expect(await t.db.storeFor(t.mine).runs.get(failedId)).toBeUndefined();
+		expect(await t.db.storeFor(t.mine).runs.listForApplet(id)).toEqual([]);
+		expect(t.logger.lines.filter((line) => line.startsWith("error"))).toEqual([]);
+	});
+
+	test("a retry that fails to start is logged, and the others and the tick's sweep still run", async () => {
+		const t = await testApp({ registry });
+		const broken = await failedWebhookRun(t, "09:00:00");
+		const { id, failedId } = await failedWebhookRun(t, "09:00:00");
+		// A definition that no longer parses, as a bad migration might leave one.
+		t.raw((sqlite) =>
+			sqlite.query("UPDATE applets SET definition = '{}' WHERE id = ?").run(broken.id),
+		);
+		insertSession(t, "expired", t.clock.now + 1);
+
+		await tickAfter(t, RETRY_DELAY_MS);
+		// The listing can't parse the broken row either, so read the runs through the store.
+		await eventually(async () => {
+			const runs = await t.db.storeFor(t.mine).runs.listForApplet(id);
+			expect(runs.map((run) => [run.id === failedId, run.status])).toContainEqual([
+				false,
+				"failed",
+			]);
+		});
+		expect(
+			t.logger.lines.some((line) => line.startsWith("error:") && line.includes(broken.failedId)),
+		).toBe(true);
+		expect(await t.db.storeFor(t.mine).runs.listForApplet(broken.id)).toHaveLength(1);
+		expect(t.raw((sqlite) => sqlite.query("SELECT id FROM sessions").all())).toEqual([]);
+	});
+
+	test("after a drain a tick starts no retry", async () => {
+		const t = await testApp({ registry });
+		const { id } = await failedScheduledRun(t);
+
+		await t.runs.drain(SHUTDOWN_GRACE_MS);
+		await tickPastRetry(t);
+		expect(await settledRuns(t, id)).toHaveLength(1);
+	});
+
+	test("a run that fails while the server drains earns no retry", async () => {
+		const t = await testApp({ registry });
+		t.clock.now = at("2026-02-11T09:00Z");
+		await setBroken(t, true);
+		const id = await createRetryApplet(t, ["held", "flaky"]);
+		const { pathname } = await generate(t, id);
+		expect(await fired(await hook(t, pathname, { method: "POST" }))).toBe("started");
+		const run = await holds.next();
+
+		const drained = t.runs.drain(SHUTDOWN_GRACE_MS);
+		run.release();
+		await drained;
+
+		const [failed] = await settledRuns(t, id);
+		expect(failed).toMatchObject({ trigger: "webhook", status: "failed" });
+		expect((await listingOf(t.call, id))?.nextRunAt).toBeNull();
+	});
+
+	test("a restart forgets a pending retry: nothing is retried, and the applet lists its slot", async () => {
+		const t = await testApp({ registry });
+		const { id } = await failedScheduledRun(t);
+
+		const restarted = await t.restart();
+		expect((await listingOf(restarted.call, id))?.nextRunAt).toBe(at("2026-02-12T03:00Z"));
+		await tickPastRetry(t, restarted.scheduler);
+		expect(await t.db.storeFor(t.mine).runs.listForApplet(id)).toHaveLength(1);
 	});
 });

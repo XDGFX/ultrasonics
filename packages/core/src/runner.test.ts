@@ -35,6 +35,8 @@ function fakeAuth(answer: { credentials: unknown } | { failure: AuthFailure }): 
 interface RunOptions {
 	capabilities?: Partial<RunCapabilities>;
 	now?: () => number;
+	retryOf?: string;
+	retryAfter?: () => number | undefined;
 }
 
 async function run(definition: AppletDefinition, options: RunOptions = {}) {
@@ -53,6 +55,8 @@ async function run(definition: AppletDefinition, options: RunOptions = {}) {
 		},
 		events: { emit: (event) => events.push(event) },
 		...(options.now ? { now: options.now } : {}),
+		...(options.retryOf ? { retryOf: options.retryOf } : {}),
+		...(options.retryAfter ? { retryAfter: options.retryAfter } : {}),
 	});
 	const ofType = <T extends RunEvent["type"]>(type: T) =>
 		events.filter((event): event is Extract<RunEvent, { type: T }> => event.type === type);
@@ -463,6 +467,166 @@ describe("runApplet: service auth", () => {
 	});
 });
 
+describe("runApplet: the retry", () => {
+	const twoSongs = echo(dict(["A", ["a", "b"]]));
+	const allBad = echo({ playlists: [{ name: "", songs: [] }] });
+	const applet = (inputs: Slot[], outputs: Slot[]): AppletDefinition => ({
+		inputs,
+		modifiers: [],
+		outputs,
+	});
+	const reconnect: AuthFailure = { service: "plex", code: "reconnect", message: "Grant revoked" };
+
+	/** Runs with a `retryAfter` that answers `answer`, counting how often it is asked. */
+	async function runAsking(
+		definition: AppletDefinition,
+		answer: number | undefined,
+		capabilities: Partial<RunCapabilities> = {},
+	) {
+		let asked = 0;
+		const retryAfter = () => {
+			asked += 1;
+			return answer;
+		};
+		const result = await run(definition, { retryAfter, capabilities });
+		return { ...result, asked };
+	}
+
+	test.each([
+		["an input threw", applet([twoSongs, slot("thrower")], [slot("writer")])],
+		["a plugin failed to load", applet([slot("unloadable")], [slot("writer")])],
+		["every output threw", applet([twoSongs], [slot("thrower"), slot("thrower")])],
+		["an output was refused every playlist", applet([twoSongs], [slot("refused")])],
+		[
+			"an output skipped one playlist and was refused the other",
+			applet(
+				[echo(dict(["A", ["a"]], ["B", ["b"]]))],
+				[
+					slot("liar", {
+						returns: {
+							playlists: [
+								{ status: "skipped", playlist: 0, code: "empty", message: "Nothing to write" },
+								{ status: "failed", playlist: 1, code: "http-503", message: "Unavailable" },
+							],
+						},
+					}),
+				],
+			),
+		],
+	])(
+		"%s: the caller is asked once, and its answer is the last line before the end",
+		async (_, definition) => {
+			const { status, asked, events } = await runAsking(definition, 7 * 60_000);
+
+			expect(status).toBe("failed");
+			expect(asked).toBe(1);
+			expect(events.slice(-2)).toEqual([
+				expect.objectContaining({
+					type: "log",
+					level: "info",
+					source: "runner",
+					text: expect.stringContaining("7 minutes"),
+				}),
+				expect.objectContaining({ type: "end", status: "failed" }),
+			]);
+		},
+	);
+
+	test.each([
+		["succeeded", applet([twoSongs], [slot("writer")]), {}, "succeeded"],
+		[
+			"one output wrote and one threw",
+			applet([twoSongs], [slot("writer"), slot("thrower")]),
+			{},
+			"partial",
+		],
+		[
+			"one output wrote and one was refused",
+			applet([twoSongs], [slot("writer"), slot("refused")]),
+			{},
+			"partial",
+		],
+		...(["reconnect", "not-connected", "misconfigured"] as const).map(
+			(code) =>
+				[
+					`an AuthFailure the plugin wrapped: ${code}`,
+					applet([slot("authed")], [slot("writer")]),
+					{ auth: fakeAuth({ failure: { ...reconnect, code } }) },
+					"failed",
+				] as const,
+		),
+		[
+			"an output threw beside an AuthFailure",
+			applet([twoSongs], [slot("thrower"), slot("authed")]),
+			{ auth: fakeAuth({ failure: reconnect }) },
+			"failed",
+		],
+		[
+			"invalid settings",
+			applet([slot("configured", { limit: "ten" })], [slot("writer")]),
+			{},
+			"failed",
+		],
+		["an unknown plugin", applet([slot("gone")], [slot("writer")]), {}, "failed"],
+		["a missing component", applet([slot("writer")], [slot("writer")]), {}, "failed"],
+		[
+			"a plugin failed to load beside an unknown one",
+			applet([slot("unloadable"), slot("gone")], [slot("writer")]),
+			{},
+			"failed",
+		],
+		["a return that is not a song dict", applet([echo([])], [slot("writer")]), {}, "failed"],
+		[
+			"an output result that breaks the contract",
+			applet([twoSongs], [slot("liar", { returns: { playlists: [] } })]),
+			{},
+			"failed",
+		],
+		["only a rejection, with nothing written", applet([allBad], [slot("writer")]), {}, "failed"],
+		[
+			"the host could not read a plugin's settings",
+			applet([twoSongs], [slot("writer")]),
+			{ persistentSettings: () => Promise.reject(new Error("database is locked")) },
+			"failed",
+		],
+	] as const)("%s: the caller is not asked", async (_, definition, capabilities, expected) => {
+		const { status, asked } = await runAsking(definition, 7 * 60_000, capabilities);
+
+		expect(status).toBe(expected);
+		expect(asked).toBe(0);
+	});
+
+	test("a run the host failed rejects without asking the caller", async () => {
+		let asked = 0;
+		const retryAfter = () => {
+			asked += 1;
+			return 7 * 60_000;
+		};
+		const lostKey = () => {
+			throw new Error("the encryption key is gone");
+		};
+
+		const running = run(applet([slot("thrower")], [slot("writer")]), {
+			retryAfter,
+			capabilities: { configDir: lostKey },
+		});
+
+		await expect(running).rejects.toThrow("the encryption key is gone");
+		expect(asked).toBe(0);
+	});
+
+	test("an answer of no retry adds no line, so the events are those of a run nobody asked", async () => {
+		const definition = applet([slot("thrower")], [slot("writer")]);
+		const shape = (events: RunEvent[]) =>
+			events.map((event) => (event.type === "log" ? event.text : event.type));
+
+		const declined = await runAsking(definition, undefined);
+
+		expect(declined.asked).toBe(1);
+		expect(shape(declined.events)).toEqual(shape((await run(definition)).events));
+	});
+});
+
 describe("runApplet: the log", () => {
 	test("opens with the applet's id and name, the trigger and the plugins in order", async () => {
 		const { events } = await run({
@@ -478,6 +642,24 @@ describe("runApplet: the log", () => {
 		expect(text.indexOf("configured")).toBeLessThan(text.indexOf("suffix"));
 		expect(text.indexOf("suffix")).toBeLessThan(text.indexOf("writer"));
 		expect(text.indexOf("writer")).toBeLessThan(text.indexOf("refused"));
+	});
+
+	test("a retry names the run it retries straight after the trigger, and nothing else changes", async () => {
+		const definition = { inputs: [echo(dict())], modifiers: [], outputs: [slot("writer")] };
+		const texts = (events: RunEvent[]) =>
+			events.map((event) => (event.type === "log" ? `${event.source}: ${event.text}` : event.type));
+
+		const plain = texts((await run(definition)).events);
+		const retry = await run(definition, { retryOf: "run-0" });
+
+		expect(retry.events[2]).toMatchObject({
+			type: "log",
+			level: "info",
+			source: "runner",
+			text: expect.stringContaining("run-0"),
+		});
+		expect(texts(retry.events).toSpliced(2, 1)).toEqual(plain);
+		expect(plain[1]).toContain("manual");
 	});
 
 	test("numbers every event from 1 and attributes plugin log lines to the plugin", async () => {

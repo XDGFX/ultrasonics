@@ -94,7 +94,13 @@ _Avoid_: "cron", "timer" — a schedule is not a cron expression.
 **Run** — One execution of an applet, recorded with what triggered it (`schedule`, `webhook` or
 `manual`) and how it ended: **succeeded**, **partial** (something was written, but not everything
 the outputs attempted, or something was rejected), or **failed** (nothing was written). Unmatched
-songs never change how a run ends. A run cut short by the server stopping is **interrupted**, not failed, and is not rerun.
+songs never change how a run ends. A run cut short by the server stopping is **interrupted**, not
+failed, and is never retried. A failed scheduled or webhook run may be **retried** once.
+
+**Retry** — One further run of an applet, started five minutes after a scheduled or webhook run
+failed in a way that may pass. It is a run of its own, and there is at most one for each failed run
+(ADR-0037).
+_Avoid_: "retry" for a plugin repeating a request inside a run, and "rerun".
 
 **Run event** — One thing that happened during a run, as the run view sees it: a log line, a
 component starting or finishing with its song counts, a rejection, an output's result, or the end.

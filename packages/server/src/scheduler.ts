@@ -13,7 +13,10 @@ const isUnreadableSchedule = (error: unknown) =>
 	error instanceof z.ZodError && error.issues.some((issue) => issue.path[0] === "schedule");
 
 export interface Scheduler {
-	/** Fires every due applet once and sweeps expired sessions. Logs a failure; never rejects. */
+	/**
+	 * Fires every due applet once, starts the retries that have come due, and sweeps expired
+	 * sessions. Logs a failure; never rejects.
+	 */
 	tick(): Promise<void>;
 	/** Ticks now, then again a full interval after each tick finishes, so ticks never overlap. */
 	start(): void;
@@ -62,6 +65,8 @@ export function createScheduler(deps: {
 					logger.error(`The scheduled run of applet ${appletId} failed to start`, error);
 				}
 			}
+			// After the slots, so a slot due on the same tick is the fresh attempt (ADR-0037 §4).
+			await runs.retryDue(at);
 			await system.sweepExpiredSessions(at);
 		} catch (error) {
 			logger.error("A scheduler tick failed; the next one will try again", error);

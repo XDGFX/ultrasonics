@@ -152,7 +152,10 @@ export type RunTrigger = z.infer<typeof RunTrigger>;
 export const AppletListing = Applet.extend({
 	state: z.enum(["idle", "running", "queued"]),
 	lastRun: z.object({ id: z.string(), status: RunStatus, at: z.number() }).nullable(),
-	/** Epoch milliseconds; null when nothing schedules the applet. */
+	/**
+	 * Epoch milliseconds: the next slot, or an enabled applet's pending retry when that is sooner.
+	 * Null when the applet has neither.
+	 */
 	nextRunAt: z.number().nullable(),
 });
 export type AppletListing = z.infer<typeof AppletListing>;

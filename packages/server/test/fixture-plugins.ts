@@ -147,6 +147,24 @@ export const heldSpotify = definePlugin({
 	},
 });
 
+/**
+ * An input that throws while its persistent `broken` setting is on, so a test decides which runs
+ * fail by saving the setting.
+ */
+export const flaky = definePlugin({
+	...handshake,
+	name: "flaky",
+	mode: ["playlists"],
+	persistentSettings: z.object({ broken: z.boolean() }),
+	instanceSettings: { inputs: z.object({}) },
+	run: {
+		async inputs(ctx) {
+			if (ctx.persistent.broken) throw new Error("The service timed out");
+			return { playlists: [] };
+		},
+	},
+});
+
 /** An output with no service, which accepts every playlist. */
 export const sink = definePlugin({
 	...handshake,
