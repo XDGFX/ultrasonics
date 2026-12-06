@@ -33,6 +33,20 @@ export interface InstanceMapping {
 }
 
 /**
+ * Which v1 plugin saved a component. A v1 name is not an identity (ADR-0017, Context), so a mapping
+ * that takes several pairs reads this to tell them apart.
+ */
+export interface V1Origin {
+	name: string;
+	version: string;
+	/**
+	 * Whether the install's `plugins` table lists this plugin, at this version when one is given. v1
+	 * wrote a row for every plugin it found at each boot, so a row shows which v1 code the install ran.
+	 */
+	everLoaded(name: string, version?: string): boolean;
+}
+
+/**
  * How one v1 plugin becomes a v2 plugin (ADR-0017 §5). Internal to the importer, never an SDK
  * type: each Phase 2 plugin ticket adds its module to {@link MAPPINGS}.
  */
@@ -50,6 +64,7 @@ export interface Mapping<Plugin extends string = keyof typeof officialPlugins> {
 		component: Component,
 		v1Data: JsonObject,
 		v1Persistent: JsonObject | undefined,
+		origin: V1Origin,
 	): InstanceMapping;
 }
 

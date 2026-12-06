@@ -12,6 +12,8 @@ import {
 	fixtureMappings,
 	fixturePlugins,
 	type ImportHarness,
+	originOf,
+	section,
 	useImport,
 } from "../test-support.ts";
 import { LEGACY_PATHS_NOTE, plexMapping } from "./plex.ts";
@@ -25,6 +27,30 @@ const spotifyStandIn: Mapping<string> = {
 };
 
 const mappings = [plexMapping, ...fixtureMappings, spotifyStandIn];
+
+describe("plexMapping.instance", () => {
+	// Only 1.2.0 shipped `plex legacy` and `plex` 1.0, so either row shows the install ran it.
+	test.each([
+		["plex legacy", "0.1"],
+		["plex", "1.0"],
+	] as const)(
+		"leaves a plex 0.1 filter unconverted on an install that lists %s %s",
+		(name, version) => {
+			const mapped = plexMapping.instance(
+				"inputs",
+				{ filter: "disco" },
+				undefined,
+				originOf("plex", "0.1", [[name, version]]),
+			);
+
+			expect(mapped.settings).toEqual({ source: "chosen", playlists: "disco" });
+			expect(mapped.manualEdits?.map((edit) => edit.pattern)).toEqual(["disco"]);
+		},
+	);
+});
+
+/** How often the report names `applet`: once in the imported list, and again for each thing reported about it. */
+const mentionsOf = (markdown: string, applet: string) => markdown.split(applet).length - 1;
 
 describe("the Plex mapping", () => {
 	const harness = useImport();
@@ -149,5 +175,51 @@ describe("the Plex mapping", () => {
 			/## Filters that need a manual edit\n[^#]*- Numbered gym: `gym \\d\+`/,
 		);
 		expect(markdown).not.toMatch(/Filters that need a manual edit[^#]*Gym playlists/);
+	});
+
+	test("converts a legacy plex 0.1 filter from the start of the title, as v1's re.match applied it", async () => {
+		const { outcome, inputOf, markdown } = await imported("v1-plex-legacy-input.sql");
+
+		expect(outcome).toMatchObject({ kind: "imported", imported: 2, skipped: 0 });
+		expect(await inputOf("Legacy disco")).toEqual([
+			{ plugin: "plex", settings: { source: "chosen", playlists: "disco*" } },
+		]);
+		expect(await inputOf("Legacy 2020")).toEqual([
+			{ plugin: "plex", settings: { source: "chosen", playlists: "2020" } },
+		]);
+		expect(mentionsOf(markdown, "Legacy disco")).toBe(1);
+		expect(mentionsOf(markdown, "Legacy 2020")).toBe(1);
+	});
+
+	test("converts a plex legacy 0.1 filter from the start of the title too", async () => {
+		const { inputOf, markdown } = await imported("v1-plex-renamed.sql");
+
+		expect(await inputOf("Renamed legacy disco")).toEqual([
+			{ plugin: "plex", settings: { source: "chosen", playlists: "disco*" } },
+		]);
+		expect(mentionsOf(markdown, "Renamed legacy disco")).toBe(1);
+	});
+
+	test("keeps a plex 0.1 filter as written where the install also ran 1.2.0, which applied it with re.search", async () => {
+		const { inputOf, markdown } = await imported("v1-plex-renamed.sql");
+
+		expect(await inputOf("Surviving disco")).toEqual([
+			{ plugin: "plex", settings: { source: "chosen", playlists: "disco" } },
+		]);
+		const edit = section(markdown, "Filters that need a manual edit")
+			.split("\n")
+			.find((line) => line.includes("Surviving disco"));
+		// Both readings are offered, so the user can pick the one their last v1 release applied.
+		expect(edit).toContain("`disco*`");
+		expect(edit).toContain("`*disco*`");
+	});
+
+	test("converts a plex 0.1 filter that both of v1's Plex plugins applied alike", async () => {
+		const { inputOf, markdown } = await imported("v1-plex-renamed.sql");
+
+		expect(await inputOf("Surviving anchored")).toEqual([
+			{ plugin: "plex", settings: { source: "chosen", playlists: "disco*" } },
+		]);
+		expect(mentionsOf(markdown, "Surviving anchored")).toBe(1);
 	});
 });

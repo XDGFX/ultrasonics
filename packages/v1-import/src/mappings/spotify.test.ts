@@ -6,12 +6,14 @@ import type { Plugin } from "@ultrasonics/plugin-sdk";
 import { officialPlugins } from "@ultrasonics/registry";
 import { importV1 } from "../index.ts";
 import { REPORT_FILE } from "../report.ts";
-import { buildV1Database, section, useImport } from "../test-support.ts";
+import { buildV1Database, originOf, section, useImport } from "../test-support.ts";
 import { notes, spotifyMapping, UNKNOWN_MODE } from "./spotify.ts";
 
 const plugins = new Map<string, Plugin>([
 	["spotify", (await officialPlugins.spotify.load()).default],
 ]);
+
+const ORIGIN = originOf("spotify", "0.6");
 
 describe("spotifyMapping.instance", () => {
 	test.each([
@@ -23,25 +25,27 @@ describe("spotifyMapping.instance", () => {
 			"outputs",
 			{ existing_playlists: "Update" },
 			v1Persistent,
+			ORIGIN,
 		);
 
 		expect(mapped.settings).toEqual({ existing: "update", visibility: "private" });
 	});
 
 	test("an output from before v1 had the setting appends, as it did then", () => {
-		const mapped = spotifyMapping.instance("outputs", {}, { created_playlists: "Public" });
+		const mapped = spotifyMapping.instance("outputs", {}, { created_playlists: "Public" }, ORIGIN);
 
 		expect(mapped.settings).toEqual({ existing: "append", visibility: "public" });
 	});
 
 	test("an input from before v1 had modes reads playlists, as it did then", () => {
-		const mapped = spotifyMapping.instance("inputs", { filter: "" }, undefined);
+		const mapped = spotifyMapping.instance("inputs", { filter: "" }, undefined, ORIGIN);
 
 		expect(mapped.settings).toEqual({ source: "all" });
 	});
 
 	test("an input in a mode v1's releases never had is refused, not read as all playlists", () => {
-		const map = () => spotifyMapping.instance("inputs", { mode: "New Saved Songs" }, undefined);
+		const map = () =>
+			spotifyMapping.instance("inputs", { mode: "New Saved Songs" }, undefined, ORIGIN);
 
 		expect(map).toThrow(UNKNOWN_MODE);
 	});

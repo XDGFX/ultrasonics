@@ -7,7 +7,7 @@ import { type OpenDatabase, openDatabase, resolveEncryptionKey } from "@ultrason
 import { definePlugin, type Plugin } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { importWith, type V1ImportOptions } from "./import-v1.ts";
-import type { Mapping } from "./mapping.ts";
+import type { Mapping, V1Origin } from "./mapping.ts";
 import { convertV1Filter } from "./v1-filter.ts";
 
 const FIXTURES = join(import.meta.dir, "..", "test", "fixtures");
@@ -85,6 +85,24 @@ export const fixtureMappings: readonly Mapping<string>[] = [
 		},
 	},
 ];
+
+/**
+ * The origin of a component `name` saved at `version`, on an install whose `plugins` table lists
+ * that plugin and `others`, each a name and version.
+ */
+export function originOf(
+	name: string,
+	version: string,
+	others: readonly (readonly [name: string, version: string])[] = [],
+): V1Origin {
+	const rows = [[name, version] as const, ...others];
+	return {
+		name,
+		version,
+		everLoaded: (plugin, at) =>
+			rows.some(([rowName, rowVersion]) => rowName === plugin && (at ?? rowVersion) === rowVersion),
+	};
+}
 
 /** Builds a v1 database at `path` from a fixture `.sql` file. */
 export function buildV1Database(path: string, fixture = "v1-install.sql"): void {

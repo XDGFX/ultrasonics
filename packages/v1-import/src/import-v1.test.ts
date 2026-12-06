@@ -187,6 +187,32 @@ describe("importV1", () => {
 		expect(section(markdown, "Imported applets")).toContain(PLUS_NOTE);
 	});
 
+	test("reports nothing for a plugin v1 never configured, whose settings it saved as the text None", async () => {
+		const h = await harness();
+		buildV1Database(h.v1Path, "v1-never-configured.sql");
+
+		expect(await h.run()).toMatchObject({ kind: "imported", imported: 1, skipped: 0 });
+		const markdown = readFileSync(join(h.dataDir, REPORT_FILE), "utf8");
+		for (const plugin of ["spotify", "deezer", "fixture sink"]) {
+			expect(markdown).not.toContain(plugin);
+		}
+	});
+
+	test("reports saved settings it could not read only for a plugin it maps", async () => {
+		const h = await harness();
+		buildV1Database(h.v1Path, "v1-unreadable-settings.sql");
+
+		expect(await h.run()).toMatchObject({ kind: "imported", imported: 1, skipped: 0 });
+		const pluginSettings = section(
+			readFileSync(join(h.dataDir, REPORT_FILE), "utf8"),
+			"Plugin settings",
+		);
+		expect(pluginSettings).toContain("fixture source 1.0");
+		// Nothing is imported from a dropped or unknown plugin, so nothing of theirs was lost.
+		expect(pluginSettings).not.toContain("deezer");
+		expect(pluginSettings).not.toContain("homebrew");
+	});
+
 	test("no v1 database means no import, no marker and no report", async () => {
 		const h = await harness();
 
