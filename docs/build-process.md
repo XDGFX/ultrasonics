@@ -77,7 +77,16 @@ The decisions are ADR-0014; this is how they run. The one-liners every session n
 | `bun run test` | `bun test` for the package you touched | Both |
 
 CI triggers on PRs **and** direct pushes to `revival`, since sequential work commits straight to the
-branch (`AGENTS.md` § Branching).
+branch (`AGENTS.md` § Branching), and to `master`, which is the trunk once `revival` is merged.
+
+### The image workflow
+
+`.github/workflows/image.yml` builds the image for amd64 and arm64 on the same triggers and runs
+`scripts/image-smoke.ts` against each. Only a published GitHub release pushes to ghcr.io, under the
+tags `scripts/image-tags.ts` allows for it (ADR-0033); publishing a release is Cal's.
+`lint/workflows.test.ts` fails a workflow that could reach the registry on any other event, or that
+runs an action from a tag instead of a commit: pin a new action to its full commit SHA, with the
+version in a comment.
 
 ### The two import-cycle gates
 
