@@ -13,7 +13,7 @@ const timeoutMs = 30_000;
 export const maxResponseBytes = 64 * 1024 * 1024;
 
 /**
- * The Subsonic grant (ADR-0034): no username makes `secret` an API key, and a username makes it
+ * The Subsonic grant (ADR-0035): no username makes `secret` an API key, and a username makes it
  * that user's password. A regex, not `.url()`: a string format can't be rendered (ADR-0019).
  */
 export const grantFields = z.object({

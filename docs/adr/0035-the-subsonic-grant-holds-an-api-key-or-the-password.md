@@ -1,4 +1,4 @@
-# ADR-0034 — The Subsonic grant holds an API key or the password itself
+# ADR-0035 — The Subsonic grant holds an API key or the password itself
 
 **Status:** Proposed
 **Date:** 2026-12-06

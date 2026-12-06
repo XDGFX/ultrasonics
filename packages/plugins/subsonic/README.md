@@ -23,7 +23,7 @@ nothing has been measured.
 ## How the plugin signs in
 
 The connection holds the server URL, an optional username, one secret, and whether to verify the
-TLS certificate (ADR-0034).
+TLS certificate (ADR-0035).
 
 - **No username: the secret is an API key.** The plugin sends `apiKey` and no `u`. Navidrome makes
   a key under the user menu, "Players & API keys". A key is safer, since ultrasonics then never
