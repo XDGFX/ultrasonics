@@ -26,6 +26,8 @@ const fieldIssues = ref<ValidationIssue[]>([]);
 const testFailure = ref<string>();
 const clientIssues = ref<ValidationIssue[]>([]);
 const outcome = ref<ConnectOutcome>();
+/** Set while `complete` runs, which tests the connection before it answers. */
+const checking = ref(false);
 
 async function load() {
 	const [statuses, needed] = await Promise.all([
@@ -71,6 +73,16 @@ function pastedCallback(address: string): Record<string, string> | undefined {
 	return callback.code !== undefined || callback.error !== undefined ? callback : undefined;
 }
 
+async function finish(callback: Record<string, string>) {
+	outcome.value = undefined;
+	checking.value = true;
+	try {
+		outcome.value = await api.services.outcome(service.value, callback);
+	} finally {
+		checking.value = false;
+	}
+}
+
 async function finishFromPaste() {
 	const callback = pastedCallback(landed.value);
 	if (!callback) {
@@ -78,7 +90,7 @@ async function finishFromPaste() {
 		return;
 	}
 	pasteIssue.value = undefined;
-	outcome.value = await api.services.outcome(service.value, callback);
+	await finish(callback);
 	landed.value = "";
 	await load();
 }
@@ -89,7 +101,7 @@ watch(
 	async ([, query]) => {
 		const callback = callbackOf(query);
 		if (callback.code !== undefined || callback.error !== undefined) {
-			outcome.value = await api.services.outcome(service.value, callback);
+			await finish(callback);
 			// A code is single-use, so a reload must not send it again; the replace loads the wizard.
 			await router.replace({ query: {} });
 			return;
@@ -141,7 +153,10 @@ async function connect() {
 				<span v-if="status" class="muted">· {{ status.flow }} · {{ detail }}</span>
 			</h2>
 
-			<p v-if="outcome" class="outcome" :class="outcome.kind" role="status" :data-outcome="outcome.kind">
+			<p v-if="checking" class="outcome" role="status" data-outcome="checking">
+				checking the connection with {{ service }}…
+			</p>
+			<p v-else-if="outcome" class="outcome" :class="outcome.kind" role="status" :data-outcome="outcome.kind">
 				<template v-if="outcome.kind === 'connected'">✓ connected.</template>
 				<template v-else>✗ couldn't connect: {{ outcome.message }}</template>
 			</p>

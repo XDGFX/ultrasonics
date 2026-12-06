@@ -326,6 +326,33 @@ describe("complete: the declaring plugin's test", () => {
 		expect(await h.stored()).toEqual(earlier);
 	});
 
+	test.each([
+		["nothing", undefined],
+		["an earlier grant", "earlier"],
+	])("a refusal leaves a grant written while the test ran, over %s", async (_, earlier) => {
+		const grantOf = (token: string) => ({
+			accessToken: token,
+			refreshToken: token,
+			scope: "playlist-read-private",
+			clientId: CLIENT_ID,
+		});
+		let meanwhile = async () => {};
+		const h = await connecting({
+			plugin: definePlugin({
+				...spotify,
+				async test(): Promise<TestResult> {
+					await meanwhile();
+					return { ok: false, code: "misconfigured", message: NOT_ON_USER_LIST };
+				},
+			}),
+		});
+		const grants = h.db.storeFor(h.mine).credentials;
+		if (earlier) await grants.put("spotify", grantOf(earlier), null);
+		meanwhile = () => grants.put("spotify", grantOf("later"), null);
+		expect(await h.connect()).toEqual({ kind: "failed", message: NOT_ON_USER_LIST });
+		expect((await h.stored())?.document).toEqual(grantOf("later"));
+	});
+
 	test("a grant too narrow to hand to the test is a failed outcome, and stores nothing", async () => {
 		const h = await connecting();
 		h.fake.grantScope = "";

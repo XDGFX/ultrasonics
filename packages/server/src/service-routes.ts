@@ -59,8 +59,8 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 
 	/**
 	 * Runs the first declaring plugin's `test()` with the candidate credentials, before anything is
-	 * stored (spec #134, decision 3). A throw means the plugin is broken: a `500` naming it. The
-	 * candidate is asked for only when there is a test to run.
+	 * stored (spec #134, decision 3). A throw from the test means the plugin is broken: a `500` naming
+	 * it. The candidate is asked for only when there is a test to run, and may reject on its own.
 	 */
 	const testCandidate = async (
 		accountId: string,
@@ -101,27 +101,25 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 		service: CatalogueService,
 		credentials: () => Promise<unknown>,
 	): Promise<string | undefined> => {
-		const timedOut = Promise.withResolvers<TestResult>();
+		const timedOut = Promise.withResolvers<string>();
 		const timer = setTimeout(() => {
 			logger.warn(
 				`The ${service.spec.service} connection test ran past ${connectTestTimeoutMs} ms`,
 			);
-			timedOut.resolve({
-				ok: false,
-				code: "unreachable",
-				message: `The ${service.spec.service} connection test didn't finish within ${connectTestTimeoutMs / 1000} seconds; connect again`,
-			});
+			timedOut.resolve(
+				`The ${service.spec.service} connection test didn't finish within ${connectTestTimeoutMs / 1000} seconds; connect again`,
+			);
 		}, connectTestTimeoutMs);
 		try {
-			const tested = await Promise.race([
-				testCandidate(accountId, service, credentials),
+			return await Promise.race([
+				testCandidate(accountId, service, credentials).then((tested) =>
+					tested && !tested.ok ? tested.message : undefined,
+				),
 				timedOut.promise,
 			]);
-			return tested && !tested.ok ? tested.message : undefined;
 		} catch (error) {
-			// A broken plugin: runPluginTest has logged it, and its message names the plugin.
-			if (error instanceof HTTPException) return error.message;
-			if (isAuthFailure(error)) return error.message;
+			// A broken plugin, which runPluginTest has logged, or a grant the provider won't hand out.
+			if (error instanceof HTTPException || isAuthFailure(error)) return error.message;
 			throw error;
 		} finally {
 			clearTimeout(timer);
@@ -190,9 +188,8 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 		})
 		.post("/:service/complete", pathParams(ServiceParams), jsonBody(OAuthCallback), async (c) => {
 			const { accountId } = c.var.session;
-			const declared = serviceOf(c.req.valid("param").service);
+			const { provider, ...declared } = await bound(c.req.valid("param").service, accountId);
 			const { spec } = declared;
-			const provider = await providerFor(accountId);
 			const grants = db.storeFor(accountId).credentials;
 			const earlier = await grants.get(spec.service);
 			try {
@@ -201,12 +198,18 @@ export function serviceRoutes(deps: ServiceRouteDeps) {
 				if (!(error instanceof ConnectRefusedError)) throw error;
 				return c.json({ kind: "failed", message: error.message } satisfies ConnectOutcome);
 			}
-			// `complete` has stored the grant, so a refusal puts back what was there before, as a
-			// failed token test stores nothing (#325).
-			const restore = () =>
-				earlier
-					? grants.put(spec.service, earlier.document, earlier.expiresAt)
-					: grants.remove(spec.service);
+			// `complete` has stored the grant, so a refusal puts back what was there before, as a failed
+			// token test stores nothing, unless a later connect or refresh has replaced it since.
+			const completed = await grants.get(spec.service);
+			const restore = async () => {
+				if (!completed) return;
+				if (earlier) {
+					await grants.putIfUnchanged(spec.service, completed, earlier.document, earlier.expiresAt);
+					return;
+				}
+				const current = await grants.get(spec.service);
+				if (current && Bun.deepEquals(current, completed, true)) await grants.remove(spec.service);
+			};
 			let failure: string | undefined;
 			try {
 				failure = await connectTestFailure(accountId, declared, () => provider.resolve(spec));
