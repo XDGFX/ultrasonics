@@ -1,0 +1,20 @@
+{
+	"endpoint": "getOpenSubsonicExtensions",
+	"source": "documented",
+	"reference": "https://opensubsonic.github.io/docs/endpoints/getopensubsonicextensions/",
+	"response": {
+		"subsonic-response": {
+			"status": "ok",
+			"version": "1.16.1",
+			"type": "navidrome",
+			"serverVersion": "0.65.0 (documented)",
+			"openSubsonic": true,
+			"openSubsonicExtensions": [
+				{ "name": "transcodeOffset", "versions": [1] },
+				{ "name": "formPost", "versions": [1] },
+				{ "name": "songLyrics", "versions": [1] },
+				{ "name": "apiKeyAuthentication", "versions": [1] }
+			]
+		}
+	}
+}

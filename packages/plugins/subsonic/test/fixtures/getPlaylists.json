@@ -1,0 +1,80 @@
+{
+	"endpoint": "getPlaylists",
+	"source": "documented",
+	"reference": "https://opensubsonic.github.io/docs/endpoints/getplaylists/",
+	"response": {
+		"subsonic-response": {
+			"status": "ok",
+			"version": "1.16.1",
+			"type": "navidrome",
+			"serverVersion": "0.65.0 (documented)",
+			"openSubsonic": true,
+			"playlists": {
+				"playlist": [
+					{
+						"id": "800000001",
+						"name": "Morning",
+						"comment": "Songs for the first coffee",
+						"owner": "ultra",
+						"public": false,
+						"songCount": 3,
+						"duration": 643,
+						"created": "2026-11-02T08:15:00Z",
+						"changed": "2026-11-20T19:42:11Z",
+						"coverArt": "pl-800000001_0",
+						"readonly": false
+					},
+					{
+						"id": "800000002",
+						"name": "Twice",
+						"owner": "ultra",
+						"public": false,
+						"songCount": 0,
+						"duration": 0,
+						"created": "2026-11-03T10:00:00Z",
+						"changed": "2026-11-03T10:00:00Z",
+						"coverArt": "pl-800000002_0",
+						"readonly": false
+					},
+					{
+						"id": "800000003",
+						"name": "Twice",
+						"owner": "ultra",
+						"public": false,
+						"songCount": 0,
+						"duration": 0,
+						"created": "2026-11-03T10:01:00Z",
+						"changed": "2026-11-03T10:01:00Z",
+						"coverArt": "pl-800000003_0",
+						"readonly": false
+					},
+					{
+						"id": "800000004",
+						"name": "Recently Added",
+						"comment": "The newest fifty",
+						"owner": "ultra",
+						"public": false,
+						"songCount": 0,
+						"duration": 0,
+						"created": "2026-11-04T12:30:00Z",
+						"changed": "2026-11-04T12:30:00Z",
+						"coverArt": "pl-800000004_0",
+						"readonly": true
+					},
+					{
+						"id": "800000005",
+						"name": "Shared Mix",
+						"owner": "someone-else",
+						"public": true,
+						"songCount": 0,
+						"duration": 0,
+						"created": "2026-11-05T21:05:00Z",
+						"changed": "2026-11-05T21:05:00Z",
+						"coverArt": "pl-800000005_0",
+						"readonly": true
+					}
+				]
+			}
+		}
+	}
+}

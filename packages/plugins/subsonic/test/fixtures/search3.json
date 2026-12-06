@@ -1,0 +1,280 @@
+{
+	"endpoint": "search3",
+	"source": "documented",
+	"reference": "https://opensubsonic.github.io/docs/endpoints/search3/",
+	"response": {
+		"subsonic-response": {
+			"status": "ok",
+			"version": "1.16.1",
+			"type": "navidrome",
+			"serverVersion": "0.65.0 (documented)",
+			"openSubsonic": true,
+			"searchResult3": {
+				"song": [
+					{
+						"id": "300000101",
+						"parent": "200000001",
+						"isDir": false,
+						"title": "Low Tide",
+						"album": "Harbour Lights",
+						"artist": "Ada Marsh",
+						"track": 1,
+						"year": 2019,
+						"coverArt": "mf-300000101_0",
+						"size": 8561234,
+						"contentType": "audio/flac",
+						"suffix": "flac",
+						"duration": 214,
+						"bitRate": 880,
+						"path": "Ada Marsh/Harbour Lights/01 - Low Tide.flac",
+						"discNumber": 1,
+						"created": "2026-11-01T09:00:00Z",
+						"albumId": "200000001",
+						"artistId": "100000001",
+						"type": "music",
+						"isVideo": false,
+						"mediaType": "song",
+						"musicBrainzId": "0f6b7a52-3c1d-4e8f-9a2b-5d7c1e4f8a01",
+						"isrc": [
+							"QZTST1900001"
+						],
+						"genres": [],
+						"artists": [
+							{
+								"id": "100000001",
+								"name": "Ada Marsh"
+							}
+						],
+						"displayArtist": "Ada Marsh",
+						"albumArtists": [
+							{
+								"id": "100000001",
+								"name": "Ada Marsh"
+							}
+						],
+						"displayAlbumArtist": "Ada Marsh",
+						"explicitStatus": "clean"
+					},
+					{
+						"id": "300000102",
+						"parent": "200000001",
+						"isDir": false,
+						"title": "Night Bus",
+						"album": "Harbour Lights",
+						"artist": "Ada Marsh • Tom Vale",
+						"track": 2,
+						"year": 2019,
+						"coverArt": "mf-300000102_0",
+						"size": 7481234,
+						"contentType": "audio/flac",
+						"suffix": "flac",
+						"duration": 187,
+						"bitRate": 880,
+						"path": "Ada Marsh/Harbour Lights/02 - Night Bus.flac",
+						"discNumber": 1,
+						"created": "2026-11-01T09:00:00Z",
+						"albumId": "200000001",
+						"artistId": "100000001",
+						"type": "music",
+						"isVideo": false,
+						"mediaType": "song",
+						"musicBrainzId": "0f6b7a52-3c1d-4e8f-9a2b-5d7c1e4f8a02",
+						"isrc": [
+							"QZTST1900002"
+						],
+						"genres": [],
+						"artists": [
+							{
+								"id": "100000001",
+								"name": "Ada Marsh"
+							},
+							{
+								"id": "100000002",
+								"name": "Tom Vale"
+							}
+						],
+						"displayArtist": "Ada Marsh • Tom Vale",
+						"albumArtists": [
+							{
+								"id": "100000001",
+								"name": "Ada Marsh"
+							}
+						],
+						"displayAlbumArtist": "Ada Marsh",
+						"explicitStatus": "explicit"
+					},
+					{
+						"id": "300000103",
+						"parent": "200000002",
+						"isDir": false,
+						"title": "Paper Boats",
+						"album": "Paper Boats",
+						"artist": "The Quiet Hours",
+						"track": 1,
+						"year": 2021,
+						"coverArt": "mf-300000103_0",
+						"size": 9681234,
+						"contentType": "audio/flac",
+						"suffix": "flac",
+						"duration": 242,
+						"bitRate": 880,
+						"path": "The Quiet Hours/Paper Boats/01 - Paper Boats.flac",
+						"discNumber": 1,
+						"created": "2026-11-01T09:00:00Z",
+						"albumId": "200000002",
+						"artistId": "100000003",
+						"type": "music",
+						"isVideo": false,
+						"mediaType": "song",
+						"musicBrainzId": "",
+						"isrc": [],
+						"genres": [],
+						"artists": [
+							{
+								"id": "100000003",
+								"name": "The Quiet Hours"
+							}
+						],
+						"displayArtist": "The Quiet Hours",
+						"albumArtists": [
+							{
+								"id": "100000003",
+								"name": "The Quiet Hours"
+							}
+						],
+						"displayAlbumArtist": "The Quiet Hours",
+						"explicitStatus": ""
+					},
+					{
+						"id": "300000104",
+						"parent": "200000002",
+						"isDir": false,
+						"title": "Glass Houses",
+						"album": "Paper Boats",
+						"artist": "The Quiet Hours",
+						"track": 2,
+						"year": 2021,
+						"coverArt": "mf-300000104_0",
+						"size": 7961234,
+						"contentType": "audio/flac",
+						"suffix": "flac",
+						"duration": 199,
+						"bitRate": 880,
+						"path": "The Quiet Hours/Paper Boats/02 - Glass Houses.flac",
+						"discNumber": 1,
+						"created": "2026-11-01T09:00:00Z",
+						"albumId": "200000002",
+						"artistId": "100000003",
+						"type": "music",
+						"isVideo": false,
+						"mediaType": "song",
+						"musicBrainzId": "",
+						"isrc": [],
+						"genres": [],
+						"artists": [
+							{
+								"id": "100000003",
+								"name": "The Quiet Hours"
+							}
+						],
+						"displayArtist": "The Quiet Hours",
+						"albumArtists": [
+							{
+								"id": "100000003",
+								"name": "The Quiet Hours"
+							}
+						],
+						"displayAlbumArtist": "The Quiet Hours",
+						"explicitStatus": ""
+					},
+					{
+						"id": "300000105",
+						"parent": "200000003",
+						"isDir": false,
+						"title": "Señorita Luna",
+						"album": "Fiesta (Deluxe Edition)",
+						"artist": "Banda Aurora",
+						"track": 4,
+						"year": 2008,
+						"coverArt": "mf-300000105_0",
+						"size": 6521234,
+						"contentType": "audio/flac",
+						"suffix": "flac",
+						"duration": 163,
+						"bitRate": 880,
+						"path": "Banda Aurora/Fiesta (Deluxe Edition)/04 - Señorita Luna.flac",
+						"discNumber": 1,
+						"created": "2026-11-01T09:00:00Z",
+						"albumId": "200000003",
+						"artistId": "100000004",
+						"type": "music",
+						"isVideo": false,
+						"mediaType": "song",
+						"musicBrainzId": "",
+						"isrc": [
+							"QZTST0800005"
+						],
+						"genres": [],
+						"artists": [
+							{
+								"id": "100000004",
+								"name": "Banda Aurora"
+							}
+						],
+						"displayArtist": "Banda Aurora",
+						"albumArtists": [
+							{
+								"id": "100000004",
+								"name": "Banda Aurora"
+							}
+						],
+						"displayAlbumArtist": "Banda Aurora",
+						"explicitStatus": ""
+					},
+					{
+						"id": "300000106",
+						"parent": "200000004",
+						"isDir": false,
+						"title": "Static (Live)",
+						"album": "Live at the Mill",
+						"artist": "Tom Vale",
+						"track": 7,
+						"year": 2016,
+						"coverArt": "mf-300000106_0",
+						"size": 12201234,
+						"contentType": "audio/flac",
+						"suffix": "flac",
+						"duration": 305,
+						"bitRate": 880,
+						"path": "Tom Vale/Live at the Mill/07 - Static (Live).flac",
+						"discNumber": 1,
+						"created": "2026-11-01T09:00:00Z",
+						"albumId": "200000004",
+						"artistId": "100000002",
+						"type": "music",
+						"isVideo": false,
+						"mediaType": "song",
+						"musicBrainzId": "0f6b7a52-3c1d-4e8f-9a2b-5d7c1e4f8a06",
+						"isrc": [],
+						"genres": [],
+						"artists": [
+							{
+								"id": "100000002",
+								"name": "Tom Vale"
+							}
+						],
+						"displayArtist": "Tom Vale",
+						"albumArtists": [
+							{
+								"id": "100000002",
+								"name": "Tom Vale"
+							}
+						],
+						"displayAlbumArtist": "Tom Vale",
+						"explicitStatus": ""
+					}
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"endpoint": "ping",
+	"source": "documented",
+	"reference": "https://opensubsonic.github.io/docs/endpoints/ping/",
+	"response": {
+		"subsonic-response": {
+			"status": "ok",
+			"version": "1.16.1",
+			"type": "navidrome",
+			"serverVersion": "0.65.0 (documented)",
+			"openSubsonic": true
+		}
+	}
+}

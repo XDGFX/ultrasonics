@@ -40,4 +40,8 @@ export const officialPlugins = {
 		path: import.meta.resolve("@ultrasonics/plugin-spotify"),
 		load: () => import("@ultrasonics/plugin-spotify"),
 	},
+	subsonic: {
+		path: import.meta.resolve("@ultrasonics/plugin-subsonic"),
+		load: () => import("@ultrasonics/plugin-subsonic"),
+	},
 } as const satisfies PluginRegistry;

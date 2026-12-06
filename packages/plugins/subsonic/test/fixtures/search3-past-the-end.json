@@ -1,0 +1,15 @@
+{
+	"endpoint": "search3",
+	"source": "documented",
+	"reference": "https://www.navidrome.org/docs/developers/subsonic-api/",
+	"response": {
+		"subsonic-response": {
+			"status": "ok",
+			"version": "1.16.1",
+			"type": "navidrome",
+			"serverVersion": "0.65.0 (documented)",
+			"openSubsonic": true,
+			"searchResult3": {}
+		}
+	}
+}
