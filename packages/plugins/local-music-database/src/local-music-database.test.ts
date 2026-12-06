@@ -6,6 +6,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	symlinkSync,
 	utimesSync,
@@ -344,6 +345,22 @@ describe("scanning the music folder", () => {
 		}
 	});
 
+	test("keeps the files of a folder it can't list, with a warning naming it", async () => {
+		const options = seed();
+		await locate([], options);
+		const folder = join(options.music, "Grace Hopper");
+		chmodSync(folder, 0o000);
+		try {
+			const { songs, logs } = await locate([stillAir], options);
+			expect(scanned(logs)).toEqual({ read: 0, unchanged: 2, removed: 0, unreadable: 1 });
+			expect(lines(logs, "warn").filter((line) => line.includes(folder))).toHaveLength(1);
+			expect(locationsOf(songs)).toEqual([toFileUri(join(folder, "Still Air.flac"))]);
+		} finally {
+			chmodSync(folder, 0o755);
+		}
+		expect(scanned((await locate([], options)).logs)).toMatchObject({ read: 0, unchanged: 4 });
+	});
+
 	test("counts a file whose tags can't be parsed, and never matches it", async () => {
 		const options = seed();
 		// The parser reads this as an MP4 whose first atom overruns the file.
@@ -426,6 +443,35 @@ describe("the music folder", () => {
 		const run = locate([stillAir], { ...options, music: missing });
 		await expect(run).rejects.toThrow(MUSIC_FOLDER);
 		await expect(run).rejects.toThrow(missing);
+	});
+
+	test("fails the run, dropping nothing, when it holds no music but the index does", async () => {
+		const options = seed();
+		await locate([], options);
+		const aside = join(options.music, "..", "aside");
+		renameSync(options.music, aside);
+		mkdirSync(options.music);
+		const run = locate([stillAir], options);
+		await expect(run).rejects.toThrow(MUSIC_FOLDER);
+		await expect(run).rejects.toThrow(options.music);
+
+		rmSync(options.music, { recursive: true });
+		renameSync(aside, options.music);
+		expect(scanned((await locate([], options)).logs)).toEqual({
+			read: 0,
+			unchanged: 4,
+			removed: 0,
+			unreadable: 0,
+		});
+	});
+
+	test("may hold no music when the index holds none either", async () => {
+		const options = seed();
+		rmSync(options.music, { recursive: true });
+		mkdirSync(options.music);
+		const { songs, logs } = await locate([stillAir], options);
+		expect(scanned(logs)).toEqual({ read: 0, unchanged: 0, removed: 0, unreadable: 0 });
+		expect(locationsOf(songs)).toEqual([undefined]);
 	});
 
 	/** Calls `test()` through the SDK harness. */

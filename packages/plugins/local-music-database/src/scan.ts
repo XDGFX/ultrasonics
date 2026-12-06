@@ -1,6 +1,6 @@
 import { constants, type Dirent } from "node:fs";
 import { access, readdir, stat } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { extname, join, sep } from "node:path";
 import { readSong } from "@ultrasonics/plugin-local-playlists/tags";
 import type { Log, SongInput } from "@ultrasonics/plugin-sdk";
 import type { FileStamp, IndexedFile, LibraryIndex } from "./library-index.ts";
@@ -43,21 +43,27 @@ export interface ScanCounts {
 	unreadable: number;
 }
 
-/** The audio files under `dir`, skipping hidden names and never following a symlinked folder. */
-async function* audioFiles(dir: string, counts: ScanCounts, log: Log): AsyncGenerator<string> {
+/**
+ * The audio files under `dir`, skipping hidden names and never following a symlinked folder. A
+ * folder that can't be listed goes into `unlisted`: its files weren't looked for, so nothing
+ * shows they are gone.
+ */
+async function* audioFiles(dir: string, unlisted: string[], log: Log): AsyncGenerator<string> {
 	let entries: Dirent[];
 	try {
 		entries = await readdir(dir, { withFileTypes: true });
 	} catch (error) {
-		counts.unreadable += 1;
-		log.debug(`Couldn't list the folder ${dir}: ${String(error)}`);
+		unlisted.push(dir);
+		log.warn(
+			`Couldn't list the folder ${dir}, so the files indexed under it were kept: ${String(error)}`,
+		);
 		return;
 	}
 	entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 	for (const entry of entries) {
 		if (entry.name.startsWith(".")) continue;
 		const path = join(dir, entry.name);
-		if (entry.isDirectory()) yield* audioFiles(path, counts, log);
+		if (entry.isDirectory()) yield* audioFiles(path, unlisted, log);
 		else if (AUDIO_EXTENSIONS.has(extname(entry.name).toLowerCase())) yield path;
 	}
 }
@@ -91,7 +97,8 @@ async function songOf(path: string, log: Log): Promise<SongInput | undefined> {
 
 /**
  * Brings the index up to date with `musicDir` (spec #179, "Scanning"): tags are read only for new
- * or changed files, by size and modification time, and files no longer there are dropped.
+ * or changed files, by size and modification time, and files no longer there are dropped. Throws,
+ * dropping nothing, when the folder holds no music files and the index does.
  */
 export async function scanMusicFolder(
 	index: LibraryIndex,
@@ -105,8 +112,11 @@ export async function scanMusicFolder(
 	const changed: { path: string; stamp: FileStamp }[] = [];
 	/** Files that are there but can't be parsed: kept out of the index, not counted as removed. */
 	const unparsed: string[] = [];
+	const unlisted: string[] = [];
 
-	for await (const path of audioFiles(musicDir, counts, log)) {
+	let found = 0;
+	for await (const path of audioFiles(musicDir, unlisted, log)) {
+		found += 1;
 		const stamp = await stampOf(path, log);
 		if (stamp === "not a file") continue;
 		if (stamp === "unreadable") {
@@ -117,6 +127,14 @@ export async function scanMusicFolder(
 		const before = known.get(path);
 		if (before?.size === stamp.size && before.mtimeMs === stamp.mtimeMs) counts.unchanged += 1;
 		else changed.push({ path, stamp });
+	}
+	counts.unreadable += unlisted.length;
+	// A folder that held music and now holds none is likelier an unmounted volume than a library
+	// deleted whole, so the index is kept and the run fails.
+	if (found === 0 && unlisted.length === 0 && known.size > 0) {
+		throw new Error(
+			`The ${MUSIC_FOLDER} ${musicDir} holds no music files, though ${known.size} were indexed on an earlier run. Is it mounted?`,
+		);
 	}
 
 	if (changed.length >= PROGRESS_EVERY) {
@@ -146,8 +164,11 @@ export async function scanMusicFolder(
 	await Promise.all(Array.from({ length: READ_CONCURRENCY }, readNext));
 	index.write(batch);
 
-	index.remove([...unseen, ...unparsed]);
-	counts.removed = unseen.size;
+	const gone = [...unseen].filter(
+		(path) => !unlisted.some((folder) => path.startsWith(folder + sep)),
+	);
+	index.remove([...gone, ...unparsed]);
+	counts.removed = gone.length;
 	const seconds = ((performance.now() - started) / 1000).toFixed(1);
 	log.info(
 		`Scanned the ${MUSIC_FOLDER} in ${seconds} s: ${counts.read} read, ${counts.unchanged} unchanged, ${counts.removed} removed, ${counts.unreadable} unreadable`,
