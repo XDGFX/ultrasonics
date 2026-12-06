@@ -313,14 +313,20 @@ Checked live against an editorial playlist (`pl.f4d1…`, 100 tracks), a chart p
 (`pl.c125e4b2998a4015abbe6b9ae90d5479`, "10 Years of Apple Music: Top Songs") and a user-shared
 playlist (`pl.u-gxblMPmsMJZ4y2`, 69 tracks), all on the `au` storefront.
 
-- A plain `GET` of `https://music.apple.com/{storefront}/playlist/{any-slug}/{id}` returns 200 with
-  no cookies and no browser user agent. The slug is ignored.
-- The data sits in `<script type="application/json" id="serialized-server-data">`, under
-  `data[0].data.sections[]`:
+- A plain `GET` of `https://music.apple.com/{storefront}/playlist/{slug}/{id}` returns 200 with
+  no cookies and no browser user agent. The slug is not ignored: a wrong or missing one answers 301
+  to the canonical address on the same host, as an upper-cased storefront does (rechecked
+  2026-12-06 for spec #269). An unknown storefront answers 301 to `us`.
+- The data sits in `<script type="application/json" id="serialized-server-data">`. Its JSON is an
+  object, `{ "data": [page], "userTokenHash": "" }`, so the sections are under
+  `data[0].data.sections[]` of that object, and `data[0].intent` names the page's kind
+  (`PlaylistDetailPageIntent`) and the playlist's id:
   - the header item (`containerDetailHeaderLockup`) has `title`, `trackCount` and curator links;
-  - each track (`trackLockup`) has `title`, `artistName`, the album name
+  - each track (`trackLockup`) has `title`, `artistName`, `subtitleLinks`, the album name
     (`tertiaryLinks[0].title`), `duration` in milliseconds, `showExplicitBadge`, and the catalogue
     song ID (`contentDescriptor.identifiers.storeAdamID`) with the album ID in its URL.
+    `subtitleLinks[].title` is the artist list, one entry per artist. `artistName` is a display
+    string that joins them ("Cardi B, Bad Bunny & J Balvin").
 - **No ISRC anywhere in the page** (zero occurrences of the string).
 - **The page holds at most 300 tracks.** The chart playlist returned exactly 300 and a
   `nextIntent` of `/v1/catalog/au/playlists/{id}/tracks?l=en-AU&offset=300`, which needs a
