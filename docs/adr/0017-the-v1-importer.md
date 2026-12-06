@@ -91,9 +91,16 @@ and secret lived in the proxy.
 A plugin's v2 settings do not exist until it is ported, so this ADR fixes only the general rule.
 Each plugin's v1 mapping is written in its Phase 2 cell, as a module inside the importer and not as a
 hook on the plugin, so the frozen SDK (ADR-0012) stays untouched. A port is not done until its
-mapping is tested against a v1 fixture. A mapping must carry state that changes behaviour, such as
-Spotify's and Deezer's `created_playlists`, wherever the v2 plugin keeps an equivalent. Otherwise
-the first v2 run could create duplicate playlists.
+mapping is tested against a v1 fixture. A mapping must carry every v1 setting that changes
+behaviour, wherever the v2 plugin keeps an equivalent. Spotify's and Deezer's `created_playlists`
+is one: a `Public`/`Private` preference for the playlists an output creates, so a mapping that
+dropped it would change who can see them.
+
+> **Amended by [#183](https://github.com/XDGFX/ultrasonics/issues/183), 2026-12-06:** this
+> section first called `created_playlists` a record of the playlists v1 had created, which a
+> mapping had to carry so the first v2 run made no duplicates. In v1's source it is a preference.
+> v1 kept no such record, and found an existing playlist by id or name on each run. The rule is
+> unchanged.
 
 ### 6. Failure and the report
 
