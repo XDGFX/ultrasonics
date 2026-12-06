@@ -6,7 +6,13 @@ import type { Plugin } from "@ultrasonics/plugin-sdk";
 import { officialPlugins } from "@ultrasonics/registry";
 import { importWith } from "../import-v1.ts";
 import { REPORT_FILE } from "../report.ts";
-import { buildV1Database, fixtureMappings, fixturePlugins, useImport } from "../test-support.ts";
+import {
+	buildV1Database,
+	fixtureMappings,
+	fixturePlugins,
+	section,
+	useImport,
+} from "../test-support.ts";
 import { lastfmMapping, notes, V1_PLAYLIST_TITLE } from "./lastfm.ts";
 
 describe("lastfmMapping.instance", () => {
@@ -42,14 +48,6 @@ describe("lastfmMapping.instance", () => {
 		expect(mapped.notes).toEqual([notes.noUsername]);
 	});
 });
-
-/** The `## heading` section of the report, up to the next. */
-function section(markdown: string, heading: string): string {
-	const start = markdown.indexOf(`\n## ${heading}\n`);
-	if (start === -1) return "";
-	const end = markdown.indexOf("\n## ", start + 1);
-	return markdown.slice(start, end === -1 ? undefined : end);
-}
 
 describe("the Last.fm mapping", () => {
 	const harness = useImport();

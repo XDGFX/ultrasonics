@@ -12,20 +12,13 @@ import {
 	fixturePlugins,
 	type ImportHarness,
 	RECOGNISABLE_TOKEN,
+	section,
 	useImport,
 } from "./test-support.ts";
 import { PLUS_NOTE } from "./v1-filter.ts";
 
 const sha256 = (path: string) =>
 	new Bun.CryptoHasher("sha256").update(readFileSync(path)).digest("hex");
-
-/** The lines under one `##` heading of the report, up to the next. */
-function section(markdown: string, heading: string): string {
-	const start = markdown.indexOf(`\n## ${heading}\n`);
-	if (start === -1) return "";
-	const end = markdown.indexOf("\n## ", start + 1);
-	return markdown.slice(start, end === -1 ? undefined : end);
-}
 
 async function accountOf(harness: ImportHarness): Promise<string> {
 	const [accountId] = await v1ImportStore(harness.db).accountIds();

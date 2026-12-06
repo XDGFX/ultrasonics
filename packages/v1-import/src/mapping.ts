@@ -8,6 +8,7 @@ import { localPlaylists } from "./mappings/local-playlists.ts";
 import { logTracks } from "./mappings/log-tracks.ts";
 import { playlistMergerMapping } from "./mappings/playlist-merger.ts";
 import { plexMapping } from "./mappings/plex.ts";
+import { spotifyMapping } from "./mappings/spotify.ts";
 
 /** A v1 setting the importer could not convert, shown in the report beside why. */
 export interface ManualEdit {
@@ -61,4 +62,5 @@ export const MAPPINGS: readonly Mapping[] = [
 	logTracks,
 	playlistMergerMapping,
 	plexMapping,
+	spotifyMapping,
 ];

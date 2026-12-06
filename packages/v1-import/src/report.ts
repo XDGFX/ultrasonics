@@ -50,7 +50,8 @@ function fenced(text: string): string {
 	return `${fence}\n${text}\n${fence}`;
 }
 
-const code = (text: string) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``);
+/** `text` as a Markdown code span, so a v1 pattern's `*`, `_` and `\` show as written. */
+export const code = (text: string) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``);
 
 function section(title: string, intro: string | undefined, lines: string[]): string[] {
 	if (lines.length === 0) return [];

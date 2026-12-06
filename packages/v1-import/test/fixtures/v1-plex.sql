@@ -1,6 +1,6 @@
 -- A v1 install with two Plex servers: `plex beta` 1.0's and the legacy `plex` 0.1's, as v1's
 -- `ultrasonics/database.py` writes them. `fixture source` stands in for an input the importer maps,
--- and `spotify` for the Spotify input, whose mapping arrives with its own ticket.
+-- and `spotify` for the Spotify input, which the Plex tests map with a stand-in.
 CREATE TABLE ultrasonics (key TEXT, value TEXT);
 INSERT INTO ultrasonics (key, value) VALUES ('version', '1.0.0-rc.1');
 
