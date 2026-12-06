@@ -47,7 +47,7 @@ const section = computed(() => route.meta.section);
 			</RouterLink>
 		</nav>
 		<div class="main">
-			<!-- One wrapper, so two notices still take only the grid's first row. -->
+			<!-- One wrapper, so the banner and the notice together still take only the grid's first row. -->
 			<div class="notices">
 				<div v-if="instance?.exposure" class="banner" role="status" data-banner="exposed">
 					<p>
