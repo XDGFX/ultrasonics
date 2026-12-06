@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { defineAuth } from "@ultrasonics/plugin-sdk";
 import { mountApp, settle } from "../test/mount-app.ts";
+import type { ConnectOutcome } from "./api-client.ts";
 import { EXAMPLE_CLIENT_ID, type FakePlugin } from "./fake-api.ts";
 import { catalogue, plex, spotify, tidal } from "./fake-catalogue.ts";
 
@@ -149,6 +150,17 @@ describe("the service-auth wizard", () => {
 				await paste(wrapper, `${landed}?code=fake-spotify&state=abc`);
 				expect(wrapper.get("[data-outcome]").attributes("data-outcome")).toBe("connected");
 				expect(await statusOf(api, "spotify")).toBe("connected");
+			});
+
+			test("says it is checking while complete tests the connection", async () => {
+				const { wrapper, api } = await mountPaste();
+				const answer = Promise.withResolvers<ConnectOutcome>();
+				api.services.outcome = () => answer.promise;
+				await paste(wrapper, `${landed}?code=fake-spotify&state=abc`);
+				expect(wrapper.get("[data-outcome]").attributes("data-outcome")).toBe("checking");
+				answer.resolve({ kind: "connected" });
+				await settle();
+				expect(wrapper.get("[data-outcome]").attributes("data-outcome")).toBe("connected");
 			});
 
 			test("shows the service's error carried by the pasted address", async () => {

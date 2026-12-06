@@ -62,6 +62,7 @@ export interface TestAppOptions {
 	registry?: PluginRegistry;
 	webRoot?: string;
 	pkce?: PkceFlow;
+	connectTestTimeoutMs?: number;
 	/** The stamped version; a build nobody stamped when absent, which never checks for updates. */
 	version?: string;
 	/** `UPDATE_CHECK`; on when absent. */
@@ -177,6 +178,9 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 				logger,
 				webRoot: options.webRoot ?? join(dataDir, "no-web-root"),
 				...(options.pkce ? { pkce: options.pkce } : {}),
+				...(options.connectTestTimeoutMs === undefined
+					? {}
+					: { connectTestTimeoutMs: options.connectTestTimeoutMs }),
 				now: () => clock.now,
 			});
 			return {
