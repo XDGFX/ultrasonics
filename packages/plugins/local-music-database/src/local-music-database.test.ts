@@ -1,16 +1,18 @@
+import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
 	chmodSync,
 	cpSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	createRunContext,
 	createTestContext,
@@ -39,6 +41,43 @@ function seed(): { music: string; configDir: string } {
 	const music = join(root, "music");
 	cpSync(join(fixtures, "music"), music, { recursive: true });
 	return { music, configDir: join(root, "config") };
+}
+
+/** An ID3v2 size: 28 bits, seven to a byte. */
+const syncsafe = (size: number) =>
+	Buffer.from([21, 14, 7, 0].map((shift) => (size >> shift) & 0x7f));
+
+/** A fixture's audio without its own tags, for `addFile` to tag afresh. */
+const silence = (() => {
+	const mp3 = readFileSync(join(fixtures, "music/Ada Lovelace/Live at the Hall/Quiet Room.mp3"));
+	const tagSize = mp3.subarray(6, 10).reduce((size, byte) => (size << 7) | byte, 0);
+	return mp3.subarray(10 + tagSize);
+})();
+
+/** Writes a silent MP3 with these ID3v2.4 tags at `path` in the music folder, and returns where. */
+function addFile(
+	music: string,
+	path: string,
+	tags: { title: string; artist: string; album?: string },
+): string {
+	const frame = (id: string, text: string | undefined) => {
+		if (text === undefined) return Buffer.alloc(0);
+		const body = Buffer.concat([Buffer.from([3]), Buffer.from(text, "utf8")]);
+		return Buffer.concat([Buffer.from(id, "latin1"), syncsafe(body.length), Buffer.alloc(2), body]);
+	};
+	const frames = Buffer.concat([
+		frame("TIT2", tags.title),
+		frame("TPE1", tags.artist),
+		frame("TALB", tags.album),
+	]);
+	const header = Buffer.concat([
+		Buffer.from("ID3\u0004\u0000\u0000", "latin1"),
+		syncsafe(frames.length),
+	]);
+	const file = join(music, path);
+	mkdirSync(dirname(file), { recursive: true });
+	writeFileSync(file, Buffer.concat([header, frames, silence]));
+	return file;
 }
 
 interface Located {
@@ -121,10 +160,18 @@ describe("locating songs", () => {
 		expect(locationsOf(songs)).toEqual([toFileUri(join(music, "Grace Hopper/Still Air.flac"))]);
 	});
 
-	test("falls back to the title cut before a dash when the whole title finds nothing", async () => {
+	test("falls back to the title cut before a colon when the whole title finds nothing", async () => {
 		const { music, configDir } = seed();
+		// The matcher takes a title that only opens the other when the lengths agree: the file's is 328 ms.
 		const { songs } = await locate(
-			[{ title: "Night Drive - From the Film", artists: ["Grace Hopper"], id: {} }],
+			[
+				{
+					title: "Night Drive: From the Film",
+					artists: ["Grace Hopper"],
+					durationMs: 328,
+					id: {},
+				},
+			],
 			{ music, configDir },
 		);
 		expect(locationsOf(songs)).toEqual([toFileUri(join(music, "Grace Hopper/Night Drive.m4a"))]);
@@ -166,6 +213,25 @@ describe("locating songs", () => {
 			{ ...bare, location: toFileUri(join(music, "Grace Hopper/Still Air.flac")) },
 		]);
 		expect(lines(logs, "info")).toContain('"Mix": located 1 of 1');
+	});
+
+	test.each([
+		["Low Tide", "Low Tide (feat. Grace Hopper)"],
+		["Paper Boats", "Paper Boats - 2017 Remaster"],
+		["Glass Harbour", "Glass Harbour (Remastered 2011)"],
+		["Signal 2", "Signal 2 [Explicit]"],
+		["Don’t Wake the House", "Dont Wake the House"],
+	])("finds the song %p in a file whose title tag is %p", async (title, tagged) => {
+		const { music, configDir } = seed();
+		const file = addFile(music, "Ada Lovelace/Tagged.mp3", {
+			title: tagged,
+			artist: "Ada Lovelace",
+		});
+		const { songs } = await locate([{ title, artists: ["Ada Lovelace", "Grace Hopper"], id: {} }], {
+			music,
+			configDir,
+		});
+		expect(locationsOf(songs)).toEqual([toFileUri(file)]);
 	});
 });
 
@@ -266,6 +332,24 @@ describe("the index", () => {
 		expect(scanned(logs)).toMatchObject({ read: 4, removed: 0 });
 		expect(lines(logs, "warn")).toHaveLength(1);
 		expect(locationsOf(songs)).toEqual([toFileUri(join(moved, "Grace Hopper/Still Air.flac"))]);
+	});
+
+	test("is rebuilt, with a warning, when an earlier version of the plugin built it", async () => {
+		const options = seed();
+		mkdirSync(options.configDir);
+		const earlier = new Database(join(options.configDir, INDEX_FILE));
+		earlier.run("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+		earlier.run("INSERT INTO meta VALUES ('version', '1'), ('musicDir', ?)", [options.music]);
+		earlier.run("CREATE TABLE files (path TEXT PRIMARY KEY, title_key TEXT NOT NULL)");
+		earlier.run("INSERT INTO files VALUES ('/gone/Still Air.flac', 'still air')");
+		earlier.close();
+
+		const { songs, logs } = await locate([stillAir], options);
+		expect(lines(logs, "warn")).toHaveLength(1);
+		expect(scanned(logs)).toMatchObject({ read: 4, removed: 0 });
+		expect(locationsOf(songs)).toEqual([
+			toFileUri(join(options.music, "Grace Hopper/Still Air.flac")),
+		]);
 	});
 
 	test("is deleted and rebuilt, with a warning, when the file is damaged", async () => {
