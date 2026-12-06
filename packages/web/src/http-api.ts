@@ -17,6 +17,7 @@ import {
 	RunSummary,
 	ServiceStatus,
 	StoredSettings,
+	type UpdateDismissal,
 	V1ImportReport,
 	WebhookUrl,
 } from "@ultrasonics/server/api";
@@ -115,8 +116,8 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 	}
 
 	/** A call answering `204`. */
-	async function act(method: string, path: string): Promise<void> {
-		const response = await send(method, path);
+	async function act(method: string, path: string, body?: unknown): Promise<void> {
+		const response = await send(method, path, body);
 		if (!response.ok) throw await failure(response);
 	}
 
@@ -190,6 +191,8 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 	return {
 		instance: () => read(InstanceInfo, "GET", "/instance"),
 		dismissExposure: () => act("DELETE", "/instance/exposure"),
+		dismissUpdate: (version) =>
+			act("POST", "/instance/update/dismiss", { version } satisfies UpdateDismissal),
 		v1Import: {
 			get: () => read(V1ImportReport.nullable(), "GET", "/instance/v1-import"),
 			dismiss: () => act("POST", "/instance/v1-import/dismiss"),

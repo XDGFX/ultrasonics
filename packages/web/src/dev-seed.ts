@@ -32,6 +32,14 @@ const run = (id: string, appletId: string, startedAt: number) => ({
 export function devSeed(firstRun: boolean): FakeSeed {
 	return {
 		plugins: catalogue,
+		// A release behind, so the update notice shows until it is dismissed.
+		version: "2.0.0",
+		updateCheck: true,
+		update: {
+			version: "2.0.1",
+			url: "https://github.com/XDGFX/ultrasonics/releases/tag/v2.0.1",
+			publishedAt: now - 30 * hour,
+		},
 		grants: { plex: { kind: "connected" } },
 		unregisteredClients: ["spotify"],
 		settings: { plex: { library: "music" } },

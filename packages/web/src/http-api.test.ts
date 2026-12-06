@@ -1,14 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import type { RunEvent } from "@ultrasonics/core/run-events";
-import { CHECKED_REGION, GOOD_TOKEN, useContractServer } from "../test/contract-server.ts";
+import {
+	CHECKED_REGION,
+	type ContractRelease,
+	GOOD_TOKEN,
+	useContractServer,
+} from "../test/contract-server.ts";
 import { type ApiClient, ApiError, type AppletDraft, RunStreamError } from "./api-client.ts";
 import { EXAMPLE_CLIENT_ID } from "./fake-api.ts";
 import { createHttpApi, type EventSourceLike } from "./http-api.ts";
 
 const serve = useContractServer();
 
-async function client() {
-	const { origin, EventSource } = await serve();
+async function client(release?: ContractRelease) {
+	const { origin, EventSource } = await serve(release);
 	return { api: createHttpApi({ origin, EventSource }), origin, EventSource };
 }
 
@@ -93,8 +98,9 @@ describe("the HTTP client against the real server", () => {
 		});
 		await api.dismissExposure();
 		expect(await api.v1Import.get()).toBeNull();
-		// A 404, not the 415 a mutation without JSON gets: the dismissal reached its route.
+		// A 404, not the 415 a mutation without JSON gets: each dismissal reached its route.
 		expect(await api.v1Import.dismiss().catch((error: ApiError) => error.status)).toBe(404);
+		expect(await api.dismissUpdate("2.0.1").catch((error: ApiError) => error.status)).toBe(404);
 		const plugins = await api.plugins();
 		expect(plugins.map((plugin) => plugin.name).sort()).toEqual([
 			"plex",
@@ -107,6 +113,39 @@ describe("the HTTP client against the real server", () => {
 		).toMatchObject({
 			type: "object",
 		});
+	});
+
+	test("reads the update a stamped server found, and dismisses it by version", async () => {
+		const { api } = await client({
+			version: "2.0.0",
+			listed: [
+				{
+					tag_name: "v2.0.1",
+					prerelease: false,
+					draft: false,
+					published_at: "2026-11-01T10:00:00Z",
+				},
+			],
+		});
+		// The check runs once boot has finished, so its answer arrives after the first read.
+		let instance = await api.instance();
+		for (let tries = 0; !instance.update && tries < 200; tries++) {
+			await Bun.sleep(10);
+			instance = await api.instance();
+		}
+		expect(instance).toEqual({
+			exposure: null,
+			version: "2.0.0",
+			updateCheck: true,
+			update: {
+				version: "2.0.1",
+				url: "https://github.com/XDGFX/ultrasonics/releases/tag/v2.0.1",
+				publishedAt: Date.UTC(2026, 10, 1, 10),
+			},
+		});
+
+		await api.dismissUpdate("2.0.1");
+		expect((await api.instance()).update).toBeNull();
 	});
 
 	test("creates, reads, updates, lists and deletes an applet, with issues at the builder's paths", async () => {
