@@ -6,16 +6,8 @@ import type { Plugin } from "@ultrasonics/plugin-sdk";
 import { officialPlugins } from "@ultrasonics/registry";
 import { importV1 } from "../index.ts";
 import { REPORT_FILE } from "../report.ts";
-import { buildV1Database, useImport } from "../test-support.ts";
+import { buildV1Database, section, useImport } from "../test-support.ts";
 import { notes, spotifyMapping, UNKNOWN_MODE } from "./spotify.ts";
-
-/** The `## heading` section of the report, up to the next. */
-function section(markdown: string, heading: string): string {
-	const start = markdown.indexOf(`\n## ${heading}\n`);
-	if (start === -1) return "";
-	const end = markdown.indexOf("\n## ", start + 1);
-	return markdown.slice(start, end === -1 ? undefined : end);
-}
 
 const plugins = new Map<string, Plugin>([
 	["spotify", (await officialPlugins.spotify.load()).default],
@@ -40,6 +32,12 @@ describe("spotifyMapping.instance", () => {
 		const mapped = spotifyMapping.instance("outputs", {}, { created_playlists: "Public" });
 
 		expect(mapped.settings).toEqual({ existing: "append", visibility: "public" });
+	});
+
+	test("an input from before v1 had modes reads playlists, as it did then", () => {
+		const mapped = spotifyMapping.instance("inputs", { filter: "" }, undefined);
+
+		expect(mapped.settings).toEqual({ source: "all" });
 	});
 
 	test("an input in a mode v1's releases never had is refused, not read as all playlists", () => {
