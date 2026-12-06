@@ -37,6 +37,35 @@
         <section class="section">
             <img src="/static/images/logo.svg">
 
+            <!-- Hidden until the script below finds it has not been dismissed in this browser. -->
+            <div id="v2-notice" class="notification is-warning is-hidden">
+                <button id="v2-notice-dismiss" class="delete" aria-label="Dismiss"></button>
+                {{ notice_html }}
+            </div>
+            <script>
+                (function () {
+                    var key = "ultrasonics-v2-notice-dismissed";
+                    var banner = document.getElementById("v2-notice");
+                    var dismissed = false;
+                    try {
+                        dismissed = window.localStorage.getItem(key) === "1";
+                    } catch (e) {
+                        // Storage blocked: show the notice, and let dismissing hide it for this page.
+                    }
+                    if (!dismissed) {
+                        banner.classList.remove("is-hidden");
+                    }
+                    document.getElementById("v2-notice-dismiss").addEventListener("click", function () {
+                        banner.classList.add("is-hidden");
+                        try {
+                            window.localStorage.setItem(key, "1");
+                        } catch (e) {
+                            // Nothing to remember it in; it returns on the next load.
+                        }
+                    });
+                })();
+            </script>
+
             <div class="columns">
                 <div class="column">
                     <!-- Placeholder for future content -->
