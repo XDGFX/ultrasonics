@@ -55,6 +55,8 @@ const inodes = (folder: string): Record<string, number | undefined> =>
 	Object.fromEntries(
 		readdirSync(folder)
 			.filter((name) => /^\d/.test(name))
+			// readdir's order is the filesystem's: sorted on APFS, not on ext4.
+			.sort()
 			.map((name) => [name, statSync(join(folder, name)).ino]),
 	);
 

@@ -15,8 +15,14 @@ export function playlistStem(name: string): string | undefined {
 	const stem = name
 		.replace(/[\\/:*?"<>|\p{Cc}]/gu, "")
 		.replace(/\s+/g, " ")
-		.replace(/^[.\s]+/, "")
-		.replace(/[.\s]+$/, "");
+		.replace(/^[.\s]+/, "");
+	// Trailing dots and spaces are cut by a scan: an end-anchored regex backtracks on each run of them.
+	let end = stem.length;
+	while (end > 0 && (stem[end - 1] === "." || stem[end - 1] === " ")) end--;
+	return avoidDeviceName(stem.slice(0, end));
+}
+
+function avoidDeviceName(stem: string): string | undefined {
 	if (stem === "") return undefined;
 	const device = stem.split(".")[0]?.trimEnd() ?? "";
 	return reservedName.test(device) ? `_${stem}` : stem;
