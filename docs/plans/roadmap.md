@@ -211,7 +211,8 @@ them. 2.0 does not wait for this phase: a service that lands after the release s
 ## Phase 4 — Release & announce
 **Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 3. Specs on the
 [Phase 4 specs](https://github.com/XDGFX/ultrasonics/issues/240) map · **Owner mix:** agents draft;
-Cal presses publish
+Cal presses publish. The first beta, `2.0.0-beta.1`, is on the registry (2026-12-07). The docs site is
+live at https://xdgfx.github.io/ultrasonics/ (2026-12-07). v1's last release waits until Cal has tried v2.
 
 Multi-arch Docker image, a real docs site (v1's README admits documentation was "incomplete"), a
 v1→v2 migration guide (centred on the automatic v1 importer, ADR-0017, and the services it asks the
