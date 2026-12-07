@@ -94,7 +94,7 @@ What changed:
 - **`mem_limit`** is new: see [the memory limit](/install#the-memory-limit).
 - **`version:`** is no longer used by Compose. You can delete that line.
 
-If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container. Version 2 needs to be able to read them, and write to the ones an output writes to, so set `PUID` and `PGID` to their owner. To find it, run this for each folder you mount:
+If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container. Version 2 needs to be able to read them, and write to the ones an output writes to, so set `PUID` and `PGID` to their owner. To find it, run this for each folder on the left of a `volumes:` line, other than the config directory:
 
 ```sh
 ls -nd /path/to/music
@@ -108,6 +108,8 @@ The third and fourth columns are its user and group, such as `1000 1000`, or on 
 ```
 
 If your folders have different owners, or you'd rather run as root as version 1 did, set both to `0`. If you mount no folders, leave them at `1000`.
+
+You don't need to change the config directory's owner. Version 2 makes it belong to `PUID` and `PGID` each time it starts. That changes only who owns the files, not what's in them, and version 1 can still read them if you go back.
 
 If your version 1 compose file sets `TZ`, keep it: imported schedules keep to that time zone. Without it they use UTC, as version 1 did.
 
@@ -160,20 +162,20 @@ The report has a section for each kind of thing to do. Only the sections that ap
 - **API keys to supply**: the same, for Last.fm. [Last.fm's page](/plugins/lastfm#connecting) says how to get a key.
 - **Webhooks dropped**: open each applet listed, choose **+ webhook** in the **when:** column, and give the new address to whatever called the old one. See [webhooks](/schedules-and-webhooks#webhooks).
 - **Schedules**: how many time triggers became schedules, and any whose interval changed, such as every 1.5 hours becoming every 2 hours. Version 2 runs whole hours, days or weeks.
-- **Filters that need a manual edit**: open each applet listed and rewrite the filter as a [name filter](/plugins/#name-filter). Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`. In version 1, a `?` made the character before it optional, so `^Road ?trip$` becomes `Road trip, Roadtrip`.
+- **Filters that need a manual edit**: open each applet listed and rewrite the filter as a [name filter](/plugins/#name-filter). Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`: each `\d`, one digit, becomes `?`, which matches any one character. In version 1, a `?` made the character before it optional, so `^Road ?trip$` becomes `Road trip, Roadtrip`.
 - **Plugin settings**: settings that came across with a note, such as a folder path to check.
 - **Settings that failed their plugin's checks**: open the applet, and fix the setting the report names.
 - **Skipped applets**: each one's reason and version 1 settings. Build a new applet if you still want it. [What was dropped from v1](/v1/dropped) says what to use instead.
 
 Each imported applet may also have notes under **Imported applets**, such as a Spotify input that needs playlist links. Spotify's own playlists, such as Discover Weekly, can't be read: see [Spotify's development mode](/plugins/spotify#development-mode).
 
-Plex isn't under **Services to reconnect**, because its connection came across. **settings** shows it with **✓**. Its form doesn't show the saved server address or token, so leave it as it is.
+Plex isn't under **Services to reconnect**, because its connection came across. **settings** shows it with **✓**. Its form doesn't show the saved server address or token, so leave it as it is. If you used both of version 1's Plex plugins with different servers, version 2 keeps one of the two servers, and every Plex applet uses it. The report's **Plugin settings** says which, and which applets moved to it.
 
 ## 5. check each applet, then enable it
 
 For each applet:
 
-1. Open it from **applets**, and make sure every input and output it uses is connected.
+1. Open it with **✎** beside it on **applets**, and make sure every input and output it uses is connected.
 2. Choose **▶ run now**, and read the run as it happens. [Reading a run](/applets#reading-a-run) says what each part means.
 3. If it did what you expected, turn **enabled** on, beside the name, and choose **save**. Its schedule and webhook now run it.
 
