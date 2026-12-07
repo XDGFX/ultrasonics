@@ -15,7 +15,7 @@ Every applet is imported under its version 1 name, **disabled**, so nothing runs
 | a webhook trigger | dropped: add a new webhook to the applet |
 | Plex, either plugin | connected, with nothing to retype. [More](/plugins/plex#coming-from-v1) |
 | Spotify | listed to reconnect, with an app you register yourself. [More](/plugins/spotify#coming-from-v1) |
-| Last.fm | listed to connect, with an API key of your own. [More](/plugins/lastfm#coming-from-v1) |
+| Last.fm | listed to connect, with an API key of your own. Last.fm's terms ask for a Pro subscription on that account. [More](/plugins/lastfm#coming-from-v1) |
 | local playlists | imported. Check its folders. [More](/plugins/local-playlists#coming-from-v1) |
 | local music database | imported. Check its music folder. [More](/plugins/local-music-database#coming-from-v1) |
 | custom file | imported. [More](/plugins/custom-file#coming-from-v1) |
@@ -173,6 +173,7 @@ The report has a section for each kind of thing to do. Only the sections that ap
 - **Filters that need a manual edit**: open each applet listed, choose its input, and rewrite the filter as a [name filter](/plugins/#name-filter), with each alternative as its own pattern. For example:
   - `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`, with a `?` for each `\d`.
   - `^Road ?trip$` becomes `Road trip, Roadtrip`, since in version 1 a `?` made the character before it optional.
+  - `^(Chill ?out|Focus) 20\d\d$` combines both: `Chill out 20??, Chillout 20??, Focus 20??`.
 - **Plugin settings**: settings that came across with a note, such as a folder path to check. To change one, open **settings**, and choose **✎** beside the plugin under **plugins:**.
 - **Settings that failed their plugin's checks**: fix each setting the report names. An applet's settings are in the applet. A plugin's own settings are under **settings**, with **✎** beside the plugin under **plugins:**.
 - **Skipped applets**: each one's reason and version 1 settings. Build a new applet if you still want it. [What was dropped from v1](/v1/dropped) says what to use instead.
@@ -196,6 +197,8 @@ For each applet:
 1. `docker compose down`.
 2. In the compose file, change `image:` to `ghcr.io/xdgfx/ultrasonics:1`. If you had third-party plugins, put back the `/plugins` line under `volumes:`.
 3. `docker compose up -d`.
+
+Version 1 runs any applet whose time trigger is due as soon as it starts.
 
 The other lines you added for version 2 don't affect version 1. Version 2's files stay in the config directory. If you upgrade again later, version 2 keeps what it imported the first time, and doesn't import again.
 
