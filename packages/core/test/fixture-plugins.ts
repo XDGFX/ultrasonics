@@ -78,6 +78,21 @@ export function fixturePlugins() {
 				},
 			},
 		}),
+		/** Writes every playlist after `delayMs`, recording when it starts and when it finishes. */
+		slow: definePlugin({
+			...handshake,
+			name: "slow",
+			mode: ["playlists"],
+			instanceSettings: { outputs: z.object({ label: z.string(), delayMs: z.number() }) },
+			run: {
+				async outputs(ctx) {
+					calls.push(`${ctx.instance.label}:start`);
+					await Bun.sleep(ctx.instance.delayMs);
+					calls.push(`${ctx.instance.label}:finish`);
+					return writtenAll(ctx.songs);
+				},
+			},
+		}),
 		/** Writes, but empties what it was given first. */
 		vandal: definePlugin({
 			...handshake,
