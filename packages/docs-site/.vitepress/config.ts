@@ -32,6 +32,7 @@ export default defineConfig({
 				items: [
 					{ text: "building an applet", link: "/applets" },
 					{ text: "schedules and webhooks", link: "/schedules-and-webhooks" },
+					{ text: "connecting other tools", link: "/connecting-other-tools" },
 					{ text: "behind a reverse proxy", link: "/reverse-proxy" },
 					{ text: "troubleshooting", link: "/troubleshooting" },
 				],

@@ -32,6 +32,8 @@ A schedule takes your browser's time zone when you add or change it, and the pan
 
 A webhook is an address that runs the applet when something calls it: cron, a script, or another app such as Plex. It needs no login. The address holds a secret token, and anyone who has it can run the applet, so keep it as you would a password.
 
+To go the other way, and send a run's playlists to another tool, use the [webhook output](/plugins/webhook-output). See [connecting other tools](/connecting-other-tools).
+
 ### adding one
 
 Save the applet first, then choose **+ webhook** in the **when:** column. The panel shows:

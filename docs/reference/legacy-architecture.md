@@ -196,10 +196,11 @@ Writes a file with a per-song `pattern` supporting `{title}`, `{artist}`, `{albu
 ### Utility / trigger plugins
 - **log tracks** — outputs; dumps `songs_dict` as JSON to the log. Debug. *(trivial)*
 - **rickroll** — modifiers; replaces every song with a hard-coded Rick Astley track. Joke. *(trivial)*
-- **system command** — outputs; `os.system(command)`. **DROPPED — not ported.** Arbitrary shell
-  execution is incompatible with a multi-tenant product (ADR-0002/0003); the self-host use case is
-  served by the webhook trigger plus the CLI runner. Documented here for historical completeness
-  only. *(trivial, sensitive)*
+- **system command** — outputs; `os.system(command)`. **DROPPED — not ported** (ADR-0041). A self-host
+  install on the default `AUTH_SOURCE=bootstrapped` has no login, so a command field would be remote
+  code execution for anyone who reaches the port, and the tools people called live on the host or
+  in other containers, not in the image. The webhook output, with a listener on the host, and the
+  folder export replace it. Documented here for historical completeness only. *(trivial, sensitive)*
 - **webhook** — triggers; spins a **blocking Flask server** until one GET hits `path`, then shuts
   down (deprecated Werkzeug shutdown — re-architect around the Bun server). *(moderate)*
 - **time trigger** — triggers; recurring interval from a `start_timestamp`, blocking `time.sleep`
@@ -250,7 +251,7 @@ v2 has no regex filter. `name_filter` becomes the plugin SDK's wildcard filter (
   setting's placeholder being the string `"Recommended: 90"`.
 - Blocking designs (**webhook**, **time trigger**) must be re-architected around the v2 server /
   scheduler, not ported literally.
-- **system command** is arbitrary code execution — **decided: dropped**, not ported (roadmap,
-  "Dropped"). Reversing that is a fresh decision with its own ADR.
+- **system command** is arbitrary code execution, on self-host too: the default install has no
+  login. **Decided: dropped**, not ported (ADR-0041). Reversing that needs a superseding ADR.
 - v1 plugins reach into `app._ultrasonics["config_dir"]`; the config-dir location was part of the
   runtime contract. v2 passes it through typed context instead.
