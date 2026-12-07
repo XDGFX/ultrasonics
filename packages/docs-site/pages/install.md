@@ -19,7 +19,7 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
 
    If port 5000 is already in use on your machine, change the number on the left of `"5000:5000"` under `ports:`. For port 8080, write `"8080:5000"`, and open port 8080 below instead of 5000.
 
-3. If you want the local plugins to read or write files on your machine, mount those folders now, with steps 1 to 3 of [your music and playlist folders](#your-music-and-playlist-folders). You can also do it later.
+3. If you want the local plugins to read or write files on your machine, mount those folders now: do steps 1 to 3 of [your music and playlist folders](#your-music-and-playlist-folders), then come back here. You can also do it later.
 
 4. Start it:
 
@@ -95,7 +95,7 @@ To mount a folder:
 
    The third and fourth columns are its user and group, such as `1000 1000`. On a Mac, they're your own user and group, such as `501 20`. Use them the same way.
 
-2. Under `volumes:` in `compose.yaml`, remove the `#` from each line you need, and change the path on the left to the folder's full path on your machine. For example:
+2. Under `volumes:` in `compose.yaml`, remove the `#` from each line you need, and change the path on the left to the folder's full path on your machine, starting with `/`. For example:
 
    ```yaml
        volumes:

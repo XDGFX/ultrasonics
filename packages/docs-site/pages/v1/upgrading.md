@@ -89,12 +89,27 @@ What changed:
 
 - **`image:`** ends in `:beta`, version 2's tag until 2.0.0 is out.
 - **`ENCRYPTION_KEY`** and **`AUTH_SOURCE`** are new, and version 2 won't start without them. [The two settings it needs](/install#the-two-settings-it-needs) says what each value means.
-- **`PUID` and `PGID`** now do something. Version 1 ignored them and ran as root. Version 2 runs as this user and group, `1000` if they're blank or not set. Set them to the owner of any music or playlist folders you mount, as [your music and playlist folders](/install#your-music-and-playlist-folders) shows, or to `0` to run as root as version 1 did.
+- **`PUID` and `PGID`** now do something. Version 1 ignored them and ran as root. Version 2 runs as this user and group, `1000` if they're blank or not set. See below for what to set them to.
 - **The `/plugins` volume** is gone. Version 2 doesn't load plugins from a folder. You can delete that line.
 - **`mem_limit`** is new: see [the memory limit](/install#the-memory-limit).
 - **`version:`** is no longer used by Compose. You can delete that line.
 
-If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container.
+If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container. Version 2 needs to be able to read them, and write to the ones an output writes to, so set `PUID` and `PGID` to their owner. To find it:
+
+```sh
+ls -nd /path/to/music
+```
+
+The third and fourth columns are its user and group, such as `1000 1000`, or on a Mac your own, such as `501 20`. Put them in the same form as the other lines:
+
+```yaml
+      - PUID=501
+      - PGID=20
+```
+
+Or set both to `0` to run as root, as version 1 did. If you mount no folders, leave them at `1000`.
+
+If your version 1 compose file sets `TZ`, keep it: imported schedules keep to that time zone. Without it they use UTC, as version 1 did.
 
 ### if you change only the tag
 
@@ -129,26 +144,28 @@ The log says how many applets were imported and skipped, such as:
 Imported 6 applets from v1, disabled, and skipped 3. The report is at /config/v1-import-report.md.
 ```
 
-Open `http://<your machine>:5000`. Every screen shows a banner until you dismiss it:
+Open `http://<your machine>:5000`. The applets list shows a banner until you dismiss it:
 
 > v1 import: imported 6 applets from ultrasonics v1, disabled until you check them, and skipped 3. the report says what needs your attention.
 
-Choose **report** to read the report. It's also in your config directory as `v1-import-report.md`, and at `http://<your machine>:5000/v1-import` once you've dismissed the banner.
+Choose **report** to read the report. It's also in your config directory as `v1-import-report.md`, and at `http://<your machine>:5000/v1-import`.
 
 ## 4. work through the report
 
 The report has a section for each kind of thing to do. Only the sections that apply to you are there.
 
-- **Services to reconnect**: open **settings** and choose **reconnect** beside each service. Spotify needs an app of your own: [Spotify's page](/plugins/spotify#connecting) has every step.
-- **API keys to supply**: open **settings** and choose **connect** beside Last.fm. [Last.fm's page](/plugins/lastfm#connecting) says how to get a key.
+- **Services to reconnect**: open **settings**, and under **services:** choose **connect** beside each service the report lists. Spotify needs an app of your own: [Spotify's page](/plugins/spotify#connecting) has every step.
+- **API keys to supply**: the same, for Last.fm. [Last.fm's page](/plugins/lastfm#connecting) says how to get a key.
 - **Webhooks dropped**: open each applet listed, choose **+ webhook** in the **when:** column, and give the new address to whatever called the old one. See [webhooks](/schedules-and-webhooks#webhooks).
-- **Schedules**: each imported schedule, and any whose interval changed, such as every 1.5 hours becoming every 2 hours. Version 2 runs whole hours, days or weeks.
-- **Filters that need a manual edit**: open each applet listed and rewrite the filter as a [name filter](/plugins/#name-filter).
+- **Schedules**: how many time triggers became schedules, and any whose interval changed, such as every 1.5 hours becoming every 2 hours. Version 2 runs whole hours, days or weeks.
+- **Filters that need a manual edit**: open each applet listed and rewrite the filter as a [name filter](/plugins/#name-filter). Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`.
 - **Plugin settings**: settings that came across with a note, such as a folder path to check.
 - **Settings that failed their plugin's checks**: open the applet, and fix the setting its form flags.
 - **Skipped applets**: each one's reason and version 1 settings. Build a new applet if you still want it. [What was dropped from v1](/v1/dropped) says what to use instead.
 
 Each imported applet may also have notes under **Imported applets**, such as a Spotify input that needs playlist links.
+
+Plex isn't in the report, because its connection came across. **settings** shows it with **✓**. Its form doesn't show the saved server address or token, so leave it as it is.
 
 ## 5. check each applet, then enable it
 
@@ -163,10 +180,10 @@ For each applet:
 `ultrasonics.db` is never changed by version 2, so version 1 starts with your applets as you left them.
 
 1. `docker compose down`.
-2. In the compose file, change `image:` to `ghcr.io/xdgfx/ultrasonics:1`.
+2. In the compose file, change `image:` to `ghcr.io/xdgfx/ultrasonics:1`. If you had third-party plugins, put back the `/plugins` line under `volumes:`.
 3. `docker compose up -d`.
 
-The lines you added for version 2 don't affect version 1. Version 2's files stay in the config directory. If you upgrade again later, version 2 keeps what it imported the first time, and doesn't import again.
+The other lines you added for version 2 don't affect version 1. Version 2's files stay in the config directory. If you upgrade again later, version 2 keeps what it imported the first time, and doesn't import again.
 
 ## importing again
 
