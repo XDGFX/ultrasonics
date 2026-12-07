@@ -1,6 +1,6 @@
 # Log tracks
 
-Writes nothing. It lists each playlist's songs in the run's log instead, so you can see what an
+Writes nothing. Instead, it lists each playlist's songs in the run's log, so you can see what an
 applet would send before you point it at a real output.
 
 ## Output
@@ -15,7 +15,7 @@ When the songs look right, change the output to the one you want.
 ## Limits
 
 - At most 500 song lines are logged in a run, across all its playlists, so a long playlist can't
-  push the run's errors out of its log. The log then says how many lines it left out.
+  push the run's errors out of its log. The log says how many lines it left out.
 - An empty playlist is reported as skipped.
 
 ## Coming from v1
