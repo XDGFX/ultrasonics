@@ -33,9 +33,17 @@ const spotifyAuth = defineAuth({
 
 describe("services", () => {
 	test("lists each ported service", () => {
-		expect(services).toEqual(["spotify", "plex", "lastfm", "subsonic", "tidal", "youtube"]);
+		expect(services).toEqual([
+			"spotify",
+			"plex",
+			"lastfm",
+			"subsonic",
+			"tidal",
+			"youtube",
+			"webhook-output",
+		]);
 		expectTypeOf<Service>().toEqualTypeOf<
-			"spotify" | "plex" | "lastfm" | "subsonic" | "tidal" | "youtube"
+			"spotify" | "plex" | "lastfm" | "subsonic" | "tidal" | "youtube" | "webhook-output"
 		>();
 	});
 });

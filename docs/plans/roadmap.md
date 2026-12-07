@@ -131,10 +131,11 @@ restrictions in this phase. The container's mounts are the boundary, plus each p
 capabilities, not plugins** — the schedule and the inbound webhook route are Phase 1 server work
 (below), so there is nothing left to port here. Two fewer cells in this phase.
 
-**Not ported:** `system-command` is **dropped** — arbitrary shell execution has no place in a
-hosted product many accounts share (ADR-0002/0003), and the self-host case is served by the webhook trigger and
-the CLI runner. `spotify-mixer`, the Deezer output and Deezer's private-playlist input are
-**dropped** too, for the reasons under Dropped below. `rickroll` and `skeleton` are v1 samples, not
+**Not ported:** `system-command` is **dropped** (ADR-0041) — on self-host with the default
+`bootstrapped` source there is no login, so a command field would be remote code execution for
+anyone who reaches the port, and the tools people call live on the host or in other containers, not
+in the image. The webhook output and the folder export replace it. `spotify-mixer`, the Deezer
+output and Deezer's private-playlist input are **dropped** too, for the reasons under Dropped below. `rickroll` and `skeleton` are v1 samples, not
 features. Subsonic is net-new, so it
 sits in Phase 3 with the other new services rather than under a parity gate.
 
@@ -274,9 +275,11 @@ map's destination, deliberately out of scope until a later phase makes it live.
 
 ## Dropped
 
-- **`system-command` plugin** — not ported. Arbitrary shell execution is incompatible with a
-  hosted product many accounts share (ADR-0002/0003); the self-host use case is served by the webhook trigger and
-  the CLI runner. Reversing this is a fresh decision with its own ADR, not an incidental port.
+- **`system-command` plugin** — not ported (ADR-0041). On self-host with the default
+  `bootstrapped` source there is no login, so a command field would be remote code execution for
+  anyone who reaches the port, and the tools people call live on the host or in other containers,
+  not in the image. The webhook output, with a listener the user runs on their host, and the folder
+  export replace it. Reversing this needs a superseding ADR.
 - **`spotify-mixer` plugin** — dropped from Phase 2 parity (Cal, 2026-11-16). It was built on
   Spotify's recommendations endpoint, which Spotify closed to apps created after 27 November 2024,
   so no app a self-hoster registers now can call it. The v1 importer reports mixer applets with this

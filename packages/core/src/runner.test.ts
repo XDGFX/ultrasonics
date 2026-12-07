@@ -85,6 +85,19 @@ describe("runApplet: order", () => {
 
 		expect(received.writer?.[0]?.playlists[0]?.songs.map((s) => s.title)).toEqual(["a", "b"]);
 	});
+
+	test("starts each output only after the one above it has finished", async () => {
+		const { calls } = await run({
+			inputs: [echo(dict(["A", ["a"]]))],
+			modifiers: [],
+			outputs: [
+				slot("slow", { label: "first", delayMs: 30 }),
+				slot("slow", { label: "second", delayMs: 0 }),
+			],
+		});
+
+		expect(calls).toEqual(["echo", "first:start", "first:finish", "second:start", "second:finish"]);
+	});
 });
 
 describe("runApplet: outcome", () => {
