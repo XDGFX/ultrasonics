@@ -95,6 +95,15 @@
         "zod": "4.6.7",
       },
     },
+    "packages/plugins/itunes-library": {
+      "name": "@ultrasonics/plugin-itunes-library",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ultrasonics/plugin-local-playlists": "workspace:*",
+        "@ultrasonics/plugin-sdk": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "packages/plugins/lastfm": {
       "name": "@ultrasonics/plugin-lastfm",
       "version": "0.0.0",
@@ -201,6 +210,7 @@
         "@ultrasonics/plugin-custom-file": "workspace:*",
         "@ultrasonics/plugin-deezer": "workspace:*",
         "@ultrasonics/plugin-folder-export": "workspace:*",
+        "@ultrasonics/plugin-itunes-library": "workspace:*",
         "@ultrasonics/plugin-lastfm": "workspace:*",
         "@ultrasonics/plugin-local-music-database": "workspace:*",
         "@ultrasonics/plugin-local-playlists": "workspace:*",
@@ -609,6 +619,8 @@
     "@ultrasonics/plugin-deezer": ["@ultrasonics/plugin-deezer@workspace:packages/plugins/deezer"],
 
     "@ultrasonics/plugin-folder-export": ["@ultrasonics/plugin-folder-export@workspace:packages/plugins/folder-export"],
+
+    "@ultrasonics/plugin-itunes-library": ["@ultrasonics/plugin-itunes-library@workspace:packages/plugins/itunes-library"],
 
     "@ultrasonics/plugin-lastfm": ["@ultrasonics/plugin-lastfm@workspace:packages/plugins/lastfm"],
 

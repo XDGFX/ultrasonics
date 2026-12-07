@@ -11,6 +11,7 @@
 		"@ultrasonics/plugin-custom-file": "workspace:*",
 		"@ultrasonics/plugin-deezer": "workspace:*",
 		"@ultrasonics/plugin-folder-export": "workspace:*",
+		"@ultrasonics/plugin-itunes-library": "workspace:*",
 		"@ultrasonics/plugin-lastfm": "workspace:*",
 		"@ultrasonics/plugin-local-music-database": "workspace:*",
 		"@ultrasonics/plugin-local-playlists": "workspace:*",

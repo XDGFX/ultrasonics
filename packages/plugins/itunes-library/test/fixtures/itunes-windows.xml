@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Major Version</key><integer>1</integer>
+	<key>Minor Version</key><integer>1</integer>
+	<key>Application Version</key><string>12.13.10.3</string>
+	<key>Date</key><date>2026-11-20T18:00:00Z</date>
+	<key>Features</key><integer>5</integer>
+	<key>Show Content Ratings</key><true/>
+	<key>Library Persistent ID</key><string>0F1E2D3C4B5A6978</string>
+	<key>Tracks</key>
+	<dict>
+		<key>7</key>
+		<dict>
+			<key>Track ID</key><integer>7</integer>
+			<key>Size</key><integer>3456789</integer>
+			<key>Total Time</key><integer>242000</integer>
+			<key>Year</key><integer>2011</integer>
+			<key>Persistent ID</key><string>9F8E7D6C5B4A3921</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file://localhost/C:/Users/Sam/Music/iTunes/iTunes%20Media/Music/F%C3%AAte%20Club/Morning%20Ferry.mp3</string>
+			<key>Name</key><string>Morning Ferry</string>
+			<key>Artist</key><string>Fête Club</string>
+			<key>Album</key><string>Harbour</string>
+		</dict>
+		<key>8</key>
+		<dict>
+			<key>Track ID</key><integer>8</integer>
+			<key>Name</key><string>Shared Song</string>
+			<key>Artist</key><string>Network Artist</string>
+			<key>Persistent ID</key><string>9F8E7D6C5B4A3922</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file://localhost//nas/music/Network%20Artist/Shared%20Song.mp3</string>
+		</dict>
+	</dict>
+	<key>Playlists</key>
+	<array>
+		<dict>
+			<key>Name</key><string>Mediathek</string>
+			<key>Master</key><true/>
+			<key>Playlist ID</key><integer>40</integer>
+			<key>Playlist Persistent ID</key><string>C000000000000001</string>
+			<key>Visible</key><false/>
+			<key>All Items</key><true/>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>7</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>8</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Weekend</string>
+			<key>Playlist ID</key><integer>41</integer>
+			<key>Playlist Persistent ID</key><string>C000000000000002</string>
+			<key>All Items</key><true/>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>7</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>From the NAS</string>
+			<key>Playlist ID</key><integer>42</integer>
+			<key>Playlist Persistent ID</key><string>C000000000000003</string>
+			<key>All Items</key><true/>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>8</integer>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
