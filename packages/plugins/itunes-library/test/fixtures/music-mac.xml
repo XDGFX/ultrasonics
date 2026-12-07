@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Major Version</key><integer>1</integer>
+	<key>Minor Version</key><integer>1</integer>
+	<key>Date</key><date>2026-12-01T09:30:00Z</date>
+	<key>Application Version</key><string>1.5.0.73</string>
+	<key>Features</key><integer>5</integer>
+	<key>Show Content Ratings</key><true/>
+	<key>Music Folder</key><string>file:///Users/sam/Music/Music/Media.localized/</string>
+	<key>Library Persistent ID</key><string>A1B2C3D4E5F60718</string>
+	<key>Tracks</key>
+	<dict>
+		<key>101</key>
+		<dict>
+			<key>Track ID</key><integer>101</integer>
+			<key>Name</key><string>Road Song</string>
+			<key>Artist</key><string>The Example Band</string>
+			<key>Album Artist</key><string>The Example Band</string>
+			<key>Album</key><string>Long Drives</string>
+			<key>Genre</key><string>Rock</string>
+			<key>Kind</key><string>MPEG audio file</string>
+			<key>Size</key><integer>4321987</integer>
+			<key>Total Time</key><integer>215000</integer>
+			<key>Disc Number</key><integer>1</integer>
+			<key>Track Number</key><integer>1</integer>
+			<key>Year</key><integer>2019</integer>
+			<key>Date Modified</key><date>2025-01-02T10:00:00Z</date>
+			<key>Date Added</key><date>2025-01-02T10:00:00Z</date>
+			<key>Bit Rate</key><integer>160</integer>
+			<key>Play Count</key><integer>12</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7081</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/The%20Example%20Band/Long%20Drives/01%20Road%20Song.mp3</string>
+			<key>File Folder Count</key><integer>5</integer>
+			<key>Library Folder Count</key><integer>1</integer>
+		</dict>
+		<key>102</key>
+		<dict>
+			<key>Track ID</key><integer>102</integer>
+			<key>Name</key><string>Night Bus</string>
+			<key>Artist</key><string>Fête Club</string>
+			<key>Album</key><string>  After Hours  </string>
+			<key>Kind</key><string>AAC audio file</string>
+			<key>Total Time</key><integer>0</integer>
+			<key>Year</key><integer>0</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7082</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Fe%CC%82te%20Club/Night%20Bus.m4a</string>
+		</dict>
+		<key>103</key>
+		<dict>
+			<key>Track ID</key><integer>103</integer>
+			<key>Name</key><string>Sun + Moon</string>
+			<key>Artist</key><string>Rock &#38; Roll Society</string>
+			<key>Album</key><string>Heavens</string>
+			<key>Total Time</key><integer>180500</integer>
+			<key>Year</key><integer>2003</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7083</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Rock%20&#38;%20Roll%20Society/Heavens/Sun%20+%20Moon.mp3</string>
+		</dict>
+		<key>104</key>
+		<dict>
+			<key>Track ID</key><integer>104</integer>
+			<key>Name</key><string>C# Minor Blues</string>
+			<key>Artist</key><string>Rock &#38; Roll Society</string>
+			<key>Album</key><string>Heavens</string>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7084</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Rock%20&#38;%20Roll%20Society/Heavens/C%23%20Minor%20Blues.mp3</string>
+		</dict>
+		<key>105</key>
+		<dict>
+			<key>Track ID</key><integer>105</integer>
+			<key>Name</key><string>Streamed Hit</string>
+			<key>Artist</key><string>Cloud Singer</string>
+			<key>Album</key><string>Online Only</string>
+			<key>Kind</key><string>Apple Music AAC audio file</string>
+			<key>Total Time</key><integer>201000</integer>
+			<key>Year</key><integer>2024</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7085</string>
+			<key>Track Type</key><string>Remote</string>
+			<key>Apple Music</key><true/>
+			<key>Playlist Only</key><true/>
+		</dict>
+		<key>106</key>
+		<dict>
+			<key>Track ID</key><integer>106</integer>
+			<key>Name</key><string>Example Radio</string>
+			<key>Kind</key><string>Internet audio stream</string>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7086</string>
+			<key>Track Type</key><string>URL</string>
+			<key>Location</key><string>http://radio.example.com/stream</string>
+		</dict>
+		<key>107</key>
+		<dict>
+			<key>Track ID</key><integer>107</integer>
+			<key>Total Time</key><integer>95000</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7087</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Unknown%20Artist/Unknown%20Album/untitled%20demo.mp3</string>
+		</dict>
+		<key>108</key>
+		<dict>
+			<key>Track ID</key><integer>108</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7088</string>
+			<key>Track Type</key><string>Remote</string>
+		</dict>
+		<key>109</key>
+		<dict>
+			<key>Track ID</key><integer>109</integer>
+			<key>Name</key><string>Lost Track</string>
+			<key>Artist</key><string>Nobody Copied</string>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7089</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Nobody%20Copied/Lost%20Track.mp3</string>
+		</dict>
+		<key>110</key>
+		<dict>
+			<key>Track ID</key><integer>110</integer>
+			<key>Name</key><string>Salt &amp; Pepper &#x26; Co</string>
+			<key>Artist</key><string>Duo</string>
+			<key>Album</key><string/>
+			<key>Total Time</key><integer>150000</integer>
+			<key>Year</key><integer>1998</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F708A</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Duo/Salt%20&#38;%20Pepper.mp3</string>
+		</dict>
+	</dict>
+	<key>Playlists</key>
+	<array>
+		<dict>
+			<key>Master</key><true/>
+			<key>Playlist ID</key><integer>2001</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000001</string>
+			<key>All Items</key><true/>
+			<key>Visible</key><false/>
+			<key>Name</key><string>Library</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>101</integer></dict>
+				<dict><key>Track ID</key><integer>102</integer></dict>
+				<dict><key>Track ID</key><integer>103</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2002</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000002</string>
+			<key>Distinguished Kind</key><integer>4</integer>
+			<key>Music</key><true/>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Music</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>101</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2003</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000003</string>
+			<key>Distinguished Kind</key><integer>19</integer>
+			<key>Purchased Music</key><true/>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Purchased</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>105</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2004</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000004</string>
+			<key>Distinguished Kind</key><integer>65</integer>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Downloaded</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>101</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2005</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000005</string>
+			<key>All Items</key><true/>
+			<key>Folder</key><true/>
+			<key>Name</key><string>Road Trips</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>101</integer></dict>
+				<dict><key>Track ID</key><integer>102</integer></dict>
+				<dict><key>Track ID</key><integer>103</integer></dict>
+				<dict><key>Track ID</key><integer>104</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2006</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000006</string>
+			<key>Parent Persistent ID</key><string>B000000000000005</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Road Trip North</string>
+			<key>Description</key><string>Up the coast</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>102</integer></dict>
+				<dict><key>Track ID</key><integer>101</integer></dict>
+				<dict><key>Track ID</key><integer>102</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2007</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000007</string>
+			<key>Parent Persistent ID</key><string>B000000000000005</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Road Trip South</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>104</integer></dict>
+				<dict><key>Track ID</key><integer>103</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2008</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000008</string>
+			<key>Distinguished Kind</key><integer>200</integer>
+			<key>All Items</key><true/>
+			<key>Smart Info</key>
+			<data>
+			AQEAAwAAAAIAAAAZAAAAAAAAAAcAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+			AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+			</data>
+			<key>Smart Criteria</key>
+			<data>
+			U0xzdAABAAEAAAACAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+			AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+			</data>
+			<key>Name</key><string>90's Music</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>110</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2009</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000009</string>
+			<key>Distinguished Kind</key><integer>26</integer>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Genius</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>103</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2010</integer>
+			<key>Playlist Persistent ID</key><string>B00000000000000A</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Mixed Bag</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>105</integer></dict>
+				<dict><key>Track ID</key><integer>106</integer></dict>
+				<dict><key>Track ID</key><integer>107</integer></dict>
+				<dict><key>Track ID</key><integer>108</integer></dict>
+				<dict><key>Track ID</key><integer>999</integer></dict>
+				<dict><key>Track ID</key><integer>109</integer></dict>
+				<dict><key>Track ID</key><integer>110</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2011</integer>
+			<key>Playlist Persistent ID</key><string>B00000000000000B</string>
+			<key>Visible</key><false/>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Hidden Extras</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>101</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2012</integer>
+			<key>Playlist Persistent ID</key><string>B00000000000000C</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Nothing Here</string>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2013</integer>
+			<key>Playlist Persistent ID</key><string>B00000000000000D</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Chill</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>102</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2014</integer>
+			<key>Playlist Persistent ID</key><string>B00000000000000E</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>chill</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>103</integer></dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Playlist ID</key><integer>2015</integer>
+			<key>Playlist Persistent ID</key><string>B00000000000000F</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Rock &#38; Roll</string>
+			<key>Description</key><string>Loud &#38; proud</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>104</integer></dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

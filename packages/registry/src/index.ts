@@ -20,6 +20,10 @@ export const officialPlugins = {
 		path: import.meta.resolve("@ultrasonics/plugin-folder-export"),
 		load: () => import("@ultrasonics/plugin-folder-export"),
 	},
+	"itunes-library": {
+		path: import.meta.resolve("@ultrasonics/plugin-itunes-library"),
+		load: () => import("@ultrasonics/plugin-itunes-library"),
+	},
 	lastfm: {
 		path: import.meta.resolve("@ultrasonics/plugin-lastfm"),
 		load: () => import("@ultrasonics/plugin-lastfm"),

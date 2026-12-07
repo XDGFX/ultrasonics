@@ -15,12 +15,14 @@ services:
       # The database (ultrasonics-v2.db), its key file and plugin data. Back this directory up.
       # Upgrading from v1 keeps v1's directory here: v2 reads v1's ultrasonics.db and never changes it.
       - ./config:/config
-      # The local playlists, local music database and folder export plugins see only what is
-      # mounted here. Mount your music, playlist and export folders, then use these container paths
-      # in the plugins' settings.
+      # The local playlists, local music database, folder export and iTunes library plugins see
+      # only what is mounted here. Mount your music, playlist and export folders, and the folder
+      # holding your exported iTunes library, then use these container paths in the plugins'
+      # settings.
       # - /path/to/music:/music
       # - /path/to/playlists:/playlists
       # - /path/to/export:/export
+      # - /path/to/itunes:/itunes
     environment:
       # Encrypts your service credentials at rest. `auto` keeps a generated key in
       # ./config/ultrasonics.key, so a backup of ./config carries it. To keep the key apart from

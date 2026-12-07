@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Major Version</key><integer>1</integer>
+	<key>Minor Version</key><integer>1</integer>
+	<key>Date</key><date>2026-12-01T09:30:00Z</date>
+	<key>Application Version</key><string>1.5.0.73</string>
+	<key>Features</key><integer>5</integer>
+	<key>Show Content Ratings</key><true/>
+	<key>Music Folder</key><string>file:///Users/sam/Music/Music/Media.localized/</string>
+	<key>Library Persistent ID</key><string>A1B2C3D4E5F60718</string>
+	<key>Tracks</key>
+	<dict>
+		<key>101</key>
+		<dict>
+			<key>Track ID</key><integer>101</integer>
+			<key>Name</key><string>Road Song</string>
+			<key>Artist</key><string>The Example Band</string>
+			<key>Album Artist</key><string>The Example Band</string>
+			<key>Album</key><string>Long Drives</string>
+			<key>Genre</key><string>Rock</string>
+			<key>Kind</key><string>MPEG audio file</string>
+			<key>Size</key><integer>4321987</integer>
+			<key>Total Time</key><integer>215000</integer>
+			<key>Disc Number</key><integer>1</integer>
+			<key>Track Number</key><integer>1</integer>
+			<key>Year</key><integer>2019</integer>
+			<key>Date Modified</key><date>2025-01-02T10:00:00Z</date>
+			<key>Date Added</key><date>2025-01-02T10:00:00Z</date>
+			<key>Bit Rate</key><integer>160</integer>
+			<key>Play Count</key><integer>12</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7081</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/The%20Example%20Band/Long%20Drives/01%20Road%20Song.mp3</string>
+			<key>File Folder Count</key><integer>5</integer>
+			<key>Library Folder Count</key><integer>1</integer>
+		</dict>
+		<key>102</key>
+		<dict>
+			<key>Track ID</key><integer>102</integer>
+			<key>Name</key><string>Night Bus</string>
+			<key>Artist</key><string>Fête Club</string>
+			<key>Album</key><string>  After Hours  </string>
+			<key>Kind</key><string>AAC audio file</string>
+			<key>Total Time</key><integer>0</integer>
+			<key>Year</key><integer>0</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7082</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Fe%CC%82te%20Club/Night%20Bus.m4a</string>
+		</dict>
+		<key>103</key>
+		<dict>
+			<key>Track ID</key><integer>103</integer>
+			
