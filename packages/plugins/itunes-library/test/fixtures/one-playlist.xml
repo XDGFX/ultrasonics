@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Major Version</key><integer>1</integer>
+	<key>Minor Version</key><integer>1</integer>
+	<key>Application Version</key><string>1.5.0.73</string>
+	<key>Music Folder</key><string>file:///Users/sam/Music/Music/Media.localized/</string>
+	<key>Library Persistent ID</key><string>A1B2C3D4E5F60718</string>
+	<key>Tracks</key>
+	<dict>
+		<key>104</key>
+		<dict>
+			<key>Track ID</key><integer>104</integer>
+			<key>Name</key><string>C# Minor Blues</string>
+			<key>Artist</key><string>Rock &#38; Roll Society</string>
+			<key>Album</key><string>Heavens</string>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7084</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Rock%20&#38;%20Roll%20Society/Heavens/C%23%20Minor%20Blues.mp3</string>
+		</dict>
+		<key>103</key>
+		<dict>
+			<key>Track ID</key><integer>103</integer>
+			<key>Name</key><string>Sun + Moon</string>
+			<key>Artist</key><string>Rock &#38; Roll Society</string>
+			<key>Album</key><string>Heavens</string>
+			<key>Total Time</key><integer>180500</integer>
+			<key>Year</key><integer>2003</integer>
+			<key>Persistent ID</key><string>1A2B3C4D5E6F7083</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/sam/Music/Music/Media.localized/Music/Rock%20&#38;%20Roll%20Society/Heavens/Sun%20+%20Moon.mp3</string>
+		</dict>
+	</dict>
+	<key>Playlists</key>
+	<array>
+		<dict>
+			<key>Playlist ID</key><integer>2007</integer>
+			<key>Playlist Persistent ID</key><string>B000000000000007</string>
+			<key>Parent Persistent ID</key><string>B000000000000005</string>
+			<key>All Items</key><true/>
+			<key>Name</key><string>Road Trip South</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict><key>Track ID</key><integer>104</integer></dict>
+				<dict><key>Track ID</key><integer>103</integer></dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
