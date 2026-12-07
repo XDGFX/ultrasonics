@@ -79,6 +79,6 @@ After you change your playlists in Music, export the library again and run the a
 - Smart playlists hold the songs they held when you exported.
 - The library has no ISRCs, so songs are matched by their title, artist and album.
 - Songs streamed from Apple Music have no file, so they need a copy in your music folder.
-- Playlists that share a name are all read, and the log says so. An output that writes by name may
-  keep only one of them: rename one in Music to keep both.
+- Playlists that share a name are all read, with a warning in the log. An output that writes by
+  name may keep only one of them: rename one in Music to keep both.
 - A playlist goes by its own name. The folder it sits in isn't part of it.
