@@ -17,9 +17,12 @@ import {
 	type Song,
 	type SongDict,
 } from "@ultrasonics/plugin-sdk";
+import { codeOf, FileError, writingTo } from "./file-error.ts";
 import { type Copied, type FolderRecord, readRecord, writeRecord } from "./folder-record.ts";
 import { folderName, nameKey, numberWidth, songFileName } from "./names.ts";
 import type { OutputSettings } from "./output-settings.ts";
+import { logHoldings, type OwnFolder, ownFolders, removeFolder } from "./own-folders.ts";
+import { freeSpace, shortOfSpace } from "./space-check.ts";
 
 /** What one output call needs from its run context. */
 export interface ExportRun {
@@ -47,30 +50,6 @@ interface SongFile extends Copied {
 	index: number;
 	song: Song;
 	target: string;
-}
-
-/** A failed write, naming the file it failed on. */
-class FileError extends Error {
-	constructor(
-		readonly file: string,
-		readonly code: string,
-	) {
-		super(`${file} (${code})`);
-	}
-}
-
-function codeOf(error: unknown): string {
-	const code = (error as NodeJS.ErrnoException).code;
-	return code ?? (error instanceof Error ? error.message : String(error));
-}
-
-/** Runs `op`, turning its failure into a `FileError` on `file`. */
-async function writingTo<T>(file: string, op: () => Promise<T>): Promise<T> {
-	try {
-		return await op();
-	} catch (error) {
-		throw new FileError(file, codeOf(error));
-	}
 }
 
 const exists = (path: string) =>
@@ -124,7 +103,10 @@ const failed = (playlist: number, code: string, message: string): PlaylistResult
 	message,
 });
 
-/** Copies each playlist it receives into a folder of its own (spec #344, "Writing a playlist"). */
+/**
+ * Copies each playlist it receives into a folder of its own (spec #344, "Writing a playlist"), and
+ * removes the folders of playlists it no longer receives ("Keeping the export in step").
+ */
 export async function exportPlaylists(run: ExportRun): Promise<OutputResult> {
 	const { dir } = run.instance;
 	await assertFolder(dir);
@@ -136,20 +118,126 @@ export async function exportPlaylists(run: ExportRun): Promise<OutputResult> {
 		claimed: new Set(),
 		diskFull: false,
 	};
+	const own = await ownFolders(dir, run.appletId);
+	for (const folder of own) {
+		try {
+			await removeTemporaries(join(dir, folder.name));
+		} catch (error) {
+			// Writing to that folder meets the same error and fails its playlist.
+			run.log.debug(`Couldn't clear the temporary files in "${folder.name}" (${codeOf(error)}).`);
+		}
+	}
+	if (run.songs.playlists.length === 0) {
+		// A broken input shouldn't empty the stick (spec #344, decision 11).
+		run.log.warn(
+			"The output received no playlists, so nothing was removed from the export folder.",
+		);
+		await logHoldings(dir, run.appletId, run.log);
+		return { playlists: [] };
+	}
 
-	const playlists: PlaylistResult[] = [];
+	const free = await freeSpace(dir, run.log);
+
+	const prepared: Prepared[] = [];
 	for (const [position, playlist] of run.songs.playlists.entries()) {
 		try {
-			playlists.push(await writePlaylist(playlist, position, writing));
+			prepared.push(await prepare(playlist, position, writing, own));
 		} catch (error) {
-			const where =
-				error instanceof FileError ? ` to ${error.file} (${error.code})` : ` (${codeOf(error)})`;
-			playlists.push(
-				failed(position, "write-error", `Couldn't write playlist "${playlist.name}"${where}.`),
+			prepared.push({ position, playlist, result: writeError(position, playlist, error) });
+		}
+	}
+	const used = await takeOverRenamed(prepared, own, writing);
+	const freed = await removeUnused(own, used, writing);
+
+	const planned: (Settled | Planned)[] = [];
+	for (const entry of prepared) {
+		if ("result" in entry) planned.push(entry);
+		else
+			planned.push({
+				...entry,
+				...(await plan(entry.folder, entry.wanted, entry.owner?.files ?? {})),
+			});
+	}
+	const copying = planned.reduce(
+		(sum, entry) =>
+			"copies" in entry ? entry.copies.reduce((bytes, { size }) => bytes + size, sum) : sum,
+		0,
+	);
+	const short = shortOfSpace(copying, free === undefined ? undefined : free + freed);
+
+	const playlists: PlaylistResult[] = [];
+	for (const entry of planned) {
+		if ("result" in entry) playlists.push(entry.result);
+		else if (short !== undefined && entry.copies.length > 0) {
+			playlists.push(failed(entry.position, "disk-full", short));
+		} else {
+			try {
+				playlists.push(await writePlaylist(entry, writing));
+			} catch (error) {
+				playlists.push(writeError(entry.position, entry.playlist, error));
+			}
+		}
+	}
+	await logHoldings(dir, run.appletId, run.log);
+	return { playlists };
+}
+
+/**
+ * Gives each received playlist with no folder of its name an otherwise unused folder of the
+ * output's own whose playlist shares an ID with it, renaming that folder when the playlist is to
+ * be written. Returns the folders the received playlists use, which are kept.
+ */
+async function takeOverRenamed(
+	prepared: Prepared[],
+	own: OwnFolder[],
+	writing: Writing,
+): Promise<Set<OwnFolder>> {
+	const used = new Set(prepared.flatMap(({ uses }) => (uses === undefined ? [] : [uses])));
+	for (const [index, entry] of prepared.entries()) {
+		if (entry.uses !== undefined) continue;
+		const match = own.find(
+			(folder) => !used.has(folder) && sharesId(folder.record.playlist.id, entry.playlist.id),
+		);
+		if (match === undefined) continue;
+		used.add(match);
+		if ("result" in entry) {
+			// A playlist skipped this run keeps its folder as it was.
+			entry.uses = match;
+			continue;
+		}
+		try {
+			prepared[index] = await takeOver(entry, match, writing);
+		} catch (error) {
+			prepared[index] = { ...entry, result: writeError(entry.position, entry.playlist, error) };
+		}
+	}
+	return used;
+}
+
+/** Removes each folder of the output's own that no received playlist maps to, giving the bytes freed. */
+async function removeUnused(
+	own: OwnFolder[],
+	used: Set<OwnFolder>,
+	writing: Writing,
+): Promise<number> {
+	let freed = 0;
+	for (const folder of own) {
+		if (used.has(folder)) continue;
+		try {
+			freed += await removeFolder(writing.dir, folder, writing.log);
+		} catch (error) {
+			writing.log.warn(
+				`Couldn't remove the folder "${folder.name}" from the export folder (${codeOf(error)}).`,
 			);
 		}
 	}
-	return { playlists };
+	return freed;
+}
+
+function writeError(position: number, playlist: Playlist, error: unknown): PlaylistResult {
+	const where =
+		error instanceof FileError ? ` to ${error.file} (${error.code})` : ` (${codeOf(error)})`;
+	return failed(position, "write-error", `Couldn't write playlist "${playlist.name}"${where}.`);
 }
 
 /** Each song's file, or why it has none it can be copied from (spec #344, "Where the files come from"). */
@@ -325,32 +413,75 @@ async function removeUnlessKept(path: string, kept: string[]): Promise<boolean> 
 	}
 }
 
-async function writePlaylist(
+/** A received playlist, and the folder of the output's own it maps to, if any. */
+interface Received {
+	position: number;
+	playlist: Playlist;
+	uses?: OwnFolder;
+}
+
+/** A playlist to write this run, with its songs' files found. */
+interface Ready extends Received {
+	folderAs: string;
+	folder: string;
+	owner: FolderRecord | undefined;
+	wanted: SongFile[];
+	unmatched: number[];
+}
+
+/** A playlist settled before anything is written: skipped, or failed. */
+type Settled = Received & { result: PlaylistResult };
+
+type Prepared = Settled | Ready;
+
+/** A playlist to write, with how each of its files gets into place. */
+type Planned = Ready & Awaited<ReturnType<typeof plan>>;
+
+/** The folder of the output's own that `folderAs` names, as the file system compares names. */
+async function ownFolderNamed(dir: string, folderAs: string, own: OwnFolder[]) {
+	for (const folder of own) {
+		if (
+			nameKey(folder.name) === nameKey(folderAs) &&
+			(await sameFile(join(dir, folder.name), join(dir, folderAs)))
+		) {
+			return folder;
+		}
+	}
+	return undefined;
+}
+
+/** Skips the playlist, or finds its songs' files and its folder, touching nothing. */
+async function prepare(
 	playlist: Playlist,
 	position: number,
 	writing: Writing,
-): Promise<PlaylistResult> {
+	own: OwnFolder[],
+): Promise<Prepared> {
 	const { name } = playlist;
-	if (playlist.songs.length === 0)
-		return skipped(position, "empty", `Playlist "${name}" has no songs.`);
+	const folderAs = folderName(name);
+	// A playlist skipped this run keeps its folder.
+	const uses =
+		folderAs === undefined ? undefined : await ownFolderNamed(writing.dir, folderAs, own);
+	const skip = (code: string, message: string) => ({
+		position,
+		playlist,
+		uses,
+		result: skipped(position, code, message),
+	});
+
+	if (playlist.songs.length === 0) return skip("empty", `Playlist "${name}" has no songs.`);
 
 	const { found, unmatched } = await findSources(playlist, writing);
 	if (found.length === 0) {
-		return skipped(position, "no-locations", `Playlist "${name}" has no song with a music file.`);
+		return skip("no-locations", `Playlist "${name}" has no song with a music file.`);
 	}
 
-	const folderAs = folderName(name);
 	if (folderAs === undefined) {
-		return skipped(
-			position,
-			"invalid-name",
-			`Playlist "${name}" has no characters a folder name can hold.`,
-		);
+		return skip("invalid-name", `Playlist "${name}" has no characters a folder name can hold.`);
 	}
 	const key = nameKey(folderAs);
 	if (writing.claimed.has(key)) {
-		return skipped(
-			position,
+		return skip(
 			"duplicate-name",
 			`Playlist "${name}" would share the folder "${folderAs}" with another playlist in this run.`,
 		);
@@ -360,8 +491,7 @@ async function writePlaylist(
 	const folder = join(writing.dir, folderAs);
 	const owner = await ownerOf(folder, writing.appletId);
 	if (owner === "taken") {
-		return skipped(
-			position,
+		return skip(
 			"folder-taken",
 			`A folder named "${folderAs}" is already in the export folder, and this output didn't make it, so "${name}" wasn't exported.`,
 		);
@@ -372,8 +502,51 @@ async function writePlaylist(
 		...file,
 		target: songFileName(file.index + 1, width, file.song, file.source),
 	}));
+	return { position, playlist, uses, folderAs, folder, owner, wanted, unmatched };
+}
+
+/** Whether two playlists' ids share an ID space and its value. */
+const sharesId = (a: Record<string, string>, b: Record<string, string>) =>
+	Object.entries(a).some(([space, id]) => b[space] === id);
+
+/**
+ * Renames a renamed playlist's old folder, and its `.m3u`, to the playlist's new name, so its files
+ * are reused rather than copied again.
+ */
+async function takeOver(ready: Ready, from: OwnFolder, writing: Writing): Promise<Ready> {
+	const { folder, folderAs, playlist } = ready;
+	const oldFolder = join(writing.dir, from.name);
+	const playlistFile = `${folderAs}.m3u`;
+	const previous = from.record.playlistFile;
+	// A file of the new playlist file's name that isn't the old one is the user's.
+	const clash = join(oldFolder, playlistFile);
+	if (
+		playlistFile !== previous &&
+		(await exists(clash)) &&
+		!(await sameFile(join(oldFolder, previous), clash))
+	) {
+		throw new FileError(join(folder, playlistFile), "EEXIST");
+	}
+
+	await writingTo(folder, () => fs.rename(oldFolder, folder));
+	const oldM3u = join(folder, previous);
+	const newM3u = join(folder, playlistFile);
+	if (playlistFile !== previous && (await exists(oldM3u))) {
+		await writingTo(newM3u, () => fs.rename(oldM3u, newM3u));
+	}
+	const owner: FolderRecord = {
+		...from.record,
+		playlist: { name: playlist.name, id: playlist.id },
+		playlistFile,
+	};
+	await writingTo(folder, () => writeRecord(folder, owner));
+	return { ...ready, uses: from, owner };
+}
+
+async function writePlaylist(ready: Planned, writing: Writing): Promise<PlaylistResult> {
+	const { position, playlist, folderAs, folder, owner, wanted, unmatched, moves, copies } = ready;
+	const { name } = playlist;
 	const old = owner?.files ?? {};
-	const { moves, copies } = await plan(folder, wanted, old);
 	if (writing.diskFull && copies.length > 0) return outOfSpace(position, name, copies.length);
 
 	const changing = [...moves.map(({ file }) => file.target), ...copies.map(({ target }) => target)];
@@ -385,16 +558,18 @@ async function writePlaylist(
 	}
 
 	if (owner === undefined) await writingTo(folder, () => fs.mkdir(folder));
-	else await removeTemporaries(folder);
 	const writer = new PlaylistFolder(folder, `${folderAs}.m3u`, owner, {
 		appletId: writing.appletId,
 		playlist: { name, id: playlist.id },
 	});
 	await writer.claim(changing);
-	await writer.move(moves);
-	const copying = await writer.copy(copies);
+	const copying = await writer.repointingOnFailure(async () => {
+		await writer.move(moves);
+		return writer.copy(copies);
+	});
 	if ("left" in copying) {
 		writing.diskFull = true;
+		await writer.repointPlaylistFile();
 		await writer.recordWhatIsThere();
 		return outOfSpace(position, name, copying.left);
 	}
@@ -414,7 +589,7 @@ async function writePlaylist(
 
 	const failedReads = new Set(unreadable.map(({ file }) => file));
 	const exported = wanted.filter((file) => !failedReads.has(file));
-	const removed = await writer.finish(exported);
+	const removed = await writer.repointingOnFailure(() => writer.finish(exported));
 	writing.log.info(
 		`"${name}": ${bySongs(exported.length, "1 song", "{k} songs")}, ${copied} copied, ${removed} removed`,
 	);
@@ -430,6 +605,10 @@ async function writePlaylist(
 class PlaylistFolder {
 	/** By file name, what the output put there that is there now. */
 	private readonly contents: Map<string, Copied | null>;
+	/** Each reused file's new name, by its old one. */
+	private readonly renamed = new Map<string, string>();
+	/** Set once this run's playlist file replaces the last run's. */
+	private playlistFileWritten = false;
 
 	constructor(
 		private readonly folder: string,
@@ -455,18 +634,64 @@ class PlaylistFolder {
 
 	/** Renames reused files through temporary names, so no rename replaces one still to move. */
 	async move(moves: { from: string; file: SongFile }[]): Promise<void> {
-		const parked: { temporary: string; file: SongFile }[] = [];
+		const parked: { from: string; temporary: string; file: SongFile }[] = [];
 		for (const { from, file } of moves) {
 			const temporary = temporaryPath(this.folder);
 			const path = join(this.folder, from);
 			await writingTo(path, () => fs.rename(path, temporary));
 			this.contents.delete(from);
-			parked.push({ temporary, file });
+			parked.push({ from, temporary, file });
 		}
-		for (const { temporary, file } of parked) {
+		for (const { from, temporary, file } of parked) {
 			const target = join(this.folder, file.target);
 			await writingTo(target, () => fs.rename(temporary, target));
 			this.contents.set(file.target, copiedOf(file));
+			this.renamed.set(from, file.target);
+		}
+	}
+
+	/**
+	 * Points the playlist file left from the last run at the names its files were renamed to, and
+	 * leaves out any file not in place, so it never lists a file that isn't there. Removes it when it
+	 * can't be rewritten.
+	 */
+	async repointPlaylistFile(): Promise<void> {
+		const previous = this.owner?.playlistFile;
+		if (previous === undefined || this.playlistFileWritten) return;
+		const path = join(this.folder, previous);
+		try {
+			const text = await fs.readFile(path, "utf8");
+			const lines: string[] = [];
+			let pending: string | undefined;
+			for (const line of text.split("\r\n")) {
+				if (line.startsWith("#EXTINF")) pending = line;
+				else if (line === "" || line.startsWith("#")) lines.push(line);
+				else {
+					const name = this.renamed.get(line) ?? line;
+					if (await exists(join(this.folder, name))) {
+						if (pending !== undefined) lines.push(pending);
+						lines.push(name);
+					}
+					pending = undefined;
+				}
+			}
+			const repointed = lines.join("\r\n");
+			if (repointed !== text) await writeAtomically(this.folder, path, repointed);
+		} catch (error) {
+			if (codeOf(error) !== "ENOENT") {
+				await writingTo(path, () => fs.rm(path, { force: true }));
+			}
+		}
+	}
+
+	/** Runs `op`, repointing the playlist file left from the last run when it fails. */
+	async repointingOnFailure<T>(op: () => Promise<T>): Promise<T> {
+		try {
+			return await op();
+		} catch (error) {
+			// The first error is the one the playlist reports.
+			await this.repointPlaylistFile().catch(() => undefined);
+			throw error;
 		}
 	}
 
@@ -529,6 +754,7 @@ class PlaylistFolder {
 			.map((line) => `${line}\r\n`)
 			.join("");
 		await writingTo(m3u, () => writeAtomically(this.folder, m3u, text));
+		this.playlistFileWritten = true;
 
 		const targets = new Set(exported.map(({ target }) => target));
 		const kept = [...targets].map((target) => join(this.folder, target));

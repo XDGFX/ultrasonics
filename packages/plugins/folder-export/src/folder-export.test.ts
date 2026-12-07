@@ -6,7 +6,6 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -15,27 +14,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SongDictInput } from "@ultrasonics/plugin-sdk";
 import { RECORD_FILE } from "./folder-record.ts";
-import { exportOutputs, folders, lines, songs, source } from "./test-support.ts";
+import {
+	cleanUp,
+	errno,
+	exportOutputs,
+	folders,
+	inodes,
+	lines,
+	record,
+	songs,
+	source,
+	spies,
+	spyOnCopy,
+} from "./test-support.ts";
 
-const record = (folder: string) => JSON.parse(readFileSync(join(folder, RECORD_FILE), "utf8"));
+afterEach(cleanUp);
 
-const spies: { mockRestore(): void }[] = [];
-afterEach(() => {
-	for (const spy of spies.splice(0)) spy.mockRestore();
-});
-
-/** Spies on `copyFile`, passing every call through unless `failing` says otherwise. */
-function spyOnCopy(failing?: (call: number, from: string) => Promise<void> | undefined) {
-	const original = fs.copyFile;
-	let calls = 0;
-	const spy = spyOn(fs, "copyFile").mockImplementation(async (from, to, mode) => {
-		calls++;
-		await failing?.(calls, String(from));
-		return original(from, to, mode);
-	});
-	spies.push(spy);
-	return spy;
-}
+/** The run's last line, which `export-in-step.test.ts` covers. */
+const holds = expect.stringMatching(/^The export folder holds /);
 
 /** Whether the temporary folder tells `a` from `A`, as Linux does and macOS by default doesn't. */
 const caseSensitive = (() => {
@@ -47,18 +43,6 @@ const caseSensitive = (() => {
 		rmSync(probe, { recursive: true, force: true });
 	}
 })();
-
-const errno = (code: string) => Object.assign(new Error(code), { code });
-
-/** The song files in `folder`, by name, with the inode each has. */
-const inodes = (folder: string): Record<string, number | undefined> =>
-	Object.fromEntries(
-		readdirSync(folder)
-			.filter((name) => /^\d/.test(name))
-			// readdir's order is the filesystem's: sorted on APFS, not on ext4.
-			.sort()
-			.map((name) => [name, statSync(join(folder, name)).ino]),
-	);
 
 describe("writing a playlist", () => {
 	test("copies its files, numbered in order, beside an .m3u of their bare names and a record", async () => {
@@ -127,7 +111,7 @@ describe("writing a playlist", () => {
 				"003 Untitled Jam.ogg": { source: third, ...recorded, size: 5 },
 			},
 		});
-		expect(lines(logs, "info")).toEqual(['"Road trip": 3 songs, 3 copied, 0 removed']);
+		expect(lines(logs, "info")).toEqual(['"Road trip": 3 songs, 3 copied, 0 removed', holds]);
 	});
 });
 
@@ -358,7 +342,7 @@ describe("a second run", () => {
 			join(folder, "Same.m3u"),
 		]);
 		expect(inodes(folder)).toEqual(before);
-		expect(lines(logs, "info")).toEqual(['"Same": 2 songs, 0 copied, 0 removed']);
+		expect(lines(logs, "info")).toEqual(['"Same": 2 songs, 0 copied, 0 removed', holds]);
 	});
 
 	test("renames a reordered playlist's files without copying, when two songs swap places", async () => {
@@ -405,7 +389,7 @@ describe("a second run", () => {
 		expect(copy).toHaveBeenCalledTimes(1);
 		expect(readFileSync(join(exportDir, "Changed", "001 A.mp3"), "utf8")).toBe(bytes);
 		expect(record(join(exportDir, "Changed")).files["001 A.mp3"].mtimeMs).toBe(mtimeMs);
-		expect(lines(logs, "info")).toEqual(['"Changed": 1 song, 1 copied, 0 removed']);
+		expect(lines(logs, "info")).toEqual(['"Changed": 1 song, 1 copied, 0 removed', holds]);
 	});
 
 	test("removes the file of a song that left the playlist, and not a file the user added", async () => {
@@ -426,7 +410,7 @@ describe("a second run", () => {
 			"cover.jpg",
 		]);
 		expect(Object.keys(record(folder).files)).toEqual(["001 A.mp3"]);
-		expect(lines(logs, "info")).toEqual(['"Shrinking": 1 song, 0 copied, 1 removed']);
+		expect(lines(logs, "info")).toEqual(['"Shrinking": 1 song, 0 copied, 1 removed', holds]);
 	});
 
 	test("reuses a file a cut-short run put in place, and removes its temporary files", async () => {

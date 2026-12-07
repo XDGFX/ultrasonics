@@ -26,13 +26,25 @@ and counted as unmatched.
 
 To make a stick, copy the playlist folders onto it.
 
-A second run brings each playlist's folder up to date:
+A second run brings the export up to date with the applet:
 
 - it copies only songs that are new, or whose file changed;
 - it renames the files of songs that moved within the playlist, without copying them again;
-- it removes the files of songs that left the playlist.
+- it removes the files of songs that left the playlist;
+- it removes the folder of a playlist the applet stops sending. If you put files of your own in
+  that folder, they and the folder stay, and the run says so;
+- it renames the folder of a renamed playlist, keeping its files, when the playlist's ID in its
+  service is unchanged.
+
+A playlist skipped in a run keeps its folder as it was. A run that receives no playlists at all
+removes nothing, so a broken input never empties the export.
 
 It never touches a file it didn't put there, so your own files in the same folders are safe.
+
+Before copying anything, the output checks the export folder has room for what the run copies,
+counting what the removals free. If it hasn't, it copies nothing: each playlist that needs a copy
+fails, saying how much space the run needs, and the rest are still brought up to date. The run's
+last line gives how many playlists and songs the export folder holds, and their size.
 
 ## Limits
 
@@ -48,6 +60,6 @@ It never touches a file it didn't put there, so your own files in the same folde
     folder you made or one another applet exports to.
 - Folder and file names are shortened, so they fit a car's display, and characters a USB stick
   can't hold, such as `/`, `:` and `?`, are removed, as are emoji.
-- If the export folder runs out of space while copying a playlist, that playlist fails and its
-  playlist file is left as it was. Later playlists that need a copy fail too.
+- If the export folder still runs out of space while copying a playlist, that playlist fails and its
+  playlist file keeps the songs it had. Later playlists that need a copy fail too.
 - If the export folder is missing, nothing is written and the run fails.
