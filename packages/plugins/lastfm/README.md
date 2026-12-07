@@ -58,13 +58,13 @@ new playlist is named by **playlist name**, where `*` stands for the source play
 it, such as `Gym (similar)`, is left out, so running it twice doesn't make
 `Gym (similar) (similar)`.
 
-If no song in a playlist has an artist, or Last.fm knows none of the songs asked about, the
-playlist makes nothing and the log says why.
+A playlist makes nothing if none of its songs has an artist, or if Last.fm doesn't know any of the
+songs it was asked about. The log tells you which.
 
 Answers are kept for seven days in the plugin's data in the config directory, for up to 5,000
-songs, so running the modifier again over the same playlists costs few requests. For each playlist,
-the log says how many songs were answered from what was kept, and it ends with how many requests
-the run made.
+songs, so running the modifier again over the same playlists costs few requests. The log shows how many songs
+in each playlist came from those kept answers, and finishes with the number of requests the run
+made.
 
 ## Limits
 
@@ -72,8 +72,8 @@ The plugin makes at most one request a second. When Last.fm says its rate limit 
 the plugin waits 10 seconds and tries again, up to three times for a request and two minutes in all
 per run. Past that the run fails.
 
-A run of the modifier makes at most 250 requests across all its playlists. After that, only songs
-whose answers are kept get answered, and the log says how many went unasked. Last.fm's terms allow
+A run of the modifier makes at most 250 requests across all its playlists. Past that, it only
+answers songs it already has kept answers for, and counts the rest in the log. Last.fm's terms allow
 50,000 requests a month. A run a day stays well inside that, but a schedule that runs the modifier
 every hour may not.
 

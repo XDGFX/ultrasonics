@@ -110,5 +110,5 @@ install ran both, the report shows the pattern for each so you can choose.
 An output keeps its library and its append or update choice. v1's legacy Plex output always
 replaced a playlist's tracks, so it's imported as **update**.
 
-The legacy plugin's music folder settings are dropped, because v2 adds tracks through Plex itself,
-and the report says so. v1's fuzzy ratio is dropped as well, since v2 has no match thresholds.
+The legacy plugin's music folder settings aren't carried over, because v2 adds tracks through Plex
+itself. You'll see that noted in the import report. v1's fuzzy ratio is dropped as well, since v2 has no match thresholds.

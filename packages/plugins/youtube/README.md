@@ -135,8 +135,8 @@ Your project may search YouTube 100 times a day, and every video added or remove
 playlist created, costs 50 of its 10,000 daily units. The output searches at most 100 songs a day
 and adds at most 180 videos, leaving the rest of the quota for reading. When the day's searches or
 units run out, the run still succeeds. A playlist shows how many of its songs are in it so far,
-with the songs still to look up or add listed as unmatched. A playlist with none in it yet is
-skipped until a later run, and the log says the quota resets at midnight Pacific time. The next
+with the songs still to look up or add listed as unmatched. A playlist with nothing in it yet is skipped
+until a later run, with a note in the log that the quota resets at midnight Pacific time. The next
 run carries on from what's remembered and what the playlist holds, so an applet that runs once a
 day finishes a long playlist without you doing anything, at about 100 new songs a day.
 

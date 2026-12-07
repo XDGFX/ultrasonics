@@ -129,8 +129,7 @@ spends more than 15 minutes waiting, it fails. Running it again later usually wo
 
 Tidal reads about 20 items per request, so a large playlist takes a while to read.
 
-Tidal may not let an app like yours look tracks up by ISRC. When it refuses, the log says so once,
-and songs are found by search instead. Search takes one or two requests per song, so a large first
+Tidal may not let an app like yours look tracks up by ISRC. If it refuses, songs are found by search instead, with a single note in the log. Search takes one or two requests per song, so a large first
 sync takes longer.
 
 If Tidal refuses a write, only that playlist fails, and the output moves on to the next.

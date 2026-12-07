@@ -26,8 +26,8 @@ no title are skipped too, and the log counts them.
 
 ## Limits
 
-A playlist's public page lists at most 300 songs, so a longer playlist is cut off at 300 and the log
-says so.
+Apple's public page only lists the first 300 songs of a playlist. If yours is longer, ultrasonics
+only gets those 300, and it'll mention that in the log.
 
 The page doesn't give ISRCs either, so an output matches these songs by title, artists, album and
 length alone. Expect more unmatched songs than you'd get from a service that

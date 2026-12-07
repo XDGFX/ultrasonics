@@ -23,7 +23,7 @@ uses a self-signed certificate over `https`, turn off **Verify the TLS certifica
 You sign in with an API key, or with a username and password. For an API key, leave **Username**
 blank and put the key in **API key or password**. It's the safer choice, since ultrasonics then
 never holds your password. In Navidrome, make one from the user menu, under
-**Players & API keys**. If your server doesn't take API keys, the test tells you so. For a password, fill in
+**Players & API keys**. If your server doesn't take API keys, the test will tell you. For a password, fill in
 **Username** too. The password itself is never sent, because each request carries a one-off token
 made from it instead.
 

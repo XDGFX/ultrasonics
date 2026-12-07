@@ -73,8 +73,8 @@ stays registered.
 Choose what to read under **source**:
 
 - **all my playlists**: every playlist you own or collaborate on. **leave out** skips playlists by
-  name, using [the name filter](/plugins/#name-filter), and the log says how many followed
-  playlists were left out.
+  name, using [the name filter](/plugins/#name-filter). The log counts how many
+  followed playlists it left out.
 - **playlists i choose**: only the playlists you paste, in the order you paste them. To get a link
   in Spotify, choose **Share**, then **Copy link to playlist**. A `spotify:playlist:…` URI or a
   bare playlist ID works too. If you list a playlist twice, it's read once.

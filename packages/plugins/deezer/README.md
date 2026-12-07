@@ -33,5 +33,5 @@ it again later usually works.
 
 v1's Deezer plugin used an app that belonged to v1's sign-in service, which has shut down, and
 Deezer has stopped registering new apps. So an applet that used v1's Deezer input or output isn't
-imported, and the import report says why. To keep reading a public Deezer playlist, build a new
+imported (the import report explains why). To keep reading a public Deezer playlist, build a new
 applet with this input and paste the playlist's link.

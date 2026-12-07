@@ -15,7 +15,8 @@ the songs look right, change the output to the one you want.
 ## Limits
 
 A run logs at most 500 song lines across all its playlists, so a long playlist can't push the run's
-errors out of its log. When that happens, the log says how many lines it left out. An empty
+errors out of its log. If it hits
+that limit, it notes how many lines it left out. An empty
 playlist is reported as skipped.
 
 ## Coming from v1

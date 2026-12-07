@@ -18,8 +18,8 @@ that isn't UTF-8 is read as Windows-1252 when it's an `.m3u`. Each song is read 
 file's tags (title, artists, album, length and so on), and if there's no title tag the song is
 named after the file. A path relative to the playlist file is followed from the playlist's folder.
 
-Web addresses and paths to files that aren't there are skipped, and the log says how many of each a
-playlist skipped. If none of a playlist's files were found, the log suggests checking the path
+Web addresses, and paths to files that aren't there, are skipped. The log counts both for each
+playlist. If none of a playlist's files were found, the log suggests checking the path
 mapping below.
 
 ## Output
@@ -74,5 +74,5 @@ where it can't, it's kept as written and listed in the import report for you to 
 v1's two path prefixes become the two music folders, and the import report reminds you that they're
 paths inside v1's container. If v1 had only one of them filled in, neither is imported.
 
-An output that searched subfolders for existing playlists now writes only to the top level of its
-folder, and the report says so.
+If an output used to search subfolders for existing playlists, it now writes only to the top level
+of its folder. The import report points this out.
