@@ -213,7 +213,10 @@ them. 2.0 does not wait for this phase: a service that lands after the release s
 **Status:** opened by Cal on 2026-12-06, alongside Phases 2 and 3. Specs on the
 [Phase 4 specs](https://github.com/XDGFX/ultrasonics/issues/240) map · **Owner mix:** agents draft;
 Cal presses publish. The first beta, `2.0.0-beta.1`, is on the registry (2026-12-07). The docs site is
-live at https://xdgfx.github.io/ultrasonics/ (2026-12-07). v1's last release waits until Cal has tried v2.
+live at https://xdgfx.github.io/ultrasonics/ (2026-12-07). The migration guide was tested against a
+real v1 install on 2026-12-08 ([#286](https://github.com/XDGFX/ultrasonics/issues/286)), going back
+on a local build of v1's last release, since `:1` isn't published yet. v1's last release waits until
+Cal has tried v2.
 
 Multi-arch Docker image, a real docs site (v1's README admits documentation was "incomplete"), a
 v1→v2 migration guide (centred on the automatic v1 importer, ADR-0017, and the services it asks the
@@ -222,8 +225,8 @@ user to reconnect), and a 2.0 announcement to re-engage the 275 stargazers and o
 - **The image** keeps v1's name, `ghcr.io/xdgfx/ultrasonics`, built for amd64 and arm64. Betas are
   published as `beta`; `latest` moves to v2 at 2.0.0 and v1 stays at `:1` (ADR-0033).
 - **The docs site** is VitePress on GitHub Pages, in this repo: `packages/docs-site`, built and
-  link-checked on every pull request since 2026-12-06. It is not live yet: the deploy starts once
-  Cal turns Pages on ([#283](https://github.com/XDGFX/ultrasonics/issues/283)).
+  link-checked on every pull request since 2026-12-06, and deployed from `revival` since 2026-12-07
+  ([#283](https://github.com/XDGFX/ultrasonics/issues/283)).
 - **An update checker** (#14), opt-out, tells a self-hoster when a newer release exists.
 - **v1 is kept** on a `v1` branch with a last release that announces the change. Merging `revival`
   into `master` is Cal's step, not an agent's.
