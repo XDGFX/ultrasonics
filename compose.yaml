@@ -32,7 +32,7 @@ services:
       # Authentik) logs people in. Port 5000 must then be unreachable except through the proxy,
       # which compose.proxy.yaml sets up.
       AUTH_SOURCE: bootstrapped
-      # Set these to the owner of the mounted music and playlist folders; PUID=0 runs as root.
+      # Set to the owner of the mounted music, playlist and export folders; PUID=0 runs as root.
       # PUID: "1000"
       # PGID: "1000"
       # About once a day ultrasonics asks api.github.com for the public list of its own releases,

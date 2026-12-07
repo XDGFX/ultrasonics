@@ -1,7 +1,7 @@
-# An example ultrasonics install behind a login proxy. `docker compose -f compose.proxy.yaml up -d`
-# pulls the image and starts it, or `docker compose up -d` with this file saved as compose.yaml; the
-# UI is then on http://<this machine>:8080, behind the proxy's login. Upgrading is
-# `docker compose pull && docker compose up -d`, each with `-f compose.proxy.yaml` if you used it.
+# An example ultrasonics install behind a login proxy. Saved as compose.yaml, `docker compose up -d`
+# pulls the image and starts it; the UI is then on http://<this machine>:8080, behind the proxy's
+# login. Upgrading is `docker compose pull && docker compose up -d`. Under this file's own name,
+# each command takes `-f compose.proxy.yaml`.
 #
 # In proxy mode ultrasonics believes the login header from any address in TRUSTED_PROXIES, so
 # nothing else may reach its port: it publishes none, and trusts the proxy's one fixed address,
@@ -33,7 +33,7 @@ services:
       AUTH_SOURCE: proxy
       # The proxy's address below, and nothing wider.
       TRUSTED_PROXIES: 172.30.0.2
-      # Set these to the owner of the mounted music and playlist folders; PUID=0 runs as root.
+      # Set to the owner of the mounted music, playlist and export folders; PUID=0 runs as root.
       # PUID: "1000"
       # PGID: "1000"
       # About once a day ultrasonics asks api.github.com for the public list of its own releases,
