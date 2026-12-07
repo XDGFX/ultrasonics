@@ -62,7 +62,7 @@ services:
       - PGID=${PGID}
 ```
 
-Change it to this, keeping your own paths and port:
+Change it to this, keeping your own paths, port, container name and any lines of your own, such as other volumes:
 
 ```yaml
 services:
@@ -94,7 +94,7 @@ What changed:
 - **`mem_limit`** is new: see [the memory limit](/install#the-memory-limit).
 - **`version:`** is no longer used by Compose. You can delete that line.
 
-If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container. Version 2 needs to be able to read them, and write to the ones an output writes to, so set `PUID` and `PGID` to their owner. To find it:
+If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container. Version 2 needs to be able to read them, and write to the ones an output writes to, so set `PUID` and `PGID` to their owner. To find it, run this for each folder you mount:
 
 ```sh
 ls -nd /path/to/music
@@ -107,7 +107,7 @@ The third and fourth columns are its user and group, such as `1000 1000`, or on 
       - PGID=20
 ```
 
-Or set both to `0` to run as root, as version 1 did. If you mount no folders, leave them at `1000`.
+If your folders have different owners, or you'd rather run as root as version 1 did, set both to `0`. If you mount no folders, leave them at `1000`.
 
 If your version 1 compose file sets `TZ`, keep it: imported schedules keep to that time zone. Without it they use UTC, as version 1 did.
 
@@ -128,7 +128,9 @@ AUTH_SOURCE
   AUTH_SOURCE is not set. …
 ```
 
-At this point nothing has been imported, and `ultrasonics.db` hasn't been changed. Add the two lines and start it again.
+The log also suggests a key for `ENCRYPTION_KEY`. You don't need it: `auto` makes one for you.
+
+At this point nothing has been imported, and `ultrasonics.db` hasn't been changed. Make the rest of the changes above and start it again.
 
 ## 3. start it and find the import
 
@@ -158,14 +160,14 @@ The report has a section for each kind of thing to do. Only the sections that ap
 - **API keys to supply**: the same, for Last.fm. [Last.fm's page](/plugins/lastfm#connecting) says how to get a key.
 - **Webhooks dropped**: open each applet listed, choose **+ webhook** in the **when:** column, and give the new address to whatever called the old one. See [webhooks](/schedules-and-webhooks#webhooks).
 - **Schedules**: how many time triggers became schedules, and any whose interval changed, such as every 1.5 hours becoming every 2 hours. Version 2 runs whole hours, days or weeks.
-- **Filters that need a manual edit**: open each applet listed and rewrite the filter as a [name filter](/plugins/#name-filter). Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`.
+- **Filters that need a manual edit**: open each applet listed and rewrite the filter as a [name filter](/plugins/#name-filter). Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`. In version 1, a `?` made the character before it optional, so `^Road ?trip$` becomes `Road trip, Roadtrip`.
 - **Plugin settings**: settings that came across with a note, such as a folder path to check.
-- **Settings that failed their plugin's checks**: open the applet, and fix the setting its form flags.
+- **Settings that failed their plugin's checks**: open the applet, and fix the setting the report names.
 - **Skipped applets**: each one's reason and version 1 settings. Build a new applet if you still want it. [What was dropped from v1](/v1/dropped) says what to use instead.
 
-Each imported applet may also have notes under **Imported applets**, such as a Spotify input that needs playlist links.
+Each imported applet may also have notes under **Imported applets**, such as a Spotify input that needs playlist links. Spotify's own playlists, such as Discover Weekly, can't be read: see [Spotify's development mode](/plugins/spotify#development-mode).
 
-Plex isn't in the report, because its connection came across. **settings** shows it with **✓**. Its form doesn't show the saved server address or token, so leave it as it is.
+Plex isn't under **Services to reconnect**, because its connection came across. **settings** shows it with **✓**. Its form doesn't show the saved server address or token, so leave it as it is.
 
 ## 5. check each applet, then enable it
 

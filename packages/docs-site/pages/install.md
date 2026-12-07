@@ -95,7 +95,7 @@ To mount a folder:
 
    The third and fourth columns are its user and group, such as `1000 1000`. On a Mac, they're your own user and group, such as `501 20`. Use them the same way.
 
-2. Under `volumes:` in `compose.yaml`, remove the `#` from each line you need, and change the path on the left to the folder's full path on your machine, starting with `/`. For example:
+2. Under `volumes:` in `compose.yaml`, remove the `#` and the space after it from each line you need, so it lines up with `- ./config:/config`, and change the path on the left to the folder's full path on your machine, starting with `/`. For example:
 
    ```yaml
        volumes:
@@ -103,7 +103,7 @@ To mount a folder:
          - /path/to/music:/music
    ```
 
-3. If the user and group aren't `1000 1000`, remove the `#` from the `PUID` and `PGID` lines under `environment:`, and set them to the two numbers:
+3. If the user and group aren't `1000 1000`, remove the `#` and the space after it from the `PUID` and `PGID` lines under `environment:`, and set them to the two numbers:
 
    ```yaml
          PUID: "1001"
