@@ -71,6 +71,11 @@ run adds it; a warning says which). A failure of one playlist belongs here; only
 an error (ADR-0020).
 _Avoid_: "not found" for unmatched songs.
 
+**Webhook output** — An output (`webhook-output`) that sends each run's playlists, signed, to an
+address the user gives (ADR-0042). It is not a trigger, and not the applet's **webhook**, which
+starts a run: this one sends what a run produced.
+_Avoid_: "outgoing webhook", "callback".
+
 **Rejection** — A song or playlist the runner drops because what a plugin returned breaks the song
 dict's shape. It is always the plugin's fault, and it is recorded on the run (ADR-0021). Distinct
 from a **skip**, which a plugin chooses.

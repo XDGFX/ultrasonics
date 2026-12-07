@@ -56,6 +56,10 @@ export const officialPlugins = {
 		path: import.meta.resolve("@ultrasonics/plugin-tidal"),
 		load: () => import("@ultrasonics/plugin-tidal"),
 	},
+	"webhook-output": {
+		path: import.meta.resolve("@ultrasonics/plugin-webhook-output"),
+		load: () => import("@ultrasonics/plugin-webhook-output"),
+	},
 	youtube: {
 		path: import.meta.resolve("@ultrasonics/plugin-youtube"),
 		load: () => import("@ultrasonics/plugin-youtube"),

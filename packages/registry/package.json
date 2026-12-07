@@ -20,6 +20,7 @@
 		"@ultrasonics/plugin-spotify": "workspace:*",
 		"@ultrasonics/plugin-subsonic": "workspace:*",
 		"@ultrasonics/plugin-tidal": "workspace:*",
+		"@ultrasonics/plugin-webhook-output": "workspace:*",
 		"@ultrasonics/plugin-youtube": "workspace:*",
 		"@ultrasonics/plugin-sdk": "workspace:*"
 	}
