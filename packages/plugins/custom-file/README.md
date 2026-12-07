@@ -1,11 +1,11 @@
 # Custom file
 
-Writes each playlist to a text file, one line per song, in a pattern you choose: a plain track
-list, a CSV for a spreadsheet, or a list of Spotify IDs for another tool.
+This plugin writes each playlist to a text file, one line per song, in a pattern you choose. That
+might be a plain track list, a CSV for a spreadsheet, or a list of Spotify IDs for another tool.
 
 ## Output
 
-**The folder** is a path inside the container, and must already exist. Mount a folder of your own
+**The folder** is a path inside the container, and it must already exist. Mount a folder of your own
 into the container and give its container path, as [the install page](/install) shows for
 `/playlists`.
 
@@ -18,7 +18,7 @@ into the container and give its container path, as [the install page](/install) 
   `/` or `\`, so a mistyped setting can't overwrite anything else in the folder.
 - Two playlists whose names differ only in case go into one file.
 
-**The line pattern** gives each song one line. It can use these placeholders:
+**The line pattern** gives each song one line, and it can use these placeholders:
 
 | placeholder | becomes |
 |---|---|
@@ -34,20 +34,20 @@ into the container and give its container path, as [the install page](/install) 
 Write `{{` or `}}` for a literal brace. A song that lacks a field the pattern uses is left out of
 the file and counted as unmatched, so `{isrc}` writes only the songs that have one.
 
-**Existing files** are either overwritten, the default, or appended to. Overwriting replaces a
-file whole on every run, and an interrupted write leaves the old file as it was. Appending adds the
-new lines at the end without checking which songs the file already holds, so a song already in it
-is written again.
+**Existing files** are either overwritten (the default) or appended to. Overwriting replaces a file
+whole on every run, and if a write is interrupted, the old file is left as it was. Appending adds
+the new lines at the end without checking which songs the file already holds, so a song that's
+already in it gets written again.
 
 ## Limits
 
-- An empty playlist is skipped, and so is one where no song has every field the pattern uses.
-- A playlist whose name is nothing but characters a file name can't hold is skipped.
-- If the folder is missing, nothing is written and the run fails.
+An empty playlist is skipped, and so is one where no song has every field the pattern uses, or one
+whose name is nothing but characters a file name can't hold. If the folder is missing, nothing is
+written and the run fails.
 
 ## Coming from v1
 
 An applet that used v1's `custom file` output is imported with its folder, file name, pattern and
-existing-files choice. v1 named the file with its playlist name setting, which becomes the file
+existing-files choice. v1 named the file with its playlist name setting, and that becomes the file
 name here. A value v2 refuses, such as a file name that doesn't end in one of the extensions above,
 is kept as you wrote it and flagged in the import report, so you can fix it in the form.

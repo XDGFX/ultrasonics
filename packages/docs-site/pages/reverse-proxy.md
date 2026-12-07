@@ -1,20 +1,20 @@
 # behind a reverse proxy
 
-ultrasonics has no login screen. If you want one, put a reverse proxy that logs people in, such as Authelia, Authentik or Caddy, in front of it, and tell ultrasonics to believe that proxy. This page shows how, and the one rule that keeps it safe.
+ultrasonics has no login screen. If you want one, put a reverse proxy that logs people in, such as Authelia, Authentik or Caddy, in front of it, and tell ultrasonics to believe that proxy. This page shows you how, along with the one rule that keeps it safe.
 
 ## the settings
 
 Three environment settings make ultrasonics believe a proxy:
 
-- **`AUTH_SOURCE=proxy`**: a request gets in only when the proxy says someone logged in.
-- **`TRUSTED_PROXIES`**: the address your proxy connects to ultrasonics from. ultrasonics believes the login header only from this address. Without it, `AUTH_SOURCE=proxy` refuses to start:
+- `AUTH_SOURCE=proxy` lets a request in only when the proxy says someone logged in.
+- `TRUSTED_PROXIES` is the address your proxy connects to ultrasonics from, and the only address ultrasonics believes the login header from. Without it, `AUTH_SOURCE=proxy` refuses to start:
 
   ```
   TRUSTED_PROXIES
     AUTH_SOURCE=proxy needs TRUSTED_PROXIES: your reverse proxy's own address, such as 172.30.0.2 in compose.proxy.yaml. Name that one address, not its subnet, and publish no port of ultrasonics' own: anything else that can reach the port from a trusted address is let in as the owner.
   ```
 
-- **`PROXY_USER_HEADER`**: the header your proxy puts the logged-in user's name in. It defaults to `Remote-User`, which Authelia and Authentik send, so you only set it for a proxy that uses another header.
+- `PROXY_USER_HEADER` is the header your proxy puts the logged-in user's name in. It defaults to `Remote-User`, which Authelia and Authentik send, so you only need to set it for a proxy that uses a different header.
 
 ## the one rule: one address, no published port
 
@@ -40,15 +40,15 @@ The `401` says:
 {"message":"Sign in through the reverse proxy in front of ultrasonics; this request did not come through it"}
 ```
 
-Nothing falls back to letting a request in without the proxy. A proxy set up wrongly locks everyone out, rather than letting everyone in. In a browser, the page then stays blank.
+Nothing falls back to letting a request in without the proxy. If your proxy is set up wrongly, it locks everyone out, and it never lets everyone in. In a browser, the page then stays blank.
 
-`X-Forwarded-Proto` and `X-Forwarded-Host` are read only from a trusted proxy, so the webhook addresses and Spotify redirect URI that ultrasonics shows use the address you opened it at through the proxy.
+ultrasonics reads `X-Forwarded-Proto` and `X-Forwarded-Host` only from a trusted proxy, so the webhook addresses and Spotify redirect URI it shows use the address you opened it at through the proxy.
 
-The [webhook](/schedules-and-webhooks#behind-a-reverse-proxy) is the one exception: it needs no login, because its token is its credential.
+The one exception is the [webhook](/schedules-and-webhooks#behind-a-reverse-proxy), which needs no login because its token is its credential.
 
 ## one install, one account
 
-The proxy decides who may come in. ultrasonics only learns that somebody did: whatever name the header carries, the request uses the install's one account. ultrasonics writes the name to its log with each request, such as `proxy user "me": GET /api/applets`, and never stores it.
+The proxy decides who may come in, and all ultrasonics learns is that somebody did. Whatever name the header carries, the request uses the install's one account. ultrasonics writes the name to its log with each request, such as `proxy user "me": GET /api/applets`, and never stores it.
 
 So everyone your proxy lets in shares the same applets and connections. If two people need their own, run two installs, each with its own config directory.
 
@@ -56,13 +56,13 @@ Switching an install from `bootstrapped` to `proxy`, or back, keeps your applets
 
 ## https
 
-ultrasonics serves plain HTTP. HTTPS is your proxy's job: give it a domain name and a certificate, and it serves HTTPS to the browser while it talks to ultrasonics over the Docker network.
+ultrasonics serves plain HTTP, and HTTPS is your proxy's job. Give it a domain name and a certificate, and it serves HTTPS to the browser while it talks to ultrasonics over the Docker network.
 
-HTTPS also makes connecting Spotify simpler. Spotify only sends you back to an HTTPS address or to the machine you're on, so over HTTPS the wizard needs no pasting: see [the redirect URI](/plugins/spotify#the-redirect-uri).
+HTTPS also makes connecting Spotify simpler. Spotify only sends you back to an HTTPS address or to the machine you're on, so over HTTPS the wizard needs no pasting (see [the redirect URI](/plugins/spotify#the-redirect-uri)).
 
 ## a worked example: compose.proxy.yaml
 
-`compose.proxy.yaml`, beside `compose.yaml` in the repository, runs ultrasonics behind Caddy with a basic-auth login. Caddy stands in for your own proxy; the parts that matter for ultrasonics are its `environment:`, its fixed address on the `proxied` network, and that it has no `ports:`.
+`compose.proxy.yaml`, beside `compose.yaml` in the repository, runs ultrasonics behind Caddy with a basic-auth login. Caddy stands in for your own proxy here. The parts that matter for ultrasonics are its `environment:`, its fixed address on the `proxied` network, and the fact it has no `ports:`.
 
 <<< @/../../../compose.proxy.yaml
 
@@ -91,10 +91,10 @@ To try it:
 
 4. Open `http://<your machine>:8080`. Your browser asks for the user name and password, and then shows ultrasonics.
 
-As it is, Caddy serves plain HTTP on port 8080, so the password crosses your network unencrypted. Replace `:80` in the Caddyfile with your domain name and Caddy serves HTTPS instead; Caddy's own documentation says what it needs to get a certificate.
+As it is, Caddy serves plain HTTP on port 8080, so the password crosses your network unencrypted. Replace `:80` in the Caddyfile with your domain name and Caddy serves HTTPS instead. Caddy's own documentation says what it needs to get a certificate.
 
 To use your own proxy instead, keep the `ultrasonics` service as it is, put your proxy on the `proxied` network at `172.30.0.2`, and have it send the logged-in user's name in `Remote-User`. Make sure it replaces any `Remote-User` a browser sends, as Caddy's `header_up` does here.
 
 ## a subpath isn't supported
 
-ultrasonics has to be served from the root of an address, such as `https://ultrasonics.example.com/` or `http://192.168.1.50:8080/`. A subpath such as `https://example.com/ultrasonics/` doesn't work. Give it its own host name or port.
+ultrasonics has to be served from the root of an address, such as `https://ultrasonics.example.com/` or `http://192.168.1.50:8080/`. A subpath such as `https://example.com/ultrasonics/` doesn't work, so give it its own host name or port.

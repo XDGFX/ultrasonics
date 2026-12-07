@@ -10,9 +10,9 @@ ultrasonics writes its log to the container's output. With the example compose f
 docker compose logs ultrasonics
 ```
 
-Add `-f` to follow it as it goes. Set `LOG_LEVEL: debug` in the compose file's `environment:` for more detail; any other value, or none, leaves it as it is.
+Add `-f` to follow it as it goes. For more detail, set `LOG_LEVEL: debug` in the compose file's `environment:`. Any other value, or none, leaves it as it is.
 
-Each run also keeps its own log, at the foot of the run's page: see [the log](/applets#the-log).
+Each run also keeps its own log, at the foot of the run's page (see [the log](/applets#the-log)).
 
 ## the container exits, naming a setting
 
@@ -22,7 +22,7 @@ The container stops straight away, and its log says:
 ultrasonics cannot start until these are fixed:
 ```
 
-followed by each setting it couldn't accept and what to do about it. ultrasonics lists every problem at once, so one restart after fixing them is enough. On a first install it is usually these two:
+followed by each setting it couldn't accept and what to do about it. ultrasonics lists every problem at once, so one restart after fixing them is enough. On a first install it's usually these two:
 
 ```
 ENCRYPTION_KEY
@@ -36,11 +36,11 @@ AUTH_SOURCE
   proxy         a reverse proxy in front (Authelia, Authentik) logs people in; set TRUSTED_PROXIES too.
 ```
 
-Both are in the example compose file: see [install with docker compose](/install). Others you may see:
+Both are in the example compose file (see [install with docker compose](/install)). You may also see these:
 
-- **`TRUSTED_PROXIES`**, with `AUTH_SOURCE=proxy`: see [behind a reverse proxy](/reverse-proxy#the-settings).
-- **`UPDATE_CHECK must be on or off, not "false"`**: `UPDATE_CHECK` takes only `on` or `off`, and leaving it out is `on`.
-- **`PORT must be a port number, not "…"`**: `PORT` is a whole number up to 65535.
+- `TRUSTED_PROXIES`, with `AUTH_SOURCE=proxy`, is covered in [behind a reverse proxy](/reverse-proxy#the-settings).
+- `UPDATE_CHECK must be on or off, not "false"` means `UPDATE_CHECK` only takes `on` or `off`, and leaving it out is `on`.
+- `PORT must be a port number, not "…"` means `PORT` is a whole number up to 65535.
 
 If instead the log's only line is:
 
@@ -73,7 +73,7 @@ DATA_DIR
   /config/ultrasonics-v2.db is a v1 ultrasonics database, so v2 will not migrate it. …
 ```
 
-Version 1's database has been copied or renamed to `ultrasonics-v2.db`, the name version 2 keeps its own database under. Version 2 never changes version 1's database. Name it `ultrasonics.db` again, in the same directory, and start the container: version 2 creates `ultrasonics-v2.db` beside it and imports from it. See [upgrading from v1](/v1/upgrading).
+Version 1's database has been copied or renamed to `ultrasonics-v2.db`, the name version 2 keeps its own database under. Version 2 never changes version 1's database. Name it `ultrasonics.db` again, in the same directory, and start the container. Version 2 then creates `ultrasonics-v2.db` beside it and imports from it. See [upgrading from v1](/v1/upgrading).
 
 ## a 401 behind a proxy
 
@@ -85,9 +85,9 @@ With `AUTH_SOURCE=proxy`, the page is blank, and a request to ultrasonics answer
 
 Either the request didn't come from an address in `TRUSTED_PROXIES`, or it came without the login header. Check that:
 
-- `TRUSTED_PROXIES` is the address your proxy connects to ultrasonics from, on the Docker network between them;
-- your proxy sends the logged-in user's name in the header `PROXY_USER_HEADER` names, `Remote-User` unless you set it;
-- you opened ultrasonics through the proxy, not on a port of its own.
+- `TRUSTED_PROXIES` is the address your proxy connects to ultrasonics from, on the Docker network between them
+- your proxy sends the logged-in user's name in the header `PROXY_USER_HEADER` names, which is `Remote-User` unless you set it
+- you opened ultrasonics through the proxy, and not on a port of its own
 
 See [who gets in](/reverse-proxy#who-gets-in).
 
@@ -101,9 +101,9 @@ A request reached ultrasonics from a public address while `AUTH_SOURCE` is `boot
 
 ## a run was interrupted
 
-A run shows **interrupted**, and the applets list shows **↯**. ultrasonics stopped during the run: the container was stopped, updated or restarted.
+A run shows **interrupted**, and the applets list shows **↯**. It means ultrasonics stopped during the run, because the container was stopped, updated or restarted.
 
-When the container is stopped, ultrasonics waits a few seconds for running runs, then logs `Interrupting 1 run(s) still going at shutdown`. When it is killed without that chance, as at its memory limit, the next start logs:
+When the container is stopped, ultrasonics waits a few seconds for running runs, then logs `Interrupting 1 run(s) still going at shutdown`. If it's killed without that chance, as happens at its memory limit, the next start logs:
 
 ```
 Marked 1 run left running by the last process as interrupted
@@ -117,9 +117,9 @@ An interrupted run isn't run again by itself. Run it again with **▶ run again*
 
 A run's stage fails with `reconnect:` and a message, and has a button such as **reconnect spotify**. Under **settings**, the service shows **✗** with the service's reason, and **reconnect** beside it.
 
-The service stopped accepting ultrasonics' connection: you removed its access from your account, a token expired or was revoked, or a new version of the plugin needs a permission the connection didn't give. Choose **reconnect** and go through the service's wizard again. Your applets keep their settings. For Spotify, see [when it asks you to reconnect](/plugins/spotify#when-it-asks-you-to-reconnect).
+The service has stopped accepting ultrasonics' connection. Either you removed its access from your account, a token expired or was revoked, or a new version of the plugin needs a permission the connection didn't give. Choose **reconnect** and go through the service's wizard again. Your applets keep their settings. For Spotify, see [when it asks you to reconnect](/plugins/spotify#when-it-asks-you-to-reconnect).
 
-A stage that fails with `not-connected:` means the service was never connected: connect it from **settings**.
+If a stage fails with `not-connected:` instead, the service was never connected. Connect it from **settings**.
 
 ## spotify answers 403
 
@@ -133,24 +133,24 @@ The Spotify account you approved with isn't on your app's list of users, so ultr
 
 Spotify connected earlier, but a run's Spotify stage fails with `Spotify answered GET /me with HTTP 403`, or the run's log says a playlist was skipped because `Spotify answered HTTP 403`.
 
-The first means the account was taken off the app's user list after it connected: add it back. The second means you can't read that playlist: Spotify only lets your app read playlists you own or collaborate on. See [development mode](/plugins/spotify#development-mode).
+The first means the account was taken off the app's user list after it connected, so add it back. The second means you can't read that playlist, because Spotify only lets your app read playlists you own or collaborate on. See [development mode](/plugins/spotify#development-mode).
 
 ## songs are unmatched
 
 A written playlist's row lists songs under **unmatched**, and **matched** says fewer than all, such as `118 of 120`.
 
-The output couldn't find those songs on its service, or the service refused them. The rest of the playlist was written, and the run still counts as succeeded. Why a song ends up unmatched depends on the output: see its plugin page, such as [Spotify's output](/plugins/spotify#output) or [Plex's output](/plugins/plex#output), and [unmatched songs](/applets#unmatched-songs).
+The output couldn't find those songs on its service, or the service refused them. The rest of the playlist was written, and the run still counts as succeeded. Why a song ends up unmatched depends on the output, and its plugin page explains it ([Spotify's output](/plugins/spotify#output) or [Plex's output](/plugins/plex#output), for example). [Unmatched songs](/applets#unmatched-songs) has more.
 
 ## an applet didn't run on schedule
 
 Check, in this order:
 
-- **Is it enabled?** Open it, and check that **enabled** is on and saved. The applets list shows a **next** time even for a disabled applet, but it won't run then.
-- **When is it next due?** The applets list shows **next**. A schedule takes your browser's time zone when you set it, so a browser in another zone shifts its time.
-- **Was it disabled when it was due?** A time that passes while the applet is disabled passes without a run, and enabling it again doesn't catch up.
-- **Was ultrasonics stopped?** A run missed while ultrasonics was down runs once when it starts again, not once for each one missed.
-- **Was it already running?** It then shows **queued**, and runs when the current run ends.
-- **Did it run, and fail?** The glyph beside the applet opens its last run.
+1. Is it enabled? Open it, and check that **enabled** is on and saved. The applets list shows a **next** time even for a disabled applet, but it won't run then.
+2. When is it next due? The applets list shows this under **next**. A schedule takes your browser's time zone when you set it, so a browser in another zone shifts its time.
+3. Was it disabled when it was due? A time that passes while the applet is disabled passes without a run, and enabling it again doesn't catch up.
+4. Was ultrasonics stopped? A run missed while ultrasonics was down runs once when it starts again, however many were missed.
+5. Was it already running? If so, it shows **queued**, and runs when the current run ends.
+6. Did it run, and fail? The glyph beside the applet opens its last run.
 
 A run starts up to a minute after its time. See [schedules](/schedules-and-webhooks#schedules).
 
