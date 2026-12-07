@@ -47,7 +47,7 @@ What you type is encrypted with your `ENCRYPTION_KEY` before it's stored. Passwo
 ## your first applet
 
 1. On **welcome**, choose **new applet** (or, once you have applets, **new applet** on the applets list).
-2. Give it a name in the **name:** box at the top.
+2. Replace `new applet` in the **name:** box at the top with a name of your own.
 3. In the **inputs:** column, choose **+ input** and pick a plugin from the panel on the right. Fill in its settings there.
 4. In the **outputs:** column, choose **+ output** and do the same.
 5. Choose **save**. The sentence above the columns now reads something like `manual only: take local-playlists, and put it in plex`.

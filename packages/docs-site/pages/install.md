@@ -13,11 +13,15 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
    cd ultrasonics
    ```
 
-2. Save this file in it as `compose.yaml`:
+2. Make a file called `compose.yaml` in it with a text editor, such as `nano compose.yaml`, and paste in this:
 
    <<< @/../../../compose.yaml
 
-3. Start it:
+   If port 5000 is already in use on your machine, change the number on the left of `"5000:5000"` under `ports:`. For port 8080, write `"8080:5000"`, and open port 8080 below instead of 5000.
+
+3. If you want the local plugins to read or write files on your machine, mount those folders now: see [your music and playlist folders](#your-music-and-playlist-folders). You can also do it later.
+
+4. Start it:
 
    ```sh
    docker compose up -d
@@ -25,7 +29,7 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
 
    Compose pulls the image, makes a `config` directory beside `compose.yaml`, and starts ultrasonics.
 
-4. Open `http://<your machine>:5000` in a browser. [First run](/first-run) picks up from there.
+5. Open `http://<your machine>:5000` in a browser. [First run](/first-run) picks up from there.
 
 If the page doesn't open, read the log:
 
@@ -33,9 +37,9 @@ If the page doesn't open, read the log:
 docker compose logs ultrasonics
 ```
 
-If the container stopped, the log says which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting).
+If the container stopped, the log says which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting). The log's `listening on http://localhost:5000/` is the address inside the container, so use your machine's address and port as above.
 
-To use a port other than 5000, change the number on the left of `"5000:5000"` under `ports:`. For port 8080, write `"8080:5000"`, then run `docker compose up -d` again.
+Whenever you change `compose.yaml`, run `docker compose up -d` again for the change to take effect.
 
 ## the two settings it needs
 
@@ -78,31 +82,35 @@ The local plugins can only see folders you mount into the container:
 - [local music database](/plugins/local-music-database) reads your music files;
 - [custom file](/plugins/custom-file) and [folder export](/plugins/folder-export) write into a folder.
 
+ultrasonics runs as the user `PUID` and the group `PGID`, both `1000` unless you set them. That user needs to be able to read the folders, and write to the ones a plugin writes to.
+
 To mount a folder:
 
-1. Under `volumes:` in `compose.yaml`, remove the `#` from the line you need, and change the path on the left to the folder on your machine. For example:
+1. Find who owns it, giving its full path:
+
+   ```sh
+   ls -nd /path/to/music
+   ```
+
+   The third and fourth columns are its user and group, such as `1000 1000`.
+
+2. Under `volumes:` in `compose.yaml`, remove the `#` from the line you need, and change the path on the left to the folder's full path on your machine. For example:
 
    ```yaml
        volumes:
          - ./config:/config
-         - /home/me/Music:/music
+         - /path/to/music:/music
    ```
 
-2. Run `docker compose up -d`.
-3. In the plugin's settings, use the path on the right, such as `/music`.
+3. If the user and group aren't `1000 1000`, remove the `#` from the `PUID` and `PGID` lines under `environment:`, and set them to the two numbers:
 
-ultrasonics runs as the user `PUID` and the group `PGID`, both `1000` unless you set them. That user needs to be able to read the folders, and write to the ones a plugin writes to. To find a folder's owner:
+   ```yaml
+         PUID: "1001"
+         PGID: "1001"
+   ```
 
-```sh
-ls -nd /home/me/Music
-```
-
-The third and fourth columns are its user and group. If they aren't `1000`, set `PUID` and `PGID` to them, by removing the `#` from the two lines under `environment:`:
-
-```yaml
-      PUID: "1001"
-      PGID: "1001"
-```
+4. Run `docker compose up -d`.
+5. In the plugin's settings, use the path on the right, such as `/music`.
 
 `PUID: "0"` runs ultrasonics as root, which can read and write anything you mount. ultrasonics makes `config` belong to `PUID` and `PGID` each time it starts, so you don't need to change that yourself.
 
