@@ -4,7 +4,7 @@ This page picks up once the container is running (see [install with docker compo
 
 ## what opens
 
-Open `http://<your machine>:5000` in a browser. Until you've saved an applet, ultrasonics opens on **welcome**:
+Open `http://<your machine>:5000` in a browser, or the port you chose. Until you've saved an applet, ultrasonics opens on **welcome**:
 
 > welcome. this ultrasonics is yours — nothing to log in to.
 

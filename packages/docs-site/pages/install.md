@@ -19,7 +19,7 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
 
    If port 5000 is already in use on your machine, change the number on the left of `"5000:5000"` under `ports:`. For port 8080, write `"8080:5000"`, and open port 8080 below instead of 5000.
 
-3. If you want the local plugins to read or write files on your machine, mount those folders now: see [your music and playlist folders](#your-music-and-playlist-folders). You can also do it later.
+3. If you want the local plugins to read or write files on your machine, mount those folders now, with steps 1 to 3 of [your music and playlist folders](#your-music-and-playlist-folders). You can also do it later.
 
 4. Start it:
 
@@ -29,7 +29,7 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
 
    Compose pulls the image, makes a `config` directory beside `compose.yaml`, and starts ultrasonics.
 
-5. Open `http://<your machine>:5000` in a browser. [First run](/first-run) picks up from there.
+5. Open `http://<your machine>:5000` in a browser, using the port you chose. `<your machine>` is the name or IP address of the machine running Docker, or `localhost` on that machine itself. [First run](/first-run) picks up from there.
 
 If the page doesn't open, read the log:
 
@@ -37,7 +37,8 @@ If the page doesn't open, read the log:
 docker compose logs ultrasonics
 ```
 
-If the container stopped, the log says which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting). The log's `listening on http://localhost:5000/` is the address inside the container, so use your machine's address and port as above.
+- **`ultrasonics is listening on http://localhost:5000/`** means it started. That's the address inside the container: open your machine's address and port, as in step 5.
+- **`ultrasonics cannot start until these are fixed:`** means the container stopped. The lines after it say which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting).
 
 Whenever you change `compose.yaml`, run `docker compose up -d` again for the change to take effect.
 
@@ -92,9 +93,9 @@ To mount a folder:
    ls -nd /path/to/music
    ```
 
-   The third and fourth columns are its user and group, such as `1000 1000`.
+   The third and fourth columns are its user and group, such as `1000 1000`. On a Mac, they're your own user and group, such as `501 20`. Use them the same way.
 
-2. Under `volumes:` in `compose.yaml`, remove the `#` from the line you need, and change the path on the left to the folder's full path on your machine. For example:
+2. Under `volumes:` in `compose.yaml`, remove the `#` from each line you need, and change the path on the left to the folder's full path on your machine. For example:
 
    ```yaml
        volumes:
