@@ -137,7 +137,7 @@ To go back to the version you had:
 
 ## every setting
 
-Set these under `environment:` in `compose.yaml`, then run `docker compose up -d`. A setting left blank counts as not set.
+Set these under `environment:` in `compose.yaml`, then run `docker compose up -d`. Leave out any you don't need.
 
 | setting | what it does | when not set |
 |---|---|---|
@@ -148,7 +148,7 @@ Set these under `environment:` in `compose.yaml`, then run `docker compose up -d
 | `PUID` | The user ultrasonics runs as. See [your music and playlist folders](#your-music-and-playlist-folders). | `1000` |
 | `PGID` | The group ultrasonics runs as. | `1000` |
 | `UPDATE_CHECK` | `off` stops ultrasonics asking GitHub, about once a day, whether a newer version is out. | `on` |
-| `LOG_LEVEL` | `debug` writes more detail to the log. | less detail |
+| `LOG_LEVEL` | `debug` writes more detail to the log. | the usual detail |
 | `TZ` | The time zone schedules imported from version 1 keep to, such as `Europe/London`. Schedules you add take your browser's time zone. | `UTC` |
 | `V1_DATABASE` | Where version 1's database is, to import it. See [upgrading from v1](/v1/upgrading#a-v1-install-outside-docker). | `/config/ultrasonics.db` |
 | `DATA_DIR` | Where ultrasonics keeps its data inside the container. Leave it as it is. | `/config` |

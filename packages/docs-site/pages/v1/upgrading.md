@@ -11,7 +11,7 @@ Every applet is imported under its version 1 name, **disabled**, so nothing runs
 | in version 1 | in version 2 |
 |---|---|
 | your applets | imported under the same names, disabled |
-| a time trigger | a schedule with the same interval, in the time zone `TZ` names, or UTC |
+| a time trigger | a schedule with the same interval, rounded to whole hours, days or weeks, in the time zone `TZ` names, or UTC |
 | a webhook trigger | dropped: add a new webhook to the applet |
 | Plex, either plugin | connected, with nothing to retype. [More](/plugins/plex#coming-from-v1) |
 | Spotify | listed to reconnect, with an app you register yourself. [More](/plugins/spotify#coming-from-v1) |
@@ -109,7 +109,7 @@ The third and fourth columns are its user and group, such as `1000 1000`, or on 
 
 If your folders have different owners, or you'd rather run as root as version 1 did, set both to `0`. If you mount no folders, leave them at `1000`.
 
-You don't need to change the config directory's owner. Version 2 makes it belong to `PUID` and `PGID` each time it starts. That changes only who owns the files, not what's in them, and version 1 can still read them if you go back.
+You don't need to change the config directory's owner: version 2 makes it belong to `PUID` and `PGID` each time it starts. This changes only who owns the files, not what's in them. Version 1 can still read them if you go back.
 
 If your version 1 compose file sets `TZ`, keep it: imported schedules keep to that time zone. Without it they use UTC, as version 1 did.
 
@@ -118,19 +118,27 @@ If your version 1 compose file sets `TZ`, keep it: imported schedules keep to th
 If you change `image:` and nothing else, the container stops straight away, restarts, and stops again. Its log says:
 
 ```
+ultrasonics 2.0.0-beta.1
 This looks like an upgrade from ultrasonics 1. Version 2 needs two settings that version 1 did not
 have, ENCRYPTION_KEY and AUTH_SOURCE, and starts once everything listed below is fixed. Nothing has
 been imported, and the version 1 database has not been changed. The steps are at:
   https://xdgfx.github.io/ultrasonics/v1/upgrading
 To stay on version 1, use the image tag :1 instead.
+
 ultrasonics cannot start until these are fixed:
+
 ENCRYPTION_KEY
-  ENCRYPTION_KEY is not set. …
+  ENCRYPTION_KEY is not set. It encrypts your service credentials at rest. Set it to this freshly generated key:
+  ENCRYPTION_KEY=…
+or to "auto" to keep a key file beside the database, which a backup of the data directory then carries with it.
+
 AUTH_SOURCE
-  AUTH_SOURCE is not set. …
+  AUTH_SOURCE is not set. Set AUTH_SOURCE to one of:
+  bootstrapped  no login: whoever reaches the app is its owner. For a trusted network.
+  proxy         a reverse proxy in front (Authelia, Authentik) logs people in; set TRUSTED_PROXIES too.
 ```
 
-The log also suggests a key for `ENCRYPTION_KEY`. You don't need it: `auto` makes one for you.
+The log repeats this each time the container restarts, with a new key each time. You don't need the key: `auto` makes one for you.
 
 At this point nothing has been imported, and `ultrasonics.db` hasn't been changed. Make the rest of the changes above and start it again.
 
@@ -162,9 +170,11 @@ The report has a section for each kind of thing to do. Only the sections that ap
 - **API keys to supply**: the same, for Last.fm. [Last.fm's page](/plugins/lastfm#connecting) says how to get a key.
 - **Webhooks dropped**: open each applet listed, choose **+ webhook** in the **when:** column, and give the new address to whatever called the old one. See [webhooks](/schedules-and-webhooks#webhooks).
 - **Schedules**: how many time triggers became schedules, and any whose interval changed, such as every 1.5 hours becoming every 2 hours. Version 2 runs whole hours, days or weeks. A trigger that had no start time counts from the moment of the import.
-- **Filters that need a manual edit**: open each applet listed, choose its input, and rewrite the filter as a [name filter](/plugins/#name-filter). Unlike version 1's, a name filter ignores case. Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`: each `\d`, one digit, becomes `?`, which matches any one character. In version 1, a `?` made the character before it optional, so `^Road ?trip$` becomes `Road trip, Roadtrip`.
+- **Filters that need a manual edit**: open each applet listed, choose its input, and rewrite the filter as a [name filter](/plugins/#name-filter), with each alternative as its own pattern. For example:
+  - `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`, with a `?` for each `\d`.
+  - `^Road ?trip$` becomes `Road trip, Roadtrip`, since in version 1 a `?` made the character before it optional.
 - **Plugin settings**: settings that came across with a note, such as a folder path to check. To change one, open **settings**, and choose **✎** beside the plugin under **plugins:**.
-- **Settings that failed their plugin's checks**: open the applet, and fix the setting the report names.
+- **Settings that failed their plugin's checks**: fix each setting the report names. An applet's settings are in the applet. A plugin's own settings are under **settings**, with **✎** beside the plugin under **plugins:**.
 - **Skipped applets**: each one's reason and version 1 settings. Build a new applet if you still want it. [What was dropped from v1](/v1/dropped) says what to use instead.
 
 Each imported applet may also have notes under **Imported applets**, such as a Spotify input that needs playlist links. Spotify's own playlists, such as Discover Weekly, can't be read: see [Spotify's development mode](/plugins/spotify#development-mode).
@@ -234,5 +244,5 @@ Until 2.0.0, the `latest` tag is version 1. When 2.0.0 is out, `latest` becomes 
 
 If an auto-updater such as Watchtower pulls `latest` for you, it will move you to version 2 that day without asking. The container then stops, as in [if you change only the tag](#if-you-change-only-the-tag), with nothing imported and nothing changed. To choose when you move:
 
-- to stay on version 1, set `image:` to `ghcr.io/xdgfx/ultrasonics:1`, now;
+- to stay on version 1, set `image:` to `ghcr.io/xdgfx/ultrasonics:1`;
 - to move to version 2, follow this page.
