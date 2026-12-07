@@ -1,11 +1,9 @@
-# An example ultrasonics install. `docker compose up -d` builds and starts it; the UI is then on
-# http://<this machine>:5000. Upgrading is `docker compose build --pull && docker compose up -d`:
+# An example ultrasonics install. `docker compose up -d` pulls the image and starts it; the UI is
+# then on http://<this machine>:5000. Upgrading is `docker compose pull && docker compose up -d`:
 # migrations run at boot, after a copy of the database is kept beside it.
 services:
   ultrasonics:
-    build:
-      context: .
-      dockerfile: packages/server/Dockerfile
+    image: ghcr.io/xdgfx/ultrasonics:beta
     restart: unless-stopped
     # Each plugin runs in its own worker, but Bun can't cap a worker's heap, so this limit is what
     # stops one plugin taking the host's memory. At it, the container restarts and the cut-short run
@@ -34,6 +32,9 @@ services:
       # Authentik) logs people in. Port 5000 must then be unreachable except through the proxy,
       # which compose.proxy.yaml sets up.
       AUTH_SOURCE: bootstrapped
+      # Set these to the owner of the mounted music and playlist folders; PUID=0 runs as root.
+      # PUID: "1000"
+      # PGID: "1000"
       # About once a day ultrasonics asks api.github.com for the public list of its own releases,
       # so the UI can say when a newer one is out. The request sends nothing about this install:
       # no id, no version, no account. Uncomment this line to stop it.

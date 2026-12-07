@@ -1,5 +1,5 @@
 # The v2 server and its built UI (spec #276). Build from the repo root:
-#   docker build -f packages/server/Dockerfile .
+#   docker build -f packages/server/Dockerfile -t ultrasonics:dev .
 # A release adds `--build-arg VERSION=<its version>`; without it the server reports 0.0.0-dev.
 
 # Equals the `packageManager` pin in package.json (docs/build-process.md, "Upgrading Bun").
