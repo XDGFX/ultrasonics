@@ -22,7 +22,7 @@ A schedule takes your browser's time zone when you add or change it, and the pan
 - Runs fall on the **from** date and **at** time, and every step after it. Saving a schedule never starts a run on its own.
 - The applets list shows the next run under **next**.
 - A run starts up to a minute late. Its **at:** shows when it actually started.
-- When the clocks change, daily and weekly schedules keep their time of day, but hourly ones move by an hour.
+- If your time zone has daylight saving, daily and weekly schedules keep their time of day when it starts or ends. Hourly ones move by an hour.
 - If ultrasonics was down when a run was due, the applet runs once when it starts again, however many runs it missed.
 - While the applet is disabled, its schedule doesn't run it, and enabling it again doesn't catch up. **next** still shows a time for a disabled applet, but it won't run then.
 - If the applet is still running when its next run is due, that run waits and the applet shows **queued**. See [what queued means](/applets#what-queued-means).

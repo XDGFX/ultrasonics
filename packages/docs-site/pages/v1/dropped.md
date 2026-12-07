@@ -31,7 +31,7 @@ Version 1's Deezer plugin read and wrote your own Deezer playlists, signed in th
 Version 1's `time trigger` and `webhook` were plugins in the applet's trigger column. In version 2, every applet has a schedule and a webhook of its own, set in the builder's **when:** column. See [schedules and webhooks](/schedules-and-webhooks).
 
 - **Any trigger runs the applet.** In version 1, an applet with two triggers ran only when both had fired.
-- **A schedule follows your time zone.** A version 1 daily run moved by an hour when the clocks changed. A version 2 daily schedule keeps its time.
+- **A schedule follows your time zone.** A version 1 daily run moved by an hour when daylight saving started or ended. A version 2 daily schedule keeps its time.
 - **The importer brings a `time trigger` across as a schedule.** An applet keeps only its first. A version 1 month becomes days, and the import report says when a schedule changed.
 - **The importer doesn't bring a `webhook` across**, because version 2's needs a new secret token. It lists each applet that had one, so you can add a webhook to it and give the new address to whatever called the old one.
 
