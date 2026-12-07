@@ -6,6 +6,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./m3u": "./src/m3u.ts",
+		"./path-mapping": "./src/path-mapping.ts",
 		"./tags": "./src/tags.ts"
 	},
 	"dependencies": {

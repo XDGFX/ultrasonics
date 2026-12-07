@@ -1,6 +1,9 @@
 import { toFileUri, withMeta } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 
+// Exported here so another plugin checks a mapped path as this one does.
+export { isFile } from "./files.ts";
+
 /** An absolute POSIX, drive or UNC path, judged by shape as `toFileUri` judges it (v1 #22). */
 export function isAbsolutePath(path: string): boolean {
 	return toFileUri(path) !== undefined;
