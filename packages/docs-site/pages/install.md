@@ -1,3 +1,146 @@
 # install with docker compose
 
-This page is being written.
+ultrasonics runs in Docker. You need Docker with Compose, on a machine on a network you trust, such as your home network.
+
+Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
+
+## install
+
+1. Make a directory for ultrasonics and go into it:
+
+   ```sh
+   mkdir ultrasonics
+   cd ultrasonics
+   ```
+
+2. Save this file in it as `compose.yaml`:
+
+   <<< @/../../../compose.yaml
+
+3. Start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   Compose pulls the image, makes a `config` directory beside `compose.yaml`, and starts ultrasonics.
+
+4. Open `http://<your machine>:5000` in a browser. [First run](/first-run) picks up from there.
+
+If the page doesn't open, read the log:
+
+```sh
+docker compose logs ultrasonics
+```
+
+If the container stopped, the log says which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting).
+
+To use a port other than 5000, change the number on the left of `"5000:5000"` under `ports:`. For port 8080, write `"8080:5000"`, then run `docker compose up -d` again.
+
+## the two settings it needs
+
+ultrasonics won't start without these. The example compose file sets both.
+
+- **`ENCRYPTION_KEY`** encrypts the passwords, tokens and keys you give ultrasonics for your services.
+  - `auto` makes a key the first time ultrasonics starts and keeps it in `config/ultrasonics.key`. A backup of `config` then holds the key too.
+  - Or set it to 64 hex characters, which `openssl rand -hex 32` makes. Store the key somewhere safe, apart from your backups.
+
+  Without the key, ultrasonics can't read your saved connections, and you'd connect each service again.
+
+- **`AUTH_SOURCE`** says who may use ultrasonics.
+  - `bootstrapped`: there's no login, and whoever can reach the port is the owner. Use this on a network you trust. [First run](/first-run#why-there-is-no-login) says more.
+  - `proxy`: a reverse proxy in front of ultrasonics logs people in. See [behind a reverse proxy](/reverse-proxy).
+
+## the config directory
+
+`./config` on your machine is `/config` in the container. It holds:
+
+- `ultrasonics-v2.db`, the database: your applets, runs, schedules and connections;
+- `ultrasonics.key`, the key, if `ENCRYPTION_KEY` is `auto`;
+- the copies of the database kept before each update (see [updating](#updating));
+- `accounts`, where some plugins keep their own files.
+
+To back it up, stop ultrasonics and copy the whole directory:
+
+```sh
+docker compose stop
+cp -a config config-backup
+docker compose start
+```
+
+If you set your own `ENCRYPTION_KEY`, keep a copy of the key too. A backup is no use without it.
+
+## your music and playlist folders
+
+The local plugins can only see folders you mount into the container:
+
+- [local playlists](/plugins/local-playlists) reads and writes playlist files;
+- [local music database](/plugins/local-music-database) reads your music files;
+- [custom file](/plugins/custom-file) and [folder export](/plugins/folder-export) write into a folder.
+
+To mount a folder:
+
+1. Under `volumes:` in `compose.yaml`, remove the `#` from the line you need, and change the path on the left to the folder on your machine. For example:
+
+   ```yaml
+       volumes:
+         - ./config:/config
+         - /home/me/Music:/music
+   ```
+
+2. Run `docker compose up -d`.
+3. In the plugin's settings, use the path on the right, such as `/music`.
+
+ultrasonics runs as the user `PUID` and the group `PGID`, both `1000` unless you set them. That user needs to be able to read the folders, and write to the ones a plugin writes to. To find a folder's owner:
+
+```sh
+ls -nd /home/me/Music
+```
+
+The third and fourth columns are its user and group. If they aren't `1000`, set `PUID` and `PGID` to them, by removing the `#` from the two lines under `environment:`:
+
+```yaml
+      PUID: "1001"
+      PGID: "1001"
+```
+
+`PUID: "0"` runs ultrasonics as root, which can read and write anything you mount. ultrasonics makes `config` belong to `PUID` and `PGID` each time it starts, so you don't need to change that yourself.
+
+## the memory limit
+
+`mem_limit: 1g` caps the container at 1 GB of memory, so one plugin can't take all of your machine's memory. A run that needs more makes the container restart, and that run shows as **interrupted**. If one applet's runs keep being interrupted, raise it, such as to `2g`, and run `docker compose up -d`.
+
+## updating
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+If the new version changes how the database is stored, ultrasonics first copies the database beside it, such as `config/ultrasonics-v2.db.pre-0000_initial`, then makes the change. These copies are never deleted for you. Once the new version has worked for a while, you can delete them.
+
+To go back to the version you had:
+
+1. `docker compose down`.
+2. In `config`, rename the newest copy back to `ultrasonics-v2.db`, replacing the one there. Anything you changed since the update is lost.
+3. In `compose.yaml`, change `:beta` in `image:` to the version you had, such as `:2.0.0-beta.1`. The first line of the log says which version was running.
+4. `docker compose up -d`.
+
+## every setting
+
+Set these under `environment:` in `compose.yaml`, then run `docker compose up -d`. A setting left blank counts as not set.
+
+| setting | what it does | when not set |
+|---|---|---|
+| `ENCRYPTION_KEY` | Encrypts your saved connections. `auto`, or 64 hex characters. See [the two settings](#the-two-settings-it-needs). | won't start |
+| `AUTH_SOURCE` | Who may use ultrasonics: `bootstrapped` or `proxy`. See [the two settings](#the-two-settings-it-needs). | won't start |
+| `TRUSTED_PROXIES` | The address of your reverse proxy. Needed with `AUTH_SOURCE: proxy`. See [behind a reverse proxy](/reverse-proxy#the-settings). | no proxy is trusted |
+| `PROXY_USER_HEADER` | The header your reverse proxy puts the logged-in user's name in. | `Remote-User` |
+| `PUID` | The user ultrasonics runs as. See [your music and playlist folders](#your-music-and-playlist-folders). | `1000` |
+| `PGID` | The group ultrasonics runs as. | `1000` |
+| `UPDATE_CHECK` | `off` stops ultrasonics asking GitHub, about once a day, whether a newer version is out. | `on` |
+| `LOG_LEVEL` | `debug` writes more detail to the log. | less detail |
+| `TZ` | The time zone schedules imported from version 1 keep to, such as `Europe/London`. Schedules you add take your browser's time zone. | `UTC` |
+| `V1_DATABASE` | Where version 1's database is, to import it. See [upgrading from v1](/v1/upgrading#a-v1-install-outside-docker). | `/config/ultrasonics.db` |
+| `DATA_DIR` | Where ultrasonics keeps its data inside the container. Leave it as it is. | `/config` |
+| `PORT` | The port ultrasonics listens on inside the container. To change the port you open, change `ports:` instead. | `5000` |
