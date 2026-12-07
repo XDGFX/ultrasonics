@@ -94,7 +94,7 @@ What changed:
 - **`mem_limit`** is new: see [the memory limit](/install#the-memory-limit).
 - **`version:`** is no longer used by Compose. You can delete that line.
 
-If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container. Version 2 needs to be able to read them, and write to the ones an output writes to, so set `PUID` and `PGID` to their owner. To find it, run this for each folder on the left of a `volumes:` line, other than the config directory:
+If you mounted music or playlist folders for version 1, keep those lines as they are. Imported applets use the same paths inside the container. Version 2 needs to be able to read them, and write to the ones an output writes to, so set `PUID` and `PGID` to their owner. To find it, run this for each folder on the left of a `volumes:` line, other than the config and plugins directories:
 
 ```sh
 ls -nd /path/to/music
@@ -161,9 +161,9 @@ The report has a section for each kind of thing to do. Only the sections that ap
 - **Services to reconnect**: open **settings**, and under **services:** choose **connect** beside each service the report lists. Spotify needs an app of your own: [Spotify's page](/plugins/spotify#connecting) has every step.
 - **API keys to supply**: the same, for Last.fm. [Last.fm's page](/plugins/lastfm#connecting) says how to get a key.
 - **Webhooks dropped**: open each applet listed, choose **+ webhook** in the **when:** column, and give the new address to whatever called the old one. See [webhooks](/schedules-and-webhooks#webhooks).
-- **Schedules**: how many time triggers became schedules, and any whose interval changed, such as every 1.5 hours becoming every 2 hours. Version 2 runs whole hours, days or weeks.
-- **Filters that need a manual edit**: open each applet listed and rewrite the filter as a [name filter](/plugins/#name-filter). Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`: each `\d`, one digit, becomes `?`, which matches any one character. In version 1, a `?` made the character before it optional, so `^Road ?trip$` becomes `Road trip, Roadtrip`.
-- **Plugin settings**: settings that came across with a note, such as a folder path to check.
+- **Schedules**: how many time triggers became schedules, and any whose interval changed, such as every 1.5 hours becoming every 2 hours. Version 2 runs whole hours, days or weeks. A trigger that had no start time counts from the moment of the import.
+- **Filters that need a manual edit**: open each applet listed, choose its input, and rewrite the filter as a [name filter](/plugins/#name-filter). Unlike version 1's, a name filter ignores case. Write each alternative as its own pattern, separated by commas, with `?` for any one character and `*` for any run of them. For example, version 1's `^(Chill|Focus) Mix 20\d\d$` becomes `Chill Mix 20??, Focus Mix 20??`: each `\d`, one digit, becomes `?`, which matches any one character. In version 1, a `?` made the character before it optional, so `^Road ?trip$` becomes `Road trip, Roadtrip`.
+- **Plugin settings**: settings that came across with a note, such as a folder path to check. To change one, open **settings**, and choose **✎** beside the plugin under **plugins:**.
 - **Settings that failed their plugin's checks**: open the applet, and fix the setting the report names.
 - **Skipped applets**: each one's reason and version 1 settings. Build a new applet if you still want it. [What was dropped from v1](/v1/dropped) says what to use instead.
 
@@ -175,7 +175,7 @@ Plex isn't under **Services to reconnect**, because its connection came across. 
 
 For each applet:
 
-1. Open it with **✎** beside it on **applets**, and make sure every input and output it uses is connected.
+1. Open it with **✎** beside it on **applets**. An input or output whose service isn't connected yet shows `⚠` and the service's name, such as `⚠ spotify not connected`: connect it first.
 2. Choose **▶ run now**, and read the run as it happens. [Reading a run](/applets#reading-a-run) says what each part means.
 3. If it did what you expected, turn **enabled** on, beside the name, and choose **save**. Its schedule and webhook now run it.
 
