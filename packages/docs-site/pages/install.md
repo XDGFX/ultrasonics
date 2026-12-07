@@ -81,6 +81,7 @@ The local plugins can only see folders you mount into the container:
 
 - [local playlists](/plugins/local-playlists) reads and writes playlist files;
 - [local music database](/plugins/local-music-database) reads your music files;
+- [iTunes library](/plugins/itunes-library) reads a library you exported from Music or iTunes;
 - [custom file](/plugins/custom-file) and [folder export](/plugins/folder-export) write into a folder.
 
 ultrasonics runs as the user `PUID` and the group `PGID`, both `1000` unless you set them. That user needs to be able to read the folders, and write to the ones a plugin writes to.
