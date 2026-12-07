@@ -1,0 +1,53 @@
+# Folder export
+
+Copies each playlist's music files into a folder of its own, with a playlist file beside them, so
+you can copy the folders onto a USB stick or an SD card for a car stereo or a portable player.
+
+## Output
+
+Mount the folder to export into once, when you install ultrasonics, as
+[the install page](/install) shows for `/music`: for example `- /path/to/export:/export`. Then give
+its container path, such as `/export`, as the **export folder**. It must already exist.
+
+Each run, every playlist the output receives becomes a folder of the playlist's name in the export
+folder, holding:
+
+- the playlist's music files, copied from your music folder and numbered in the playlist's order,
+  such as `001 First Artist - Example Song.mp3`. A player that ignores playlist files still plays
+  them in order;
+- a playlist file, `<playlist>.m3u`, that lists them by file name, so it works wherever the folder
+  is copied;
+- a hidden file, `.ultrasonics-folder-export.json`, recording the files the output put there.
+
+A song's file is the one its location names. Songs read from your own playlist files have one; for
+songs read from a service, put the [local music database](/plugins/local-music-database) before
+this output, and it finds each song's file in your music folder. A song with no file is left out
+and counted as unmatched.
+
+To make a stick, copy the playlist folders onto it.
+
+A second run brings each playlist's folder up to date:
+
+- it copies only songs that are new, or whose file changed;
+- it renames the files of songs that moved within the playlist, without copying them again;
+- it removes the files of songs that left the playlist.
+
+It never touches a file it didn't put there, so your own files in the same folders are safe.
+
+## Limits
+
+- Files are copied as they are, with no conversion. A player that can't play a format skips those
+  songs: many car stereos can't play FLAC.
+- A song in several playlists is copied into each playlist's folder.
+- These playlists are skipped:
+  - an empty playlist, or one where no song has a file;
+  - one whose name leaves nothing a folder name can hold;
+  - the second of two playlists in one run that would share a folder, such as names that differ
+    only in case, or only in characters a folder name can't hold;
+  - one whose folder is already in the export folder but wasn't made by this output, such as a
+    folder you made or one another applet exports to.
+- Folder and file names are shortened, so they fit a car's display, and characters a USB stick
+  can't hold, such as `/`, `:` and `?`, are removed, as are emoji.
+- If the export folder runs out of space while copying a playlist, that playlist fails and its
+  playlist file is left as it was. Later playlists that need a copy fail too.
+- If the export folder is missing, nothing is written and the run fails.

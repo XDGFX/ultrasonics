@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-// The default export, so a test can make `rename` fail and show an interrupted write is harmless.
+// The default export, which `m3u.ts` shares, so a test can make one call fail.
 import fs from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
@@ -12,6 +11,7 @@ import {
 	type SongDict,
 } from "@ultrasonics/plugin-sdk";
 import { isFile } from "./files.ts";
+import { extinf, playlistStem, writeAtomically } from "./m3u.ts";
 import type { OutputSettings } from "./output-settings.ts";
 import { type PathMapping, toPlayerPath } from "./path-mapping.ts";
 
@@ -25,36 +25,12 @@ export interface OutputRun {
 	appletId: string;
 }
 
-/** Names Windows keeps for devices, whatever the extension (`CON.m3u8` is the console). */
-const reservedName = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
-
-/**
- * A playlist name as a file stem that holds no separator, or `undefined` when nothing is left.
- * Leading dots go too, since a hidden file is one the input never reads.
- */
-export function playlistStem(name: string): string | undefined {
-	const stem = name
-		.replace(/[\\/:*?"<>|\p{Cc}]/gu, "")
-		.replace(/\s+/g, " ")
-		.replace(/^[.\s]+/, "")
-		.replace(/[.\s]+$/, "");
-	if (stem === "") return undefined;
-	const device = stem.split(".")[0]?.trimEnd() ?? "";
-	return reservedName.test(device) ? `_${stem}` : stem;
-}
-
 /** The path a song's `location` names, as the player sees it, or `undefined` when it has none. */
 function playerPath(song: Song, mapping: PathMapping): string | undefined {
 	const path = song.location === undefined ? undefined : fromFileUri(song.location);
 	// A line break would split the entry in two.
 	if (path === undefined || /[\r\n]/.test(path)) return undefined;
 	return toPlayerPath(path, mapping);
-}
-
-function extinf(song: Song): string {
-	const seconds = song.durationMs === undefined ? -1 : Math.round(song.durationMs / 1000);
-	const label = song.artists.length > 0 ? `${song.artists.join(", ")} - ${song.title}` : song.title;
-	return `#EXTINF:${seconds},${label.replace(/[\r\n]+/g, " ")}`;
 }
 
 function codeOf(error: unknown): string {
@@ -92,18 +68,6 @@ async function holds(file: string, text: string): Promise<boolean> {
  */
 async function isReadOnly(file: string): Promise<boolean> {
 	return ((await fs.stat(file)).mode & 0o222) === 0;
-}
-
-/** Writes `text` beside `target` under a hidden name, then renames it over `target`. */
-async function writeAtomically(dir: string, target: string, text: string): Promise<void> {
-	const temporary = join(dir, `.ultrasonics-${randomUUID()}.tmp`);
-	try {
-		await fs.writeFile(temporary, text, { flag: "wx" });
-		await fs.rename(temporary, target);
-	} catch (error) {
-		await fs.rm(temporary, { force: true });
-		throw error;
-	}
 }
 
 /** The run's backups: one timestamped folder per applet, made on the first copy. */

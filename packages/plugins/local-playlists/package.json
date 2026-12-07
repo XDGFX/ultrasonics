@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./m3u": "./src/m3u.ts",
 		"./tags": "./src/tags.ts"
 	},
 	"dependencies": {
