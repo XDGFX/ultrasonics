@@ -8,6 +8,8 @@ Outputs run top to bottom, so put the webhook output last.
 
 ## a car, a USB stick or a portable player
 
+This copies music files you already have on your server. It can't download songs from a streaming service.
+
 1. Have a folder mounted to export into, such as `/export`. It's set up once, when ultrasonics is installed: [the folder export's page](/plugins/folder-export#output) shows how.
 2. In an applet, choose **+ input** and pick the playlists you want.
 3. If they come from a streaming service, rather than your own music files, choose **+ modifier** and pick **local-music-database**. It finds each song's file in your music folder, once you've set its **music folder** as [its page](/plugins/local-music-database#modifier) shows.
