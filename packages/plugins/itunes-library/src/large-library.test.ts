@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { closeSync, openSync, statSync, writeSync } from "node:fs";
+import { join } from "node:path";
 import { plist, readInputs, Scratch } from "./test-support.ts";
 
 const scratch = new Scratch();
@@ -96,7 +97,7 @@ ${items.join("")}			</array>
 }
 
 test("reads a library of about 100 MB within the memory budget", async () => {
-	const file = `${scratch.root}/Library.xml`;
+	const file = join(scratch.root, "Library.xml");
 	writeLibrary(file);
 	expect(statSync(file).size).toBeGreaterThan(90 * 1024 * 1024);
 

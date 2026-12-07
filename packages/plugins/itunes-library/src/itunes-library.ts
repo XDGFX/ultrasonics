@@ -4,7 +4,7 @@ import { inputSettings } from "./input-settings.ts";
 import { readLibrary } from "./library-input.ts";
 
 /**
- * Playlists from a library or playlist exported from Music or iTunes as XML (spec #352). No auth:
+ * Playlists from a library or playlist exported from Music or iTunes as XML (spec #352). No service auth:
  * there is no service, and no `test()`, since the file is an instance setting a test never sees.
  */
 export const itunesLibrary = definePlugin({

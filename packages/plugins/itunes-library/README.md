@@ -19,7 +19,7 @@ First export your library as an XML file:
 Put the file in a folder ultrasonics mounts, as [the install page](/install) shows for `/music`:
 for example `- /path/to/itunes:/itunes`. Then give the file's container path, such as
 `/itunes/Library.xml`, as the **library file**. The file must be readable by the user ultrasonics
-runs as.
+runs as, which `PUID` and `PGID` set.
 
 Each run reads your own playlists, in the order Music lists them, smart playlists included, as they
 stood when you exported. Each playlist's songs come in its own order, with any song it holds twice

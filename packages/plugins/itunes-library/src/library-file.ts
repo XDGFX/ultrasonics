@@ -153,7 +153,7 @@ class LibraryBuilder {
 		if (frame.element === "key") {
 			// A track's key outlives the chunk it was read from.
 			const key = this.#text ?? "";
-			parent.key = parent.role === "tracks" ? own(key) : key;
+			parent.key = parent.role === "tracks" ? detach(key) : key;
 			this.#text = undefined;
 			return;
 		}
@@ -207,7 +207,7 @@ class LibraryBuilder {
  * A copy of `text` with storage of its own. A slice of a decoded chunk keeps the whole chunk
  * alive, so keeping slices would keep the file.
  */
-function own(text: string): string {
+function detach(text: string): string {
 	return Buffer.from(text).toString();
 }
 
@@ -220,7 +220,7 @@ function parseScalar(element: string, text: string): Value {
 		case "false":
 			return false;
 		default:
-			return own(text);
+			return detach(text);
 	}
 }
 
@@ -253,7 +253,7 @@ export async function readLibraryFile(
 			try {
 				return decoder.decode(bytes, { stream: bytes !== undefined });
 			} catch {
-				throw new XmlError(reader.line, "Bytes no UTF-8 file holds");
+				throw new XmlError(reader.line, "Bytes that aren't UTF-8");
 			}
 		};
 		const bytes = new Uint8Array(chunkSize);

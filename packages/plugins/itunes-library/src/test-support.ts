@@ -30,7 +30,7 @@ export async function readInputs(
 	const ctx = createRunContext(
 		payload,
 		{
-			credentials: () => Promise.reject(new Error("itunes-library has no auth")),
+			credentials: () => Promise.reject(new Error("itunes-library has no service auth")),
 			log: (entry) => logs.push(entry),
 		},
 		{ declaresAuth: false },

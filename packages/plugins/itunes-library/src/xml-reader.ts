@@ -133,9 +133,7 @@ export class XmlReader {
 		if (markup.startsWith("</")) {
 			const name = markup.slice(2, -1).trimEnd();
 			if (this.#stack.at(-1) !== name) this.#fail(`An unexpected </${name}>`);
-			this.#stack.pop();
-			if (this.#stack.length === 0) this.#rootClosed = true;
-			this.events.close(name);
+			this.#close(name);
 			return;
 		}
 		const selfClosing = markup.endsWith("/>");
@@ -145,11 +143,13 @@ export class XmlReader {
 		if (this.#rootClosed) this.#fail("A second root element");
 		this.#stack.push(name);
 		this.events.open(name);
-		if (selfClosing) {
-			this.#stack.pop();
-			if (this.#stack.length === 0) this.#rootClosed = true;
-			this.events.close(name);
-		}
+		if (selfClosing) this.#close(name);
+	}
+
+	#close(name: string): void {
+		this.#stack.pop();
+		if (this.#stack.length === 0) this.#rootClosed = true;
+		this.events.close(name);
 	}
 
 	#text(raw: string): void {
