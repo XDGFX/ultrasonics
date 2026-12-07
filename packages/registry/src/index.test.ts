@@ -9,6 +9,7 @@ test("each entry loads the plugin registered under its name", async () => {
 		"apple-music",
 		"custom-file",
 		"deezer",
+		"folder-export",
 		"lastfm",
 		"local-music-database",
 		"local-playlists",

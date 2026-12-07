@@ -16,6 +16,10 @@ export const officialPlugins = {
 		path: import.meta.resolve("@ultrasonics/plugin-deezer"),
 		load: () => import("@ultrasonics/plugin-deezer"),
 	},
+	"folder-export": {
+		path: import.meta.resolve("@ultrasonics/plugin-folder-export"),
+		load: () => import("@ultrasonics/plugin-folder-export"),
+	},
 	lastfm: {
 		path: import.meta.resolve("@ultrasonics/plugin-lastfm"),
 		load: () => import("@ultrasonics/plugin-lastfm"),

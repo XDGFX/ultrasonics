@@ -29,9 +29,15 @@ export function extinf(song: Song): string {
 	return `#EXTINF:${seconds},${label.replace(/[\r\n]+/g, " ")}`;
 }
 
+/** A fresh hidden name in `dir` for a file being written, which no player reads. */
+export const temporaryPath = (dir: string) => join(dir, `.ultrasonics-${randomUUID()}.tmp`);
+
+/** Whether `name` is one `temporaryPath` gives, as a write cut short leaves behind. */
+export const isTemporaryName = (name: string) => /^\.ultrasonics-.+\.tmp$/.test(name);
+
 /** Writes `text` beside `target` under a hidden name, then renames it over `target`. */
 export async function writeAtomically(dir: string, target: string, text: string): Promise<void> {
-	const temporary = join(dir, `.ultrasonics-${randomUUID()}.tmp`);
+	const temporary = temporaryPath(dir);
 	try {
 		await fs.writeFile(temporary, text, { flag: "wx" });
 		await fs.rename(temporary, target);

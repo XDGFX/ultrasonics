@@ -54,6 +54,7 @@ that shows every stage, what each output wrote, its unmatched songs, and the log
 | [apple-music](https://xdgfx.github.io/ultrasonics/plugins/apple-music) | Shared Apple Music playlists, by link | | |
 | [custom-file](https://xdgfx.github.io/ultrasonics/plugins/custom-file) | | | Text files, one line per song in a pattern you set |
 | [deezer](https://xdgfx.github.io/ultrasonics/plugins/deezer) | Public Deezer playlists, by link | | |
+| [folder-export](https://xdgfx.github.io/ultrasonics/plugins/folder-export) | | | A folder per playlist of its music files and an `.m3u`, for a USB stick or a car |
 | [lastfm](https://xdgfx.github.io/ultrasonics/plugins/lastfm) | Loved, top or recent tracks from a Last.fm profile | Adds songs similar to each playlist's | |
 | [local-music-database](https://xdgfx.github.io/ultrasonics/plugins/local-music-database) | | Finds each song's file in your music folder | |
 | [local-playlists](https://xdgfx.github.io/ultrasonics/plugins/local-playlists) | `.m3u` and `.m3u8` files in a folder | | `.m3u` and `.m3u8` files in a folder |
