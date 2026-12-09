@@ -3,6 +3,7 @@ export { Applet, AppletChanges, NewApplet } from "./applet.ts";
 export { AppletDefinition, Slot } from "./applet-definition.ts";
 export type { OpenDatabase } from "./connection.ts";
 export { CredentialKeyMismatchError } from "./credential-cipher.ts";
+export { holdsEncryptedData } from "./encrypted-data.ts";
 export {
 	AUTO_KEY_FILE,
 	type EncryptionKey,
