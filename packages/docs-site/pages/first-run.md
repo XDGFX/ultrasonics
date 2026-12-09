@@ -14,13 +14,13 @@ Once you've saved an applet, ultrasonics opens on **applets**, the list of your 
 
 ## why there is no login
 
-Your compose file sets `AUTH_SOURCE: bootstrapped`. This means whoever can reach port 5000 is the owner of this install, and nobody is asked to log in. An install has one account, created the first time it starts.
+ultrasonics starts with no login. This means whoever can reach port 5000 is the owner of this install, and nobody is asked to log in. An install has one account, created the first time it starts.
 
-That's fine on a network you trust, such as your home network. If anyone you don't trust can reach the port, put a reverse proxy with a login in front of ultrasonics and set `AUTH_SOURCE` to `proxy`: see [behind a reverse proxy](/reverse-proxy). Your applets and connections are kept when you switch.
+That's fine on a network you trust, such as your home network. If anyone you don't trust can reach the port, put a reverse proxy with a login in front of ultrasonics and switch the auth source to `proxy` in settings: see [behind a reverse proxy](/reverse-proxy). Your applets and connections are kept when you switch.
 
 ## the exposure banner
 
-While `AUTH_SOURCE` is `bootstrapped`, a request from a public address is still let in, but ultrasonics writes a warning to the container's log and shows a banner on every screen until you press **dismiss**:
+While the auth source is `bootstrapped`, a request from a public address is still let in, but ultrasonics writes a warning to the container's log and shows a banner on every screen until you press **dismiss**:
 
 > ⚠ this instance was reached from the public address `203.0.113.7` at today 09:14, while it asked nobody to log in. anyone who could reach it could use it.
 
@@ -42,7 +42,7 @@ Open **settings**. **services:** lists each service, whether it's connected, and
 
 When it works, the wizard says **✓ connected.** When it doesn't, it gives the service's reason. Some plugins, such as Deezer's input and the local plugins, need no service at all.
 
-What you type is encrypted with your `ENCRYPTION_KEY` before it's stored. Passwords, tokens and keys are never shown again.
+What you type is encrypted with your key before it's stored. Passwords, tokens and keys are never shown again.
 
 ## your first applet
 

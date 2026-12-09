@@ -4,32 +4,55 @@ ultrasonics has no login screen. If you want one, put a reverse proxy that logs 
 
 ## the settings
 
-- **`AUTH_SOURCE=proxy`**: a request gets in only when the proxy says someone logged in.
-- **`TRUSTED_PROXIES`**: the address your proxy connects to ultrasonics from. ultrasonics trusts the login header only from this address. Without it, `AUTH_SOURCE=proxy` refuses to start:
+Three settings decide who gets in. They're under **auth source** in **settings**, and each has a name you can set in `compose.yaml` instead. One set there wins: **settings** shows it as set by your configuration, and you change it in `compose.yaml`.
+
+- **auth source** (`AUTH_SOURCE`): `proxy` lets a request in only when the proxy says someone logged in.
+- **trusted addresses** (`TRUSTED_PROXIES`): the address your proxy connects to ultrasonics from. ultrasonics trusts the login header only from this address, and `proxy` needs one. If the auth source is `proxy` with no trusted address, such as `AUTH_SOURCE: proxy` in `compose.yaml` with none set anywhere, ultrasonics refuses to start:
 
   ```
   TRUSTED_PROXIES
     AUTH_SOURCE=proxy needs TRUSTED_PROXIES: your reverse proxy's own address, such as 172.30.0.2 in compose.proxy.yaml. Name that one address, not its subnet, and publish no port of ultrasonics' own: anything else that can reach the port from a trusted address is let in as the owner.
   ```
 
-- **`PROXY_USER_HEADER`**: the header your proxy puts the logged-in user's name in. It defaults to `Remote-User`, which Authelia and Authentik send.
+- **login header** (`PROXY_USER_HEADER`): the header your proxy puts the logged-in user's name in. It's `Remote-User`, which Authelia and Authentik send, until you change it.
+
+## switching in settings
+
+1. Set up your reverse proxy in front of ultrasonics, as [the one rule](#the-one-rule-one-address-no-published-port) below says.
+2. Open ultrasonics through the proxy, and log in.
+3. Open **settings**, and choose **✎** beside **auth source:**.
+4. Choose `proxy`, enter your proxy's address under **trusted addresses**, and choose **save**.
+
+ultrasonics refuses the save if it would lock you out. From an address that isn't trusted, such as when you opened ultrasonics on its own port:
+
+```
+This request came from 192.168.1.20, which isn't a trusted address. Open ultrasonics through your reverse proxy and save from there, or you'd lock yourself out.
+```
+
+From a trusted address, when the proxy hasn't logged you in:
+
+```
+This request has no Remote-User header, so your reverse proxy isn't logging you in. Save from a page your proxy has logged you in to, or you'd lock yourself out.
+```
+
+The same check applies when you change the trusted addresses or the login header while on `proxy`.
 
 ## the one rule: one address, no published port
 
-Anything that connects from an address in `TRUSTED_PROXIES` can send its own `Remote-User` header and get in. So:
+Anything that connects from a trusted address can send its own `Remote-User` header and get in. So:
 
-- **Set `TRUSTED_PROXIES` to your proxy's one address**, such as `172.30.0.2`, not its subnet. It accepts a comma-separated list of addresses and ranges, but a range such as `172.30.0.0/24` also covers every other container on that network. It also covers Docker's gateway, which traffic to a published port, or from the host, can appear to come from.
+- **Trust only your proxy's one address**, such as `172.30.0.2`, not its subnet. The trusted addresses take a comma-separated list of addresses and ranges, but a range such as `172.30.0.0/24` also covers every other container on that network. It also covers Docker's gateway, which traffic to a published port, or from the host, can appear to come from.
 - **Publish no port of ultrasonics' own.** Leave out its `ports:`, so only the proxy, on the same Docker network, can reach it.
-- **Give the proxy a fixed address**, so `TRUSTED_PROXIES` stays right when the containers are recreated.
+- **Give the proxy a fixed address**, so the trusted address stays right when the containers are recreated.
 
 ## who gets in
 
-With `AUTH_SOURCE=proxy`, every request to ultrasonics' API is one of three cases:
+With the auth source `proxy`, every request to ultrasonics' API is one of three cases:
 
 | the request comes from | it carries the header | ultrasonics |
 |---|---|---|
-| an address in `TRUSTED_PROXIES` | with a name in it | lets it in |
-| an address in `TRUSTED_PROXIES` | missing or empty | answers `401` |
+| a trusted address | with a name in it | lets it in |
+| a trusted address | missing or empty | answers `401` |
 | any other address | whatever it carries | answers `401` |
 
 The `401` says:
@@ -38,7 +61,7 @@ The `401` says:
 {"message":"Sign in through the reverse proxy in front of ultrasonics; this request did not come through it"}
 ```
 
-There's no fallback: a proxy set up wrongly locks everyone out rather than letting everyone in. In a browser, the page stays blank.
+There's no fallback: a proxy set up wrongly locks everyone out rather than letting everyone in. In a browser, the page stays blank. [A 401 behind a proxy](/troubleshooting#a-401-behind-a-proxy) says how to get back in.
 
 The one exception is the [webhook](/schedules-and-webhooks#behind-a-reverse-proxy), which needs no login: its token is enough.
 
@@ -60,7 +83,7 @@ HTTPS also makes connecting Spotify simpler. Spotify only sends you back to an H
 
 ## a worked example: compose.proxy.yaml
 
-`compose.proxy.yaml`, beside `compose.yaml` in the repository, runs ultrasonics behind Caddy with a basic-auth login. Caddy stands in for your own proxy. The parts that matter for ultrasonics are its `environment:`, its fixed address on the `proxied` network, and that it has no `ports:`.
+`compose.proxy.yaml`, beside `compose.yaml` in the repository, runs ultrasonics behind Caddy with a basic-auth login. Caddy stands in for your own proxy. The parts that matter for ultrasonics are its `environment:`, its fixed address on the `proxied` network, and that it has no `ports:`. It sets `AUTH_SOURCE` and `TRUSTED_PROXIES` in the file, so ultrasonics is behind the login from its first request.
 
 <<< @/../../../compose.proxy.yaml
 

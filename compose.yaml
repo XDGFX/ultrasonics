@@ -23,21 +23,22 @@ services:
       # - /path/to/playlists:/playlists
       # - /path/to/export:/export
       # - /path/to/itunes:/itunes
-    environment:
-      # Encrypts your service credentials at rest. `auto` keeps a generated key in
-      # ./config/ultrasonics.key, so a backup of ./config carries it. To keep the key apart from
-      # the data instead, set 64 hex characters (`openssl rand -hex 32`) and store them safely:
-      # without the key, saved connections cannot be read.
-      ENCRYPTION_KEY: auto
-      # Who may use the app. `bootstrapped`: no login; whoever reaches port 5000 is the owner,
-      # so keep it on a network you trust. `proxy`: a reverse proxy in front (Authelia,
-      # Authentik) logs people in. Port 5000 must then be unreachable except through the proxy,
-      # which compose.proxy.yaml sets up.
-      AUTH_SOURCE: bootstrapped
+    # Nothing here needs setting. To set something, remove the `#` and the space after it from
+    # `environment:` and from that setting's line.
+    # environment:
+      # ultrasonics makes a key that encrypts your service credentials, and keeps it in
+      # ./config/ultrasonics.key, so back up the whole of ./config. To keep the key apart from the
+      # data instead, set 64 hex characters (`openssl rand -hex 32`) and store them safely: without
+      # the key, saved connections can't be read.
+      # ENCRYPTION_KEY: <the output of openssl rand -hex 32>
+      # There's no login, so whoever reaches port 5000 is the owner: keep it on a network you trust.
+      # To put a login in front, see compose.proxy.yaml, or choose the auth source in settings.
+      # Set here, it wins, and settings show it as set by AUTH_SOURCE.
+      # AUTH_SOURCE: bootstrapped
       # Set to the owner of the mounted music, playlist and export folders; PUID=0 runs as root.
       # PUID: "1000"
       # PGID: "1000"
       # About once a day ultrasonics asks api.github.com for the public list of its own releases,
       # so the UI can say when a newer one is out. The request sends nothing about this install:
-      # no id, no version, no account. Uncomment this line to stop it.
+      # no id, no version, no account. Uncomment this line, and `environment:`, to stop it.
       # UPDATE_CHECK: "off"

@@ -10,7 +10,7 @@ ultrasonics writes its log to the container's output. With the example compose f
 docker compose logs ultrasonics
 ```
 
-Add `-f` to follow it. For more detail, set `LOG_LEVEL: debug` in the compose file's `environment:`.
+Add `-f` to follow it. For more detail, set `LOG_LEVEL: debug` under `environment:` in the compose file, removing the `#` and the space after it from `environment:` if it has one.
 
 Each run also keeps its own log, at the foot of the run's page: see [the log](/applets#the-log).
 
@@ -22,23 +22,36 @@ The container stops straight away, and its log says:
 ultrasonics cannot start until these are fixed:
 ```
 
-followed by each setting it couldn't accept and what to do about it. Every problem is listed at once, so fix them all and restart. On a first install it's usually these two:
+followed by each setting it couldn't accept and what to do about it. Every problem is listed at once, so fix them all and restart.
+
+The key file is missing while the database holds connections, such as after restoring a backup without it:
 
 ```
 ENCRYPTION_KEY
-  ENCRYPTION_KEY is not set. It encrypts your service credentials at rest. Set it to this freshly generated key:
-  ENCRYPTION_KEY=…
-or to "auto" to keep a key file beside the database, which a backup of the data directory then carries with it.
-
-AUTH_SOURCE
-  AUTH_SOURCE is not set. Set AUTH_SOURCE to one of:
-  bootstrapped  no login: whoever reaches the app is its owner. For a trusted network.
-  proxy         a reverse proxy in front (Authelia, Authentik) logs people in; set TRUSTED_PROXIES too.
+  The database holds encrypted connections, but there's no key file at /config/ultrasonics.key and ENCRYPTION_KEY doesn't give a key. A new key couldn't read them, so ultrasonics won't make one. Put ultrasonics.key back from your backup of /config, or set ENCRYPTION_KEY to the key you used before. If the key is lost for good, set ENCRYPTION_KEY to a new one from openssl rand -hex 32 and connect each service again.
 ```
 
-Both are in the example compose file: see [install with docker compose](/install). Others you may see:
+`ENCRYPTION_KEY` is set, but not to a key:
 
-- **`TRUSTED_PROXIES`**, with `AUTH_SOURCE=proxy`: see [behind a reverse proxy](/reverse-proxy#the-settings).
+```
+ENCRYPTION_KEY
+  ENCRYPTION_KEY must be 64 hex characters, such as the output of openssl rand -hex 32. Or leave it unset, and ultrasonics keeps a key it makes in /config/ultrasonics.key.
+```
+
+See [the encryption key](/install#the-encryption-key).
+
+The auth source chosen in **settings** can't be read back from the database:
+
+```
+AUTH_SOURCE
+  The auth source stored in the database can't be read. Set AUTH_SOURCE to bootstrapped or proxy to choose one.
+```
+
+Set `AUTH_SOURCE: bootstrapped` in `compose.yaml`, as in step 1 of [getting back in](#a-401-behind-a-proxy). Once it starts, undo that edit and run `docker compose up -d` again: ultrasonics keeps the choice, and you can choose again in **settings**.
+
+Others you may see:
+
+- **`TRUSTED_PROXIES`**, with the auth source `proxy`: see [behind a reverse proxy](/reverse-proxy#the-settings).
 - **`UPDATE_CHECK must be on or off, not "false"`**: `UPDATE_CHECK` takes only `on` or `off`. Leaving it out is `on`.
 - **`PORT must be a port number, not "…"`**: `PORT` is a whole number up to 65535.
 
@@ -49,20 +62,6 @@ ultrasonics: PUID=abc is not a user or group id. Set it to a whole number such a
 ```
 
 then `PUID` or `PGID` isn't a number. They set the user ultrasonics runs as inside the container, and default to `1000`.
-
-## "This looks like an upgrade from ultrasonics 1"
-
-The container exits, and its log starts:
-
-```
-This looks like an upgrade from ultrasonics 1. Version 2 needs two settings that version 1 did not
-have, ENCRYPTION_KEY and AUTH_SOURCE, and starts once everything listed below is fixed. Nothing has
-been imported, and the version 1 database has not been changed.
-```
-
-You started version 2 on version 1's config directory without the two settings version 2 needs. Nothing has been changed. Follow [upgrading from v1](/v1/upgrading), or go back to the image tag `:1` to stay on version 1.
-
-<!-- #293: today v2 refuses to boot on a v1 volume without ENCRYPTION_KEY and AUTH_SOURCE. Whether it should start on defaults instead is still open; update this entry if that changes. -->
 
 ## "is a v1 ultrasonics database"
 
@@ -77,19 +76,25 @@ Version 1's database has been copied or renamed to `ultrasonics-v2.db`, the name
 
 ## a 401 behind a proxy
 
-With `AUTH_SOURCE=proxy`, the page is blank, and a request to ultrasonics answers `401` with:
+With the auth source `proxy`, the page is blank, and a request to ultrasonics answers `401` with:
 
 ```json
 {"message":"Sign in through the reverse proxy in front of ultrasonics; this request did not come through it"}
 ```
 
-The request didn't come from an address in `TRUSTED_PROXIES`, or came without the login header. Check that:
+The request didn't come from a trusted address, or came without the login header. Check that:
 
-- `TRUSTED_PROXIES` is the address your proxy connects to ultrasonics from, on the Docker network between them;
-- your proxy sends the logged-in user's name in the header `PROXY_USER_HEADER` names (`Remote-User` unless you set it);
+- the trusted address is the address your proxy connects to ultrasonics from, on the Docker network between them;
+- your proxy sends the logged-in user's name in the login header (`Remote-User` unless you changed it);
 - you opened ultrasonics through the proxy, not on a port of its own.
 
 See [who gets in](/reverse-proxy#who-gets-in).
+
+If `compose.yaml` sets `AUTH_SOURCE`, `TRUSTED_PROXIES` or `PROXY_USER_HEADER`, fix them there. Otherwise they're in **settings**, which you can't reach. To get back in:
+
+1. In `compose.yaml`, set `AUTH_SOURCE: bootstrapped` under `environment:`. In the example file, remove the `#` and the space after it from `environment:` and from `AUTH_SOURCE: bootstrapped`. Run `docker compose up -d`. You're in, with no login.
+2. Undo that edit, and run `docker compose up -d` again. ultrasonics stays `bootstrapped`.
+3. Fix your proxy, then switch to `proxy` in **settings** from a page you opened through it. See [switching in settings](/reverse-proxy#switching-in-settings).
 
 ## the exposure banner
 
@@ -97,7 +102,7 @@ Every screen shows:
 
 > ⚠ this instance was reached from the public address … at …, while it asked nobody to log in. anyone who could reach it could use it.
 
-A request reached ultrasonics from a public address while `AUTH_SOURCE` is `bootstrapped`, so nobody was asked to log in. [The exposure banner](/first-run#the-exposure-banner) says what it does and doesn't mean, and what to do.
+A request reached ultrasonics from a public address while the auth source is `bootstrapped`, so nobody was asked to log in. [The exposure banner](/first-run#the-exposure-banner) says what it does and doesn't mean, and what to do.
 
 ## a run was interrupted
 
