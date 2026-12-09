@@ -117,6 +117,11 @@ If you change `image:` and nothing else, it works. Version 2 starts, makes its k
 
 It runs as user and group `1000`, because version 1's compose file leaves `PUID` and `PGID` blank. If you mount music or playlist folders, set them as above, or an output that writes there fails.
 
+Compose may print these warnings about version 1's compose file. Neither stops version 2:
+
+- `The "PUID" variable is not set. Defaulting to a blank string.`, and the same for `PGID`. Setting `PUID` and `PGID` clears it.
+- ``the attribute `version` is obsolete``. Deleting the `version:` line clears it.
+
 ## 3. start it and find the import
 
 ```sh
@@ -131,7 +136,7 @@ The log says how many applets were imported and skipped, such as:
 Imported 6 applets from v1, disabled, and skipped 3. The report is at /config/v1-import-report.md.
 ```
 
-Open `http://<your machine>:5000`. The applets list shows a banner until you dismiss it:
+Open `http://<your machine>:5000`, using your own port: the number on the left of `:5000` under `ports:`. The applets list shows a banner until you dismiss it:
 
 > v1 import: imported 6 applets from ultrasonics v1, disabled until you check them, and skipped 3. the report says what needs your attention.
 
