@@ -79,8 +79,6 @@ services:
       - /path/to/config:/config
 
     environment:
-      - ENCRYPTION_KEY=auto
-      - AUTH_SOURCE=bootstrapped
       - PUID=1000
       - PGID=1000
 ```
@@ -88,7 +86,7 @@ services:
 What changed:
 
 - **`image:`** ends in `:beta`, version 2's tag until 2.0.0 is out.
-- **`ENCRYPTION_KEY`** and **`AUTH_SOURCE`** are new, and version 2 won't start without them. [The two settings it needs](/install#the-two-settings-it-needs) says what each value means.
+- **There's nothing to add for the key or the login.** Version 2 makes a key in your config directory and starts with no login, as version 1 did. See [the encryption key](/install#the-encryption-key).
 - **`PUID` and `PGID`** now do something. Version 1 ignored them and ran as root. Version 2 runs as this user and group, `1000` if they're blank or not set. See below for what to set them to.
 - **The `/plugins` volume** is gone. Version 2 doesn't load plugins from a folder. You can delete that line.
 - **`mem_limit`** is new: see [the memory limit](/install#the-memory-limit).
@@ -115,32 +113,9 @@ If your version 1 compose file sets `TZ`, keep it: imported schedules keep to th
 
 ### if you change only the tag
 
-If you change `image:` and nothing else, the container stops straight away, restarts, and stops again. Its log says:
+If you change `image:` and nothing else, it works. Version 2 starts, makes its key, imports your applets disabled, and leaves `ultrasonics.db` unchanged.
 
-```
-ultrasonics 2.0.0-beta.1
-This looks like an upgrade from ultrasonics 1. Version 2 needs two settings that version 1 did not
-have, ENCRYPTION_KEY and AUTH_SOURCE, and starts once everything listed below is fixed. Nothing has
-been imported, and the version 1 database has not been changed. The steps are at:
-  https://xdgfx.github.io/ultrasonics/v1/upgrading
-To stay on version 1, use the image tag :1 instead.
-
-ultrasonics cannot start until these are fixed:
-
-ENCRYPTION_KEY
-  ENCRYPTION_KEY is not set. It encrypts your service credentials at rest. Set it to this freshly generated key:
-  ENCRYPTION_KEY=…
-or to "auto" to keep a key file beside the database, which a backup of the data directory then carries with it.
-
-AUTH_SOURCE
-  AUTH_SOURCE is not set. Set AUTH_SOURCE to one of:
-  bootstrapped  no login: whoever reaches the app is its owner. For a trusted network.
-  proxy         a reverse proxy in front (Authelia, Authentik) logs people in; set TRUSTED_PROXIES too.
-```
-
-The log repeats this each time the container restarts, with a new key each time. You don't need the key: `auto` makes one for you.
-
-At this point nothing has been imported, and `ultrasonics.db` hasn't been changed. Make the rest of the changes above and start it again.
+It runs as user and group `1000`, because version 1's compose file leaves `PUID` and `PGID` blank. If you mount music or playlist folders, set them as above, or an output that writes there fails.
 
 ## 3. start it and find the import
 
@@ -245,7 +220,12 @@ Version 1's folder paths, such as a playlist folder, were paths on your machine.
 
 Until 2.0.0, the `latest` tag is version 1. When 2.0.0 is out, `latest` becomes version 2.
 
-If an auto-updater such as Watchtower pulls `latest` for you, it will move you to version 2 that day without asking. The container then stops, as in [if you change only the tag](#if-you-change-only-the-tag), with nothing imported and nothing changed. To choose when you move:
+If an auto-updater such as Watchtower pulls `latest` for you, it will move you to version 2 that day without asking. Version 2 then:
+
+- imports your applets disabled, and leaves `ultrasonics.db` unchanged;
+- runs as user and group `1000`, so if you mount folders, set `PUID` and `PGID` as in [if you change only the tag](#if-you-change-only-the-tag).
+
+To choose when you move:
 
 - to stay on version 1, set `image:` to `ghcr.io/xdgfx/ultrasonics:1`;
 - to move to version 2, follow this page.

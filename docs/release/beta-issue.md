@@ -9,7 +9,7 @@ ghcr.io/xdgfx/ultrasonics:beta
 **Before you point it at a v1 install**
 
 - Copy your `/config` directory first. v2 reads v1's `ultrasonics.db` once and never changes it, so going back means putting the old tag back. A copy costs nothing all the same.
-- Read [upgrading from v1](https://xdgfx.github.io/ultrasonics/v1/upgrading). In short, changing the tag is not enough, because v2 needs two settings v1 did not have, `ENCRYPTION_KEY` and `AUTH_SOURCE`, and exits without them. Once it starts, your applets are imported disabled. Spotify now needs your own Spotify app, and Last.fm your own API key. An applet that uses Deezer, spotify mixer, system command or a plugin v2 doesn't have is not carried over, and a v1 webhook trigger is dropped. The import report shown on first start lists each one.
+- Read [upgrading from v1](https://xdgfx.github.io/ultrasonics/v1/upgrading). In short, from 2.0.0-beta.3 changing the tag alone works: v2 starts, and your applets are imported disabled. Spotify now needs your own Spotify app, and Last.fm your own API key. An applet that uses Deezer, spotify mixer, system command or a plugin v2 doesn't have is not carried over, and a v1 webhook trigger is dropped. The import report shown on first start lists each one.
 
 **What I'd most like to hear**
 

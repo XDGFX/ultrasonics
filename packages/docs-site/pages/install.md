@@ -37,31 +37,46 @@ If the page doesn't open, read the log:
 docker compose logs ultrasonics
 ```
 
-- **`ultrasonics is listening on http://localhost:5000/`** means it started. That's the address inside the container: open your machine's address and port, as in step 5.
+- **`ultrasonics is listening on http://localhost:5000/ (auth source bootstrapped)`** means it started. That's the address inside the container: open your machine's address and port, as in step 5.
 - **`ultrasonics cannot start until these are fixed:`** means the container stopped. The lines after it say which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting).
 
 Whenever you change `compose.yaml`, run `docker compose up -d` again for the change to take effect.
 
-## the two settings it needs
+## the encryption key
 
-ultrasonics won't start without these. The example compose file sets both.
+ultrasonics encrypts the passwords, tokens and keys you give it for your services. It makes a key the first time it starts and keeps it in `config/ultrasonics.key`, so a backup of `config` holds the key too.
 
-- **`ENCRYPTION_KEY`** encrypts the passwords, tokens and keys you give ultrasonics for your services.
-  - `auto` makes a key the first time ultrasonics starts and keeps it in `config/ultrasonics.key`. A backup of `config` then holds the key too.
-  - Or set it to 64 hex characters, which `openssl rand -hex 32` makes. Store the key somewhere safe, apart from your backups.
+Without the key, ultrasonics can't read your saved connections. If the key file is missing while the database holds connections, ultrasonics doesn't start: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting).
 
-  Without the key, ultrasonics can't read your saved connections, and you'd connect each service again.
+To keep the key apart from your backups:
 
-- **`AUTH_SOURCE`** says who may use ultrasonics.
-  - `bootstrapped`: there's no login, and whoever can reach the port is the owner. Use this on a network you trust. [First run](/first-run#why-there-is-no-login) says more.
-  - `proxy`: a reverse proxy in front of ultrasonics logs people in. See [behind a reverse proxy](/reverse-proxy).
+1. Set `ENCRYPTION_KEY` in `compose.yaml` to 64 hex characters:
+   - on a new install, the output of `openssl rand -hex 32`;
+   - on an install with connections, the key in `config/ultrasonics.key`, or you'd connect each service again.
+2. Run `docker compose up -d`.
+3. Store the key somewhere safe, and delete `config/ultrasonics.key` if it's there.
+
+Once you set it, keep the line: it's the only copy of the key ultrasonics has.
+
+## who can use it
+
+There's no login: whoever can reach the port is the owner. Keep ultrasonics on a network you trust. [First run](/first-run#why-there-is-no-login) says more.
+
+To put a login in front, set up a reverse proxy, then switch **auth source** to `proxy` in **settings**. See [behind a reverse proxy](/reverse-proxy).
+
+`AUTH_SOURCE` in `compose.yaml` sets the auth source instead:
+
+- it wins, and **settings** shows it as `set by AUTH_SOURCE`;
+- `AUTH_SOURCE: bootstrapped` is the way back in if a change locks you out: see [a 401 behind a proxy](/troubleshooting#a-401-behind-a-proxy).
+
+An older `compose.yaml` sets `AUTH_SOURCE: bootstrapped` and `ENCRYPTION_KEY: auto`. Both still work. To choose the auth source in **settings**, delete the `AUTH_SOURCE` line and run `docker compose up -d`.
 
 ## the config directory
 
 `./config` on your machine is `/config` in the container. It holds:
 
 - `ultrasonics-v2.db`, the database: your applets, runs, schedules and connections;
-- `ultrasonics.key`, the key, if `ENCRYPTION_KEY` is `auto`;
+- `ultrasonics.key`, the encryption key, unless you set `ENCRYPTION_KEY` yourself;
 - the copies of the database kept before each update (see [updating](#updating));
 - `accounts`, where some plugins keep their own files.
 
@@ -104,9 +119,10 @@ To mount a folder:
          - /path/to/music:/music
    ```
 
-3. If the user and group aren't `1000 1000`, remove the `#` and the space after it from the `PUID` and `PGID` lines under `environment:`, and set them to the two numbers:
+3. If the user and group aren't `1000 1000`, remove the `#` and the space after it from the `environment:` line and the `PUID` and `PGID` lines under it, and set them to the two numbers:
 
    ```yaml
+       environment:
          PUID: "1001"
          PGID: "1001"
    ```
@@ -138,14 +154,16 @@ To go back to the version you had:
 
 ## every setting
 
-Set these under `environment:` in `compose.yaml`, then run `docker compose up -d`. Leave out any you don't need.
+Set these under `environment:` in `compose.yaml`, removing the `#` and the space after it from `environment:` if it has one, then run `docker compose up -d`. Leave out any you don't need.
+
+`AUTH_SOURCE`, `TRUSTED_PROXIES` and `PROXY_USER_HEADER` set here can't be changed in **settings**, which says so, such as `set by AUTH_SOURCE in your configuration.`
 
 | setting | what it does | when not set |
 |---|---|---|
-| `ENCRYPTION_KEY` | Encrypts your saved connections. `auto`, or 64 hex characters. See [the two settings](#the-two-settings-it-needs). | won't start |
-| `AUTH_SOURCE` | Who may use ultrasonics: `bootstrapped` or `proxy`. See [the two settings](#the-two-settings-it-needs). | won't start |
-| `TRUSTED_PROXIES` | The address of your reverse proxy. Needed with `AUTH_SOURCE: proxy`. See [behind a reverse proxy](/reverse-proxy#the-settings). | no proxy is trusted |
-| `PROXY_USER_HEADER` | The header your reverse proxy puts the logged-in user's name in. | `Remote-User` |
+| `ENCRYPTION_KEY` | Encrypts your saved connections: 64 hex characters. `auto` is the same as leaving it out. See [the encryption key](#the-encryption-key). | makes a key and keeps it in `config/ultrasonics.key` |
+| `AUTH_SOURCE` | Who may use ultrasonics: `bootstrapped` or `proxy`. See [who can use it](#who-can-use-it). | what you choose in settings, `bootstrapped` until you do |
+| `TRUSTED_PROXIES` | The address of your reverse proxy. See [behind a reverse proxy](/reverse-proxy#the-settings). | the addresses in settings |
+| `PROXY_USER_HEADER` | The header your reverse proxy puts the logged-in user's name in. | the header in settings, `Remote-User` until you change it |
 | `PUID` | The user ultrasonics runs as. See [your music and playlist folders](#your-music-and-playlist-folders). | `1000` |
 | `PGID` | The group ultrasonics runs as. | `1000` |
 | `UPDATE_CHECK` | `off` stops ultrasonics asking GitHub, about once a day, whether a newer version is out. | `on` |

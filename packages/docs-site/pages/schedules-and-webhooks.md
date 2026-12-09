@@ -94,7 +94,7 @@ A schedule covers every few hours, days or weeks. For anything else, such as wee
 
 ### behind a reverse proxy
 
-With `AUTH_SOURCE=proxy`, a webhook still needs no login from ultrasonics: its token is enough. But the caller has to get through your proxy, which may ask it to log in. Either:
+With the auth source `proxy`, a webhook still needs no login from ultrasonics: its token is enough. But the caller has to get through your proxy, which may ask it to log in. Either:
 
 - give the caller the proxy's login, such as `curl -u user:password` for basic auth, or
 - set your proxy to let requests to `/api/hooks/` through without one.

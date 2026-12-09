@@ -18,19 +18,16 @@ services:
       - "5000:5000"
     volumes:
       - ./config:/config
-    environment:
-      ENCRYPTION_KEY: auto
-      AUTH_SOURCE: bootstrapped
 ```
 
 Save that as `compose.yaml`, run `docker compose up -d`, and open `http://<your server>:5000`.
-With `AUTH_SOURCE: bootstrapped` there is no login, so keep port 5000 on a network you trust.
+There's no login, so keep port 5000 on a network you trust.
 Everything else is in the docs: **https://xdgfx.github.io/ultrasonics/**
 
 > [!IMPORTANT]
-> **Running v1?** `latest` is now 2.0. Read [upgrading from v1](https://xdgfx.github.io/ultrasonics/v1/upgrading)
-> before you pull. Changing the tag alone is not enough, because 2.0 exits at start until you add
-> `ENCRYPTION_KEY` and `AUTH_SOURCE`. To stay on v1, pin `ghcr.io/xdgfx/ultrasonics:1`. v1's code is
+> **Running v1?** `latest` is now 2.0. Changing the tag alone works: 2.0 starts, imports your applets
+> disabled, and leaves v1's database unchanged. Read [upgrading from v1](https://xdgfx.github.io/ultrasonics/v1/upgrading)
+> before you pull. To stay on v1, pin `ghcr.io/xdgfx/ultrasonics:1`. v1's code is
 > on the [`v1` branch](https://github.com/XDGFX/ultrasonics/tree/v1) and gets no further fixes,
 > security fixes included.
 
@@ -67,7 +64,7 @@ that shows every stage, what each output wrote, its unmatched songs, and the log
 
 ## Upgrading from v1
 
-Keep your v1 `/config` volume and add the two settings above. On first start 2.0 imports your
+Keep your v1 `/config` volume and change the image tag. On first start 2.0 imports your
 applets once, disabled, and never changes v1's database, so going back to `:1` is a tag change.
 Spotify now needs your own Spotify app, and Last.fm your own API key.
 The [migration guide](https://xdgfx.github.io/ultrasonics/v1/upgrading) has every step.

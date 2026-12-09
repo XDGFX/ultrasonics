@@ -28,10 +28,9 @@ services:
       # The database (ultrasonics-v2.db), its key file and plugin data. Back this directory up.
       - ./config:/config
     environment:
-      # As in compose.yaml.
-      ENCRYPTION_KEY: auto
+      # Set here, so the install is behind the login from its first request. Settings show them as
+      # set by your configuration. TRUSTED_PROXIES is the proxy's address below, and nothing wider.
       AUTH_SOURCE: proxy
-      # The proxy's address below, and nothing wider.
       TRUSTED_PROXIES: 172.30.0.2
       # Set to the owner of the mounted music, playlist and export folders; PUID=0 runs as root.
       # PUID: "1000"
