@@ -6,6 +6,7 @@ import type { PluginRegistry } from "@ultrasonics/plugin-sdk";
 import { importV1 } from "@ultrasonics/v1-import";
 import { createApp } from "./app.ts";
 import { PkceFlow, type PkceFlowOptions } from "./auth/pkce-flow.ts";
+import { openAuthSourceSetting } from "./auth-source-setting.ts";
 import { loadCatalogue } from "./catalogue.ts";
 import {
 	type ConfigurationProblem,
@@ -16,7 +17,6 @@ import {
 import type { Logger } from "./logger.ts";
 import { IDLE_TIMEOUT_SECONDS } from "./run-routes.ts";
 import { UPDATE_CHECK_LINES, type UpdateCheckOptions, updateCheckState } from "./update-check.ts";
-import { isUpgradeFromV1 } from "./v1-upgrade.ts";
 import { runningVersion } from "./version.ts";
 
 export interface BootOptions {
@@ -55,17 +55,12 @@ function v1DatabaseRefusal(path: string): string {
 /** What refused boot: a setting, or `plugins` for a build bug in the catalogue. */
 export type BootResult =
 	| { ok: true; server: Bun.Server<undefined>; stop(): Promise<void> }
-	| {
-			ok: false;
-			problems: ConfigurationProblem[];
-			/** Configuration was refused on v1's volume, which the caller explains before the problems. */
-			upgradingFromV1: boolean;
-	  };
+	| { ok: false; problems: ConfigurationProblem[] };
 
 /**
- * Boots in ADR-0015 §3's order: configuration, the database (backup, migrate, the account),
- * interrupt leftover runs, the plugin catalogue, the v1 import, the scheduler, then listen. A database failure
- * throws, for the caller to exit loudly.
+ * Boots in ADR-0015 §3's order: configuration, the database (backup, migrate, the account), the
+ * auth source in effect (ADR-0043 §2), interrupt leftover runs, the plugin catalogue, the v1
+ * import, the scheduler, then listen. A database failure throws, for the caller to exit loudly.
  */
 export async function boot(options: BootOptions): Promise<BootResult> {
 	const { logger } = options;
@@ -74,13 +69,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 	const parsed = await parseConfiguration(options.env, {
 		dataDir: options.defaultDataDir ?? "./data",
 	});
-	if (!parsed.ok) {
-		return {
-			ok: false,
-			problems: parsed.problems,
-			upgradingFromV1: isUpgradeFromV1(parsed.dataDir),
-		};
-	}
+	if (!parsed.ok) return { ok: false, problems: parsed.problems };
 	const { configuration } = parsed;
 
 	let db: OpenDatabase;
@@ -94,10 +83,17 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 		return {
 			ok: false,
 			problems: [{ setting: "DATA_DIR", message: v1DatabaseRefusal(error.path) }],
-			upgradingFromV1: false,
 		};
 	}
 	try {
+		const opened = await openAuthSourceSetting(db, configuration.authSource);
+		if (!opened.ok) {
+			db.close();
+			return { ok: false, problems: [opened.problem] };
+		}
+		const authSource = opened.setting;
+		const { source, fixed } = authSource.current();
+
 		const interrupted = await systemModule(db).interruptRunning(Date.now());
 		logger.info(
 			`Marked ${interrupted} run${interrupted === 1 ? "" : "s"} left running by the last process as interrupted`,
@@ -109,7 +105,6 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			return {
 				ok: false,
 				problems: catalogue.problems.map((message) => ({ setting: "plugins", message })),
-				upgradingFromV1: false,
 			};
 		}
 
@@ -118,12 +113,13 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			plugins: catalogue.catalogue.plugins,
 			dataDir: configuration.dataDir,
 			env: options.env,
-			authSource: configuration.authSource,
+			authSource: source,
 			logger,
 		});
 
 		const { app, scheduler, runs, updateChecker } = await createApp({
 			configuration,
+			authSource,
 			db,
 			registry: options.registry,
 			catalogue: catalogue.catalogue,
@@ -144,8 +140,14 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			fetch: app.fetch,
 			idleTimeout: IDLE_TIMEOUT_SECONDS,
 		});
-		logger.info(`${LISTENING} ${server.url} (AUTH_SOURCE=${configuration.authSource})`);
-		const checking = updateCheckState({ ...configuration, version });
+		logger.info(
+			`${LISTENING} ${server.url} (auth source ${source}${fixed.source ? ", set by AUTH_SOURCE" : ""})`,
+		);
+		const checking = updateCheckState({
+			updateCheck: configuration.updateCheck,
+			authSource: source,
+			version,
+		});
 		if (checking !== "hosted") logger.info(UPDATE_CHECK_LINES[checking]);
 		// Never awaited: its first request is minutes away, and no answer is worth holding boot for.
 		updateChecker?.start();

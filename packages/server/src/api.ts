@@ -104,6 +104,48 @@ export const V1ImportReport = z.object({
 });
 export type V1ImportReport = z.infer<typeof V1ImportReport>;
 
+/** The auth sources an install can run on. `oauth` waits for the hosted tier, so no API takes it. */
+export const SelfHostAuthSource = z.enum(["bootstrapped", "proxy"]);
+export type SelfHostAuthSource = z.infer<typeof SelfHostAuthSource>;
+
+export const PROXY_USER_HEADER_MESSAGE =
+	"A header name is letters, digits and hyphens, such as Remote-User";
+
+/** The header a trusted proxy names its logged-in user in: an RFC 9110 token, trimmed. */
+export const ProxyUserHeader = z
+	.string()
+	.trim()
+	.regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/, PROXY_USER_HEADER_MESSAGE);
+
+/** Which of the auth source's settings configuration fixes, so the API refuses to change them. */
+export const AuthSourceFixed = z.object({
+	source: z.boolean(),
+	trustedProxies: z.boolean(),
+	proxyUserHeader: z.boolean(),
+});
+export type AuthSourceFixed = z.infer<typeof AuthSourceFixed>;
+
+/** `GET /api/instance/auth-source`: the settings in effect, and which ones configuration fixes. */
+export const AuthSourceSettings = z.object({
+	source: SelfHostAuthSource,
+	/** Addresses and CIDRs, as typed. */
+	trustedProxies: z.array(z.string()),
+	proxyUserHeader: z.string(),
+	fixed: AuthSourceFixed,
+});
+export type AuthSourceSettings = z.infer<typeof AuthSourceSettings>;
+
+/**
+ * The body of `PUT /api/instance/auth-source`. A field left out keeps its value; a fixed field may
+ * be sent only with its configured value, so a form can send every field.
+ */
+export const AuthSourceChange = z.strictObject({
+	source: SelfHostAuthSource.optional(),
+	trustedProxies: z.array(z.string()).optional(),
+	proxyUserHeader: ProxyUserHeader.optional(),
+});
+export type AuthSourceChange = z.infer<typeof AuthSourceChange>;
+
 export const PluginInfo = z.object({
 	name: z.string(),
 	description: z.string(),

@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import type { EffectiveAuthSource } from "./auth-source-setting.ts";
 
 /** Which account a request acts for (ADR-0007 §3). The core never sees it. */
 export interface Session {
@@ -7,8 +8,9 @@ export interface Session {
 
 /** Where a request came from, as the connection reports it, and whether to believe its proxy. */
 export interface RequestSource {
+	/** The connecting address, never a forwarded header's. */
 	address: string | undefined;
-	/** The address is inside `TRUSTED_PROXIES`, so its `X-Forwarded-*` headers are honoured. */
+	/** The address is a trusted proxy, so its `X-Forwarded-*` headers are honoured. */
 	trusted: boolean;
 }
 
@@ -16,6 +18,8 @@ export interface RequestSource {
 export interface AppEnv {
 	Variables: {
 		source: RequestSource;
+		/** The auth source settings in effect when the request arrived. */
+		authSource: EffectiveAuthSource;
 		session: Session;
 	};
 }

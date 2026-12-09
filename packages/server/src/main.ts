@@ -2,7 +2,6 @@
 import { officialPlugins } from "@ultrasonics/registry";
 import { boot } from "./boot.ts";
 import { consoleLogger } from "./logger.ts";
-import { V1_UPGRADE_NOTICE } from "./v1-upgrade.ts";
 
 const logger = consoleLogger(process.env);
 const booting = boot({ env: process.env, registry: officialPlugins, logger });
@@ -29,7 +28,6 @@ process.on("SIGINT", stop);
 try {
 	const result = await booting;
 	if (!result.ok) {
-		if (result.upgradingFromV1) console.error(`${V1_UPGRADE_NOTICE}\n`);
 		console.error("ultrasonics cannot start until these are fixed:\n");
 		for (const problem of result.problems)
 			console.error(`${problem.setting}\n  ${problem.message}\n`);

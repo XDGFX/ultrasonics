@@ -1,15 +1,21 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { AppEnv, ClientAddress } from "./app-env.ts";
-import { type IpRange, inRanges } from "./ip-range.ts";
+import type { AuthSourceSetting } from "./auth-source-setting.ts";
+import { inRanges } from "./ip-range.ts";
 
-/** Records where each request came from, and whether that address is a trusted proxy. */
+/**
+ * Records where each request came from and whether that address is a trusted proxy, under the auth
+ * source settings in effect as it arrives, which it keeps until it finishes.
+ */
 export function requestSourceMiddleware(
 	clientAddress: ClientAddress,
-	trustedProxies: readonly IpRange[],
+	authSource: AuthSourceSetting,
 ): MiddlewareHandler<AppEnv> {
 	return async (c, next) => {
+		const settings = authSource.current();
 		const address = clientAddress(c);
-		c.set("source", { address, trusted: inRanges(address, trustedProxies) });
+		c.set("authSource", settings);
+		c.set("source", { address, trusted: inRanges(address, settings.ranges) });
 		await next();
 	};
 }

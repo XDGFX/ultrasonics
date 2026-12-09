@@ -1,14 +1,13 @@
 import { join } from "node:path";
 import { type EncryptionKey, resolveEncryptionKey } from "@ultrasonics/db";
 import { z } from "zod";
-import { type IpRange, parseIpRange } from "./ip-range.ts";
+import { ProxyUserHeader } from "./api.ts";
+import type { ConfiguredAuthSource } from "./auth-source-setting.ts";
+import { parseIpRange } from "./ip-range.ts";
 
 /** ADR-0015 §2: `oauth` stays a valid value; Phase 1 refuses to boot with it. */
 export const AuthSource = z.enum(["bootstrapped", "proxy", "oauth"]);
 export type AuthSource = z.infer<typeof AuthSource>;
-
-/** The sources Phase 1 boots with. */
-export type BootableAuthSource = Exclude<AuthSource, "oauth">;
 
 /** Named apart from {@link V1_DATABASE_FILE}, which shares the data directory under Docker. */
 export const DATABASE_FILE = "ultrasonics-v2.db";
@@ -23,9 +22,11 @@ export const HOSTED_LOGIN_REFUSAL =
 
 export interface Configuration {
 	encryptionKey: EncryptionKey;
-	authSource: BootableAuthSource;
-	trustedProxies: IpRange[];
-	proxyUserHeader: string;
+	/**
+	 * What `AUTH_SOURCE`, `TRUSTED_PROXIES` and `PROXY_USER_HEADER` set. Each is optional, and fixes
+	 * its field over the stored setting (ADR-0043 §2).
+	 */
+	authSource: ConfiguredAuthSource;
 	dataDir: string;
 	databasePath: string;
 	port: number;
@@ -41,7 +42,7 @@ export interface ConfigurationProblem {
 
 export type ConfigurationResult =
 	| { ok: true; configuration: Configuration }
-	| { ok: false; problems: ConfigurationProblem[]; dataDir: string };
+	| { ok: false; problems: ConfigurationProblem[] };
 
 const AUTH_SOURCE_CHOICES = `Set AUTH_SOURCE to one of:
   bootstrapped  no login: whoever reaches the app is its owner. For a trusted network.
@@ -49,7 +50,8 @@ const AUTH_SOURCE_CHOICES = `Set AUTH_SOURCE to one of:
 
 /**
  * Parses the environment before anything else happens (ADR-0015 §1). Every problem is collected,
- * so a first run needs one restart, not one per setting.
+ * so a fix needs one restart, not one per setting. Nothing here is required (ADR-0043): whether
+ * `proxy` has its trusted proxies is boot's to check, once the stored setting is read.
  */
 export async function parseConfiguration(
 	env: Record<string, string | undefined>,
@@ -62,46 +64,47 @@ export async function parseConfiguration(
 	const databasePath = join(dataDir, DATABASE_FILE);
 
 	const key = await resolveEncryptionKey(env.ENCRYPTION_KEY, databasePath);
-	if (!key.ok) {
-		problems.push({
-			setting: "ENCRYPTION_KEY",
-			message: `${key.error.message}. It encrypts your service credentials at rest. Set it to this freshly generated key:
-  ENCRYPTION_KEY=${key.error.freshKey}
-or to "auto" to keep a key file beside the database, which a backup of the data directory then carries with it.`,
-		});
+	if (!key.ok) problems.push({ setting: "ENCRYPTION_KEY", message: key.error.message });
+
+	const authSource: ConfiguredAuthSource = {};
+	const sourceText = setting("AUTH_SOURCE");
+	if (sourceText !== undefined) {
+		const source = AuthSource.safeParse(sourceText);
+		if (!source.success) {
+			problems.push({
+				setting: "AUTH_SOURCE",
+				message: `AUTH_SOURCE "${env.AUTH_SOURCE}" is not a session source. ${AUTH_SOURCE_CHOICES}`,
+			});
+		} else if (source.data === "oauth") {
+			problems.push({ setting: "AUTH_SOURCE", message: HOSTED_LOGIN_REFUSAL });
+		} else {
+			authSource.source = source.data;
+		}
 	}
 
-	const authSource = AuthSource.safeParse(setting("AUTH_SOURCE"));
-	if (!authSource.success) {
-		problems.push({
-			setting: "AUTH_SOURCE",
-			message: `${setting("AUTH_SOURCE") === undefined ? "AUTH_SOURCE is not set" : `AUTH_SOURCE "${env.AUTH_SOURCE}" is not a session source`}. ${AUTH_SOURCE_CHOICES}`,
-		});
-	} else if (authSource.data === "oauth") {
-		problems.push({ setting: "AUTH_SOURCE", message: HOSTED_LOGIN_REFUSAL });
-	}
-
-	const trustedProxies: IpRange[] = [];
 	const proxyEntries = (env.TRUSTED_PROXIES ?? "")
 		.split(",")
 		.map((entry) => entry.trim())
 		.filter((entry) => entry !== "");
-	const unparsed = proxyEntries.filter((entry) => {
-		const range = parseIpRange(entry);
-		if (range) trustedProxies.push(range);
-		return !range;
-	});
+	const unparsed = proxyEntries.filter((entry) => !parseIpRange(entry));
 	if (unparsed.length > 0) {
 		problems.push({
 			setting: "TRUSTED_PROXIES",
 			message: `TRUSTED_PROXIES must be comma-separated addresses or CIDRs; these are neither: ${unparsed.join(", ")}`,
 		});
-	} else if (authSource.data === "proxy" && trustedProxies.length === 0) {
-		problems.push({
-			setting: "TRUSTED_PROXIES",
-			message:
-				"AUTH_SOURCE=proxy needs TRUSTED_PROXIES: your reverse proxy's own address, such as 172.30.0.2 in compose.proxy.yaml. Name that one address, not its subnet, and publish no port of ultrasonics' own: anything else that can reach the port from a trusted address is let in as the owner.",
-		});
+	} else if (proxyEntries.length > 0) {
+		authSource.trustedProxies = proxyEntries;
+	}
+
+	const headerText = setting("PROXY_USER_HEADER");
+	if (headerText !== undefined) {
+		const header = ProxyUserHeader.safeParse(headerText);
+		if (header.success) authSource.proxyUserHeader = header.data;
+		else {
+			for (const issue of header.error.issues) {
+				problems.push({ setting: "PROXY_USER_HEADER", message: issue.message });
+			}
+		}
 	}
 
 	const port = z.coerce
@@ -123,22 +126,14 @@ or to "auto" to keep a key file beside the database, which a backup of the data 
 		});
 	}
 
-	if (
-		problems.length > 0 ||
-		!key.ok ||
-		!port.success ||
-		!authSource.success ||
-		authSource.data === "oauth"
-	) {
-		return { ok: false, problems, dataDir };
+	if (problems.length > 0 || !key.ok || !port.success) {
+		return { ok: false, problems };
 	}
 	return {
 		ok: true,
 		configuration: {
 			encryptionKey: key.key,
-			authSource: authSource.data,
-			trustedProxies,
-			proxyUserHeader: setting("PROXY_USER_HEADER") ?? "Remote-User",
+			authSource,
 			dataDir,
 			databasePath,
 			port: port.data,

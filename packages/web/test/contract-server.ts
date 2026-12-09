@@ -146,8 +146,6 @@ export function useContractServer(): (release?: ContractRelease) => Promise<{
 		const github = release && Bun.serve({ port: 0, fetch: () => Response.json(release.listed) });
 		const result = await boot({
 			env: {
-				ENCRYPTION_KEY: "0".repeat(64),
-				AUTH_SOURCE: "bootstrapped",
 				DATA_DIR: dir,
 				PORT: "0",
 				...(release ? { ULTRASONICS_VERSION: release.version } : {}),

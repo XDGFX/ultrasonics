@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { AUTO_KEY_FILE } from "../packages/db/src/encryption-key.ts";
 import { officialPlugins } from "../packages/registry/src/index.ts";
 import {
 	Applet,
@@ -18,13 +19,11 @@ import {
 	V1ImportReport,
 } from "../packages/server/src/api.ts";
 import { DATABASE_FILE, V1_DATABASE_FILE } from "../packages/server/src/configuration.ts";
-import { V1_UPGRADE_NOTICE } from "../packages/server/src/v1-upgrade.ts";
 
 /** Decision 6's budget for the uncompressed image, on each architecture. */
 const SIZE_BUDGET_BYTES = 400_000_000;
 /** The user the server runs as when `PUID` and `PGID` say nothing. */
 const DEFAULT_USER = "1000";
-const CONFIGURED = { ENCRYPTION_KEY: "auto", AUTH_SOURCE: "bootstrapped" };
 
 function argumentsOrUsage(): [image: string, expectedVersion: string] {
 	const [image, expectedVersion] = process.argv.slice(2);
@@ -192,7 +191,7 @@ async function firstRun() {
 		(await onVolume(volume, "stat", "-c", "%u:%g", "/config")) === "0:0",
 		"the fresh data directory is not root-owned, so this check would prove nothing",
 	);
-	const server = await start({ volume, env: CONFIGURED });
+	const server = await start({ volume });
 
 	const instance = await read(await server.get("/api/instance"), InstanceInfo);
 	expectThat(
@@ -221,6 +220,12 @@ async function firstRun() {
 	expectThat(user === DEFAULT_USER, `the server runs as user ${user}, not ${DEFAULT_USER}`);
 	const owner = await server.exec("stat", "-c", "%u", `/config/${DATABASE_FILE}`);
 	expectThat(owner === DEFAULT_USER, `${DATABASE_FILE} is owned by user ${owner}`);
+	// Nothing configured, so the server made its key; only the server's user may read it.
+	const key = await server.exec("stat", "-c", "%a %u", `/config/${AUTO_KEY_FILE}`);
+	expectThat(
+		key === `600 ${DEFAULT_USER}`,
+		`${AUTO_KEY_FILE} has mode and owner ${key}, not 600 ${DEFAULT_USER}`,
+	);
 
 	// The image's first probe comes after one interval where Docker has no shorter start interval.
 	await eventually("Docker to report the container healthy", 150, async () => {
@@ -234,7 +239,6 @@ async function aRun() {
 	const fixtures = join(repoRoot, "packages/plugins/local-playlists/test/fixtures");
 	const server = await start({
 		volume: await dataVolume(),
-		env: CONFIGURED,
 		options: ["-v", `${fixtures}:/fixtures:ro`],
 	});
 
@@ -276,33 +280,16 @@ async function v1Upgrade() {
 	// As v1 left it: root's directory and root's file, whoever owned the copy's source.
 	await onVolume(volume, "chown", "-R", "0:0", "/config");
 
-	// As a v1 compose file starts it: neither required setting, and `PUID` and `PGID` passed blank.
-	const refused = await docker(
-		"run",
-		...runArguments(containerName(), { volume, env: { PUID: "", PGID: "" } }),
-	);
-	expectThat(refused.exitCode !== 0, "the server started with neither required setting");
-	expectThat(
-		refused.stderr.includes(V1_UPGRADE_NOTICE),
-		`the refusal does not carry the upgrade notice:\n${refused.stderr}`,
-	);
-	for (const setting of ["ENCRYPTION_KEY", "AUTH_SOURCE"]) {
-		expectThat(
-			refused.stderr.includes(`\n${setting}\n`),
-			`the refusal does not list ${setting}:\n${refused.stderr}`,
-		);
-	}
-	const files = await onVolume(volume, "ls", "-A", "/config");
-	expectThat(!files.includes(DATABASE_FILE), `the refused start left ${DATABASE_FILE} behind`);
-	expectThat(
-		(await v1DatabaseHash(volume)) === before,
-		"the refused start changed the v1 database",
-	);
-
-	const server = await start({ volume, env: CONFIGURED });
+	// As a v1 compose file starts it, with only the tag changed: no setting of v2's, and `PUID` and
+	// `PGID` passed blank.
+	const server = await start({ volume, env: { PUID: "", PGID: "" } });
 	const report = await read(await server.get("/api/instance/v1-import"), V1ImportReport.nullable());
 	expectThat(report !== null, "the server booted on a v1 volume without importing it");
 	expectThat(report.imported + report.skipped > 0, "the import's report accounts for no applet");
+	const files = (await onVolume(volume, "ls", "-A", "/config")).split("\n");
+	for (const file of [DATABASE_FILE, AUTO_KEY_FILE]) {
+		expectThat(files.includes(file), `the tag-only upgrade left no ${file}`);
+	}
 	expectThat((await v1DatabaseHash(volume)) === before, "the import changed the v1 database");
 }
 
@@ -311,13 +298,12 @@ async function otherUsers() {
 	await onVolume(theirs, "chown", "1234:1234", "/config");
 	const asUser = await start({
 		volume: theirs,
-		env: CONFIGURED,
 		options: ["--user", "1234:1234"],
 	});
 	const user = await asUser.serverUser();
 	expectThat(user === "1234", `with --user 1234:1234 the server runs as user ${user}`);
 
-	const asRoot = await start({ volume: await dataVolume(), env: { ...CONFIGURED, PUID: "0" } });
+	const asRoot = await start({ volume: await dataVolume(), env: { PUID: "0" } });
 	const root = await asRoot.serverUser();
 	expectThat(root === "0", `with PUID=0 the server runs as user ${root}`);
 
@@ -332,7 +318,7 @@ async function otherUsers() {
 }
 
 async function stopping() {
-	const server = await start({ volume: await dataVolume(), env: CONFIGURED });
+	const server = await start({ volume: await dataVolume() });
 	// A server that ignored SIGTERM is killed at the end of the grace period, and exits 137.
 	await dockerOk("stop", server.name);
 	const exitCode = await server.inspect("{{.State.ExitCode}}");
