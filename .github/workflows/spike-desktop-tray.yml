@@ -1,0 +1,135 @@
+name: Spike - desktop tray
+
+# Spike only (branch spike/desktop-tray, never merged): can a Bun-compiled single file show a
+# tray / menu bar icon, and does a menu action reach the Bun parent? Runners cannot click, so the
+# self-tests simulate the clicks and check the plumbing.
+on:
+  push:
+    branches: [spike/desktop-tray]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: scripts/spike/tray
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Environment
+        shell: pwsh
+        run: |
+          [Environment]::OSVersion.VersionString
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          "session: $([System.Diagnostics.Process]::GetCurrentProcess().SessionId)"
+          "interactive: $([Environment]::UserInteractive)"
+          Get-Process explorer -ErrorAction SilentlyContinue | Select-Object Id, SessionId
+          powershell.exe -NoProfile -Command '$PSVersionTable.PSVersion.ToString(); (Get-ExecutionPolicy -List | Out-String)'
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, BehaviorMonitorEnabled, IsTamperProtected, AMProductVersion | Format-List
+          (Get-MpPreference).AttackSurfaceReductionRules_Ids
+      - name: Make an .ico for --windows-icon
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $fs = [IO.File]::Create("$PWD/spike.ico"); [System.Drawing.SystemIcons]::Information.Save($fs); $fs.Close()
+          (Get-Item spike.ico).Length
+      - name: FFI, from source
+        continue-on-error: true
+        run: bun win-ffi.ts --self-test
+      - name: FFI, compiled with --windows-hide-console and --windows-icon
+        continue-on-error: true
+        run: |
+          bun build --compile --windows-hide-console --windows-icon=spike.ico win-ffi.ts --outfile win-ffi.exe
+          ls -la win-ffi.exe
+          TRAY_LOG=ffi-compiled.log ./win-ffi.exe --self-test > ffi-stdout.log 2>&1; echo "exit $?"
+          echo "--- log file"; cat ffi-compiled.log; echo "--- stdout"; cat ffi-stdout.log
+      - name: PowerShell helper, from source (twice, for cold and warm start)
+        continue-on-error: true
+        run: |
+          bun win-ps.ts --self-test; echo "exit $?"
+          bun win-ps.ts --self-test; echo "exit $?"
+      - name: PowerShell helper, compiled with --windows-hide-console
+        continue-on-error: true
+        run: |
+          bun build --compile --windows-hide-console win-ps.ts --outfile win-ps.exe
+          TRAY_LOG=ps-compiled.log ./win-ps.exe --self-test > ps-stdout.log 2>&1; echo "exit $?"
+          echo "--- log file"; cat ps-compiled.log; echo "--- stdout"; cat ps-stdout.log
+      - name: PowerShell helper, parent killed
+        continue-on-error: true
+        shell: pwsh
+        working-directory: scripts/spike/tray
+        run: |
+          $env:TRAY_LOG = "$PWD/ps-kill.log"
+          $p = Start-Process -FilePath ./win-ps.exe -PassThru
+          Start-Sleep -Seconds 10
+          Get-Content ps-kill.log
+          $helper = [int]((Select-String -Path ps-kill.log -Pattern 'helper pid (\d+)').Matches[0].Groups[1].Value)
+          "helper alive before: $([bool](Get-Process -Id $helper -ErrorAction SilentlyContinue))"
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep -Seconds 4
+          "helper alive 4 s after parent killed: $([bool](Get-Process -Id $helper -ErrorAction SilentlyContinue))"
+      - name: Defender detections after the run
+        if: always()
+        shell: pwsh
+        run: |
+          Get-MpThreatDetection | Format-List
+          Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 30 -ErrorAction SilentlyContinue |
+            Where-Object { $_.Id -in 1006,1007,1015,1116,1117,1121,1122 } | Format-List TimeCreated, Id, Message
+          "done"
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Environment
+        run: sw_vers; uname -m; launchctl managername; pgrep -l Dock || echo "no Dock"; pgrep -l WindowServer || echo "no WindowServer"
+      - name: FFI, from source
+        continue-on-error: true
+        run: bun mac-ffi.ts --self-test
+      - name: FFI, compiled, menu self-test
+        continue-on-error: true
+        run: |
+          bun build --compile mac-ffi.ts --outfile mac-ffi
+          ./mac-ffi --self-test
+      - name: FFI, compiled in an .app (LSUIElement), quit Apple event
+        continue-on-error: true
+        run: LSUI=1 ./mac-bundle-test.sh mac-ffi.ts ffispike
+      - name: Plain executable in an .app, quit Apple event
+        continue-on-error: true
+        run: ./mac-bundle-test.sh mac-plain.ts plainspike
+      - name: JXA helper, from source (twice)
+        continue-on-error: true
+        run: |
+          bun mac-jxa.ts --self-test; echo "exit $?"
+          bun mac-jxa.ts --self-test; echo "exit $?"
+      - name: JXA helper, compiled
+        continue-on-error: true
+        run: |
+          bun build --compile mac-jxa.ts --outfile mac-jxa
+          ./mac-jxa --self-test; echo "exit $?"
+      - name: JXA helper, parent killed
+        continue-on-error: true
+        run: |
+          ./mac-jxa > jxa-kill.log 2>&1 & p=$!
+          sleep 5
+          kill -9 "$p"
+          sleep 3
+          cat jxa-kill.log
+          pgrep -fl "osascript -l JavaScript" && echo "ORPHAN LEFT" || echo "helper exited after parent SIGKILL"
