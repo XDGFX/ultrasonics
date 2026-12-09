@@ -6,9 +6,18 @@ Version 2 is a rewrite, and a few things version 1 had didn't come across. This 
 
 ### system command
 
-Version 1's `system command` output ran a shell command of your choosing. Version 2 doesn't run shell commands, because its code is also meant to run a hosted service, where many people's accounts share one machine.
+Version 1's `system command` output ran a shell command of your choosing. Version 2 doesn't run shell commands:
 
-To start an applet from your own script, call its [webhook](/schedules-and-webhooks#webhooks). Nothing in version 2 runs a command when a run ends. The importer skips `system command` applets.
+- A default install has no login. A command field would let anyone who can reach ultrasonics run any command.
+- The tools people ran live on the server or in other containers, not in ultrasonics' own container, so a command run there couldn't reach them.
+
+Instead:
+
+- To send a run's playlists to another tool, or to run a command on your server, use the [webhook output](/plugins/webhook-output) with a small listener on your server.
+- To copy playlists to a car, a USB stick or a portable player, use the [folder export](/plugins/folder-export).
+- [Connecting other tools](/connecting-other-tools) has a recipe for each.
+
+To start an applet from your own script, call its [webhook](/schedules-and-webhooks#webhooks). The importer skips `system command` applets.
 
 ### spotify mixer
 
