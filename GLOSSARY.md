@@ -234,9 +234,8 @@ no login wall on offer at all** (ADR-0008); a self-hoster wanting one runs a rev
 and supporting their proxy is outside ultrasonics' scope.
 _Avoid_: "a default, not a ceiling" — that framing is withdrawn by ADR-0008.
 _Avoid_: generalising this to "no setup", "no configuration" or "no env vars". The promise is about
-the **login wall and nothing else**. Self-host may reasonably require configuration — ADR-0009
-requires an explicit `ENCRYPTION_KEY` precisely because the wider reading, once assumed, argued for a
-weaker security default.
+the **login wall and nothing else**. Self-host starts with no configuration at all (ADR-0043), but
+that is a separate decision with its own trade-offs, not a consequence of this promise.
 
 **Login identity** — What a person presents to prove who they are: a `federated_identities` row
 holding a provider name and an opaque `subject_id` (ADR-0008). Hosted is **social OAuth only** —
