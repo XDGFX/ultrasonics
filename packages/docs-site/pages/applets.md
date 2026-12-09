@@ -49,7 +49,7 @@ Each plugin works on whole **playlists**, on a flat list of **songs**, or on bot
 ## saving, running, enabling and disabling
 
 - **save** keeps the applet. Nothing you change takes effect until you save, and the builder asks **leave without saving?** if you try to leave first.
-- **▶ run now** runs the saved applet straight away and opens the run. It's greyed out while you have unsaved changes. You can also run an applet with **▶** on the applets list, or with **▶ run again** on one of its runs.
+- **▶ run now** runs the saved applet straight away and opens the run. It appears once you've saved the applet, and is greyed out while you have unsaved changes. You can also run an applet with **▶** on the applets list, or with **▶ run again** on one of its runs.
 - **enabled**, beside the name, turns the applet's schedule and webhook on and off. Turn it off and save, and only **▶ run now** runs it. New applets start enabled. Disable one you're still building, or only want to run by hand for a while.
 - **×** on the applets list deletes an applet, and its runs with it.
 

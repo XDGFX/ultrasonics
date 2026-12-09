@@ -6,7 +6,7 @@ aside: false
 ![ultrasonics](/logo-dark.svg)
 
 ::: warning 2.0 is in beta
-These pages describe ultrasonics 2.0, published as the `beta` image tag. Some pages are still being written, and things may change before 2.0.0.
+These pages describe ultrasonics 2.0, published as the `beta` image tag. Things may change before 2.0.0.
 :::
 
 ultrasonics syncs your music playlists between the services you use. You build an applet from:
