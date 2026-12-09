@@ -122,7 +122,8 @@ export class WorkerExecutor implements PluginExecutor {
 				holdsSlot = true;
 				if (Date.now() >= payload.deadlineMs) return settle(TIMED_OUT);
 				try {
-					worker = new Worker(pluginWorker, { ref: false });
+					// Spike only: a compiled binary names its bundled worker entry, a `.js` path in bunfs.
+					worker = new Worker(process.env.ULTRASONICS_PLUGIN_WORKER ?? pluginWorker, { ref: false });
 				} catch (error) {
 					return fail(`Could not start the plugin's worker: ${describeError(error)}`);
 				}

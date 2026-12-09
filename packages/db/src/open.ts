@@ -89,7 +89,9 @@ function backUpBeforeMigrating(sqlite: Sqlite, path: string, migrationsFolder: s
  * database throws {@link V1DatabaseError} before anything writes to it.
  */
 export async function openDatabase(options: OpenOptions): Promise<OpenDatabase> {
-	const migrationsFolder = options.migrationsFolder ?? MIGRATIONS_FOLDER;
+	// Spike only: a compiled binary extracts its migrations and names them here.
+	const migrationsFolder =
+		options.migrationsFolder ?? process.env.ULTRASONICS_MIGRATIONS_DIR ?? MIGRATIONS_FOLDER;
 	const existed = existsSync(options.path);
 	if (existed && looksLikeV1(options.path)) throw new V1DatabaseError(options.path);
 	const sqlite = new Sqlite(options.path, { create: true, strict: true });

@@ -1,0 +1,184 @@
+name: Spike - bare metal
+
+# Spike only (branch spike/bare-metal, never merged): can ultrasonics run without Docker on
+# Windows, macOS and Linux, from source and as one compiled file?
+on:
+  push:
+    branches: [spike/bare-metal]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows-tests:
+    name: Test suite (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+      # Each half on its own, so a failure in one still shows the other.
+      - name: bun test (everything but the UI)
+        continue-on-error: true
+        run: bun test --path-ignore-patterns='packages/web/**' 2>&1 | tee bun-test.log; exit "${PIPESTATUS[0]}"
+      - name: UI tests
+        continue-on-error: true
+        run: bun run --cwd packages/web test 2>&1 | tee web-test.log; exit "${PIPESTATUS[0]}"
+      - name: The repo's own `bun run test`
+        continue-on-error: true
+        run: bun run test > run-test.log 2>&1; echo "exit $?"; tail -n 20 run-test.log
+      - name: Failures
+        if: always()
+        run: grep -E '^\(fail\)|error:' bun-test.log | head -n 300 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-test-logs
+          path: "*.log"
+          retention-days: 30
+
+  from-source:
+    name: From source (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+      - name: Build the UI
+        run: bun run --cwd packages/web build
+      - name: Smoke test
+        run: bun scripts/spike/bare-metal-smoke.ts "from source" bun packages/server/src/main.ts
+
+  single-file:
+    name: Single file, native build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: bun-windows-x64
+            file: ultrasonics.exe
+          - os: macos-latest
+            target: bun-darwin-arm64
+            file: ultrasonics
+          - os: ubuntu-24.04
+            target: bun-linux-x64
+            file: ultrasonics
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+      - name: Build the UI
+        run: bun run --cwd packages/web build
+      - name: Compile
+        run: bun scripts/spike/compile.ts "${{ matrix.target }}"
+      - name: Compile (minified, for the size only)
+        run: |
+          SPIKE_MINIFY=1 bun scripts/spike/compile.ts "${{ matrix.target }}" | tail -n 1
+          bun scripts/spike/compile.ts "${{ matrix.target }}" | tail -n 1
+      # Run from an empty directory away from the checkout, so nothing on disk beside the source helps.
+      - name: Smoke test the binary
+        run: |
+          mkdir -p "$RUNNER_TEMP/away"
+          cp "build/bin/${{ matrix.file }}" "$RUNNER_TEMP/away/"
+          bun scripts/spike/bare-metal-smoke.ts "single file (${{ matrix.target }})" "$RUNNER_TEMP/away/${{ matrix.file }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.target }}
+          path: build/bin/${{ matrix.file }}
+          retention-days: 30
+
+  cross-compile:
+    name: Single file, cross-compiled from Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+      - name: Build the UI
+        run: bun run --cwd packages/web build
+      - name: Compile every target
+        run: |
+          mkdir -p cross
+          for target in bun-windows-x64 bun-darwin-arm64 bun-linux-x64 bun-linux-arm64 bun-darwin-x64; do
+            bun scripts/spike/compile.ts "$target" | tail -n 1
+            mkdir -p "cross/$target"
+            mv build/bin/* "cross/$target/"
+          done
+          ls -lR cross
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross
+          path: cross
+          retention-days: 30
+
+  cross-smoke:
+    name: Cross-compiled binary on its own OS (${{ matrix.target }})
+    needs: cross-compile
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: bun-windows-x64
+            file: ultrasonics.exe
+          - os: macos-latest
+            target: bun-darwin-arm64
+            file: ultrasonics
+          - os: ubuntu-24.04
+            target: bun-linux-x64
+            file: ultrasonics
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross
+          path: cross
+      # Only the smoke script runs from the checkout; it needs no dependencies installed.
+      - name: Smoke test the binary
+        run: |
+          mkdir -p "$RUNNER_TEMP/away"
+          cp "cross/${{ matrix.target }}/${{ matrix.file }}" "$RUNNER_TEMP/away/"
+          chmod +x "$RUNNER_TEMP/away/${{ matrix.file }}"
+          bun scripts/spike/bare-metal-smoke.ts "cross-compiled (${{ matrix.target }})" "$RUNNER_TEMP/away/${{ matrix.file }}"
