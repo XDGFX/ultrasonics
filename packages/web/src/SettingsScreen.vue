@@ -10,6 +10,7 @@ import {
 	useApi,
 } from "./api-client.ts";
 import AppShell from "./AppShell.vue";
+import { authSources, configurationName } from "./auth-source.ts";
 import AuthSourceForm from "./AuthSourceForm.vue";
 import SettingsForm from "./SettingsForm.vue";
 import { statusDetail, wizardAction } from "./service-status.ts";
@@ -21,7 +22,7 @@ const version = ref<string>();
 const updateCheck = ref<boolean>();
 const authSource = ref<AuthSourceSettings>();
 onMounted(async () => {
-	const [listed, plugins, instance, source] = await Promise.all([
+	const [listed, plugins, instance, sourceSettings] = await Promise.all([
 		api.services.list(),
 		api.plugins(),
 		api.instance(),
@@ -31,10 +32,8 @@ onMounted(async () => {
 	catalogue.value = plugins;
 	version.value = instance.version;
 	updateCheck.value = instance.updateCheck;
-	authSource.value = source;
+	authSource.value = sourceSettings;
 });
-
-const sourceDescription = { bootstrapped: "no login", proxy: "behind your reverse proxy" } as const;
 
 const editingAuthSource = ref<{ issues: ValidationIssue[]; saved: boolean }>();
 
@@ -127,11 +126,11 @@ const checkState = (checked: Checked) =>
 
 		<template v-if="authSource">
 			<h3 class="key">auth source:</h3>
-			<div class="row plugin" :data-auth-source="authSource.source">
+			<div class="row setting" :data-auth-source="authSource.source">
 				<span class="what"
 					><b>{{ authSource.source }}</b>&nbsp;<span class="muted"
-						>· {{ sourceDescription[authSource.source]
-						}}<span v-if="authSource.fixed.source" data-fixed-by="AUTH_SOURCE"> · set by AUTH_SOURCE</span></span
+						>· {{ authSources[authSource.source].summary
+						}}<span v-if="authSource.fixed.source" :data-fixed-by="configurationName.source"> · set by {{ configurationName.source }}</span></span
 					></span
 				>
 				<span class="acts"><button type="button" title="edit auth source" @click="editAuthSource">✎</button></span>
@@ -185,7 +184,7 @@ const checkState = (checked: Checked) =>
 h3 { font-weight: 400; margin: 0 0 12px; }
 h3.key:not(:first-child) { margin-top: 28px; }
 .row { grid-template-columns: 34px auto 1fr auto; }
-.row.plugin { grid-template-columns: 1fr auto; }
+.row.plugin, .row.setting { grid-template-columns: 1fr auto; }
 .st { justify-content: center; background: var(--surface-1); }
 .tag-cell { padding: 0; }
 .tag { height: 100%; display: flex; align-items: center; padding: 4px 10px; background: var(--accent); color: var(--accent-fg); }

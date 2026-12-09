@@ -2,25 +2,12 @@
 import type { ValidationIssue } from "@ultrasonics/plugin-sdk";
 import { computed, ref, useId, watch } from "vue";
 import type { AuthSourceChange, AuthSourceSettings } from "./api-client.ts";
+import { type AuthSourceField, authSources, configurationName } from "./auth-source.ts";
 
 const props = withDefaults(defineProps<{ settings: AuthSourceSettings; issues?: ValidationIssue[] }>(), {
 	issues: () => [],
 });
 const emit = defineEmits<{ submit: [change: AuthSourceChange] }>();
-
-type Field = keyof AuthSourceSettings["fixed"];
-
-/** The configuration setting that fixes each field when it's set. */
-const configurationName: Record<Field, string> = {
-	source: "AUTH_SOURCE",
-	trustedProxies: "TRUSTED_PROXIES",
-	proxyUserHeader: "PROXY_USER_HEADER",
-};
-
-const choices = [
-	{ value: "bootstrapped", help: "no login. whoever can reach this page is the owner. for a network you trust." },
-	{ value: "proxy", help: "a reverse proxy in front of ultrasonics logs people in." },
-] as const;
 
 const id = useId();
 const source = ref(props.settings.source);
@@ -38,14 +25,19 @@ watch(
 const onProxy = computed(() => source.value === "proxy");
 const switchingToProxy = computed(() => onProxy.value && props.settings.source !== "proxy");
 
-/** Each issue at its field's first path segment; any other, or one for a hidden field, above the form. */
+/**
+ * Each issue at its field, by its path's first segment so a trusted address's `[field, index]` lands
+ * on the one input; any other, or one for a hidden field, above the form.
+ */
 const placed = computed(() => {
-	const shown = new Set<string>(onProxy.value ? ["source", "trustedProxies", "proxyUserHeader"] : ["source"]);
-	const byField = new Map<string, string[]>();
+	const shown = new Set<PropertyKey | undefined>(
+		onProxy.value ? (Object.keys(configurationName) as AuthSourceField[]) : ["source"],
+	);
+	const byField = new Map<PropertyKey | undefined, string[]>();
 	const above: string[] = [];
 	for (const { path, message } of props.issues) {
-		const field = String(path[0]);
-		if (path.length > 0 && shown.has(field)) byField.set(field, [...(byField.get(field) ?? []), message]);
+		const [field] = path;
+		if (shown.has(field)) byField.set(field, [...(byField.get(field) ?? []), message]);
 		else above.push(message);
 	}
 	return { byField, above };
@@ -54,6 +46,7 @@ const placed = computed(() => {
 function submit() {
 	emit("submit", {
 		source: source.value,
+		// Blank entries are dropped, so a trailing comma isn't an address the server must refuse.
 		trustedProxies: trustedProxies.value
 			.split(",")
 			.map((entry) => entry.trim())
@@ -66,21 +59,21 @@ function submit() {
 <template>
 	<form class="auth-source-form" novalidate @submit.prevent="submit">
 		<div v-if="placed.above.length > 0" class="form-issues" role="alert">
-			<p v-for="message in placed.above" :key="message">{{ message }}</p>
+			<p v-for="(message, index) in placed.above" :key="index">{{ message }}</p>
 		</div>
 
 		<fieldset class="choice" :disabled="settings.fixed.source">
-			<label v-for="choice in choices" :key="choice.value" class="choice-card" :class="{ on: choice.value === source }">
-				<input v-model="source" type="radio" name="source" :value="choice.value" />
+			<label v-for="(choice, value) in authSources" :key="value" class="choice-card" :class="{ on: value === source }">
+				<input v-model="source" type="radio" name="source" :value="value" />
 				<span>
-					<b>{{ choice.value }}</b>
+					<b>{{ value }}</b>
 					<span class="help">{{ choice.help }}</span>
 				</span>
 			</label>
-			<p v-if="settings.fixed.source" class="help" data-fixed-by="AUTH_SOURCE">
+			<p v-if="settings.fixed.source" class="help" :data-fixed-by="configurationName.source">
 				set by {{ configurationName.source }} in your configuration.
 			</p>
-			<p v-for="message in placed.byField.get('source') ?? []" :key="message" class="issue">{{ message }}</p>
+			<p v-for="(message, index) in placed.byField.get('source') ?? []" :key="index" class="issue">{{ message }}</p>
 		</fieldset>
 
 		<template v-if="onProxy">
@@ -96,10 +89,10 @@ function submit() {
 					:aria-invalid="placed.byField.has('trustedProxies') || undefined"
 				/>
 				<p class="help">your reverse proxy's own address. name that one address, not its subnet.</p>
-				<p v-if="settings.fixed.trustedProxies" class="help" data-fixed-by="TRUSTED_PROXIES">
+				<p v-if="settings.fixed.trustedProxies" class="help" :data-fixed-by="configurationName.trustedProxies">
 					set by {{ configurationName.trustedProxies }} in your configuration.
 				</p>
-				<p v-for="message in placed.byField.get('trustedProxies') ?? []" :key="message" class="issue">
+				<p v-for="(message, index) in placed.byField.get('trustedProxies') ?? []" :key="index" class="issue">
 					{{ message }}
 				</p>
 			</div>
@@ -115,10 +108,10 @@ function submit() {
 					:aria-invalid="placed.byField.has('proxyUserHeader') || undefined"
 				/>
 				<p class="help">the header your proxy puts the logged-in user's name in.</p>
-				<p v-if="settings.fixed.proxyUserHeader" class="help" data-fixed-by="PROXY_USER_HEADER">
+				<p v-if="settings.fixed.proxyUserHeader" class="help" :data-fixed-by="configurationName.proxyUserHeader">
 					set by {{ configurationName.proxyUserHeader }} in your configuration.
 				</p>
-				<p v-for="message in placed.byField.get('proxyUserHeader') ?? []" :key="message" class="issue">
+				<p v-for="(message, index) in placed.byField.get('proxyUserHeader') ?? []" :key="index" class="issue">
 					{{ message }}
 				</p>
 			</div>

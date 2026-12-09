@@ -346,8 +346,17 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 				if (seed.authSourceRefusal) {
 					return { ok: false, issues: structuredClone(seed.authSourceRefusal) };
 				}
-				const given = Object.entries(change).filter(([, value]) => value !== undefined);
-				authSource = { ...authSource, ...structuredClone(Object.fromEntries(given)) };
+				const {
+					source = authSource.source,
+					trustedProxies = authSource.trustedProxies,
+					proxyUserHeader = authSource.proxyUserHeader,
+				} = change;
+				authSource = {
+					...authSource,
+					source,
+					trustedProxies: [...trustedProxies],
+					proxyUserHeader,
+				};
 				return { ok: true, value: structuredClone(authSource) };
 			},
 		},
