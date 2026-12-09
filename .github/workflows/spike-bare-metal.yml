@@ -49,7 +49,7 @@ jobs:
           for dir in lint scripts packages/*/ packages/plugins/*/; do
             case "$dir" in packages/web/|packages/plugins/) continue;; esac
             ls "$dir" >/dev/null 2>&1 || continue
-            bun test "$dir" > isolated.tmp 2>&1
+            bun test "$dir" > isolated.tmp 2>&1 || true
             counts="$(sed 's/\x1b\[[0-9;]*m//g' isolated.tmp | grep -E "^ *[0-9]+ (pass|fail)$" | tr -s " \n" " ")"
             echo "ISOLATED $dir $counts" | tee -a isolated.log
             cat isolated.tmp >> isolated-full.log
