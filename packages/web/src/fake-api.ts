@@ -17,6 +17,7 @@ import {
 	type Applet,
 	type AppletDraft,
 	type AppletListing,
+	type AuthSourceSettings,
 	type CheckResult,
 	type Exposure,
 	type PluginInfo,
@@ -66,6 +67,10 @@ export interface FakeSeed {
 	update?: UpdateNotice;
 	/** The v1 import's report; no import ran when absent. */
 	v1Import?: V1ImportReport;
+	/** The auth source in effect; the server's no-row default when absent. */
+	authSource?: AuthSourceSettings;
+	/** Issues every auth source save is refused with, as the server's checks would answer. */
+	authSourceRefusal?: ValidationIssue[];
 	applets?: FakeApplet[];
 	grants?: Partial<Record<Service, ServiceStatus["status"]>>;
 	/** Stored persistent settings by plugin name, which need not parse. */
@@ -195,6 +200,12 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 	const updateCheck = seed.updateCheck ?? false;
 	let update = updateCheck ? seed.update : undefined;
 	const v1Import = seed.v1Import && { ...seed.v1Import };
+	let authSource: AuthSourceSettings = structuredClone(seed.authSource) ?? {
+		source: "bootstrapped",
+		trustedProxies: [],
+		proxyUserHeader: "Remote-User",
+		fixed: { source: false, trustedProxies: false, proxyUserHeader: false },
+	};
 	const grants = new Map(Object.entries(seed.grants ?? {})) as Map<
 		Service,
 		ServiceStatus["status"]
@@ -327,6 +338,17 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 			dismiss: async () => {
 				if (!v1Import) throw new ApiError(404, "The v1 import was not found");
 				v1Import.dismissed = true;
+			},
+		},
+		authSource: {
+			get: async () => structuredClone(authSource),
+			save: async (change) => {
+				if (seed.authSourceRefusal) {
+					return { ok: false, issues: structuredClone(seed.authSourceRefusal) };
+				}
+				const given = Object.entries(change).filter(([, value]) => value !== undefined);
+				authSource = { ...authSource, ...structuredClone(Object.fromEntries(given)) };
+				return { ok: true, value: structuredClone(authSource) };
 			},
 		},
 		plugins: async () => structuredClone(catalogue),

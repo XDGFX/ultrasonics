@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import type { ValidationIssue } from "@ultrasonics/plugin-sdk";
 import { computed, onMounted, ref } from "vue";
-import { type CheckResult, type PluginInfo, type ServiceStatus, useApi } from "./api-client.ts";
+import {
+	type AuthSourceChange,
+	type AuthSourceSettings,
+	type CheckResult,
+	type PluginInfo,
+	type ServiceStatus,
+	useApi,
+} from "./api-client.ts";
 import AppShell from "./AppShell.vue";
+import AuthSourceForm from "./AuthSourceForm.vue";
 import SettingsForm from "./SettingsForm.vue";
 import { statusDetail, wizardAction } from "./service-status.ts";
 
@@ -11,17 +19,38 @@ const services = ref<ServiceStatus[]>([]);
 const catalogue = ref<PluginInfo[]>([]);
 const version = ref<string>();
 const updateCheck = ref<boolean>();
+const authSource = ref<AuthSourceSettings>();
 onMounted(async () => {
-	const [listed, plugins, instance] = await Promise.all([
+	const [listed, plugins, instance, source] = await Promise.all([
 		api.services.list(),
 		api.plugins(),
 		api.instance(),
+		api.authSource.get(),
 	]);
 	services.value = listed;
 	catalogue.value = plugins;
 	version.value = instance.version;
 	updateCheck.value = instance.updateCheck;
+	authSource.value = source;
 });
+
+const sourceDescription = { bootstrapped: "no login", proxy: "behind your reverse proxy" } as const;
+
+const editingAuthSource = ref<{ issues: ValidationIssue[]; saved: boolean }>();
+
+function editAuthSource() {
+	editing.value = undefined;
+	editingAuthSource.value = { issues: [], saved: false };
+}
+
+async function saveAuthSource(change: AuthSourceChange) {
+	const current = editingAuthSource.value;
+	if (!current) return;
+	const result = await api.authSource.save(change);
+	current.issues = result.ok ? [] : result.issues;
+	current.saved = result.ok;
+	if (result.ok) authSource.value = result.value;
+}
 
 const configurable = computed(() =>
 	catalogue.value.filter((plugin) => plugin.persistentSettings || plugin.checkable),
@@ -41,6 +70,7 @@ const editing = ref<{
 
 async function edit(plugin: PluginInfo) {
 	const stored = await api.settings.get(plugin.name);
+	editingAuthSource.value = undefined;
 	editing.value = { plugin, ...stored, saved: false, checking: false };
 }
 
@@ -95,13 +125,31 @@ const checkState = (checked: Checked) =>
 			<span class="acts"><button type="button" title="edit settings" @click="edit(plugin)">✎</button></span>
 		</div>
 
+		<template v-if="authSource">
+			<h3 class="key">auth source:</h3>
+			<div class="row plugin" :data-auth-source="authSource.source">
+				<span class="what"
+					><b>{{ authSource.source }}</b>&nbsp;<span class="muted"
+						>· {{ sourceDescription[authSource.source]
+						}}<span v-if="authSource.fixed.source" data-fixed-by="AUTH_SOURCE"> · set by AUTH_SOURCE</span></span
+					></span
+				>
+				<span class="acts"><button type="button" title="edit auth source" @click="editAuthSource">✎</button></span>
+			</div>
+		</template>
+
 		<p v-if="version" class="muted version" data-version>ultrasonics {{ version }}</p>
 		<p v-if="updateCheck !== undefined" class="muted update-check" :data-update-check="updateCheck ? 'on' : 'off'">
 			<template v-if="updateCheck">update check: on. <code>UPDATE_CHECK=off</code> turns it off.</template>
 			<template v-else>update check: off.</template>
 		</p>
 
-		<template v-if="editing" #panel>
+		<template v-if="editingAuthSource && authSource" #panel>
+			<h3>auth source</h3>
+			<AuthSourceForm :settings="authSource" :issues="editingAuthSource.issues" @submit="saveAuthSource" />
+			<p v-if="editingAuthSource.saved" class="accent" role="status" data-saved>saved.</p>
+		</template>
+		<template v-else-if="editing" #panel>
 			<h3><span class="key">plugin:</span> {{ editing.plugin.name }}</h3>
 			<SettingsForm
 				v-if="editing.plugin.persistentSettings"

@@ -7,6 +7,8 @@ import type {
 	AppletListing,
 	AuthChallenge,
 	AuthRequirement,
+	AuthSourceChange,
+	AuthSourceSettings,
 	CheckResult,
 	ConfigureResult,
 	ConnectOutcome,
@@ -35,6 +37,8 @@ export type {
 	AppletDefinition,
 	AppletDraft,
 	AppletListing,
+	AuthSourceChange,
+	AuthSourceSettings,
 	CheckResult,
 	ConfigureResult,
 	ConnectOutcome,
@@ -90,6 +94,12 @@ export interface ApiClient {
 		get(): Promise<V1ImportReport | null>;
 		/** Hides the notice for good; the report stays readable. */
 		dismiss(): Promise<void>;
+	};
+	/** The install's auth source: the settings in effect, and which ones configuration fixes. */
+	authSource: {
+		get(): Promise<AuthSourceSettings>;
+		/** A field left out keeps its value; a fixed field may be sent with its configured value. */
+		save(change: AuthSourceChange): Promise<SaveResult<AuthSourceSettings>>;
 	};
 	plugins(): Promise<PluginInfo[]>;
 	applets: {

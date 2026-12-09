@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { RunEvent } from "@ultrasonics/core/run-events";
 import { toFormSchema } from "@ultrasonics/plugin-sdk";
-import type { ApiError, AppletDraft } from "./api-client.ts";
+import type { ApiError, AppletDraft, AuthSourceSettings } from "./api-client.ts";
 import { createFakeApi } from "./fake-api.ts";
 import { catalogue, deduplicate, plex, spotify } from "./fake-catalogue.ts";
 import { authFailedRun, partialRun, succeededRun } from "./fake-runs.ts";
@@ -134,6 +134,33 @@ describe("the fake ApiClient", () => {
 		const api = createFakeApi({ plugins: catalogue, version: "2.0.0", update });
 		expect(await api.instance()).toMatchObject({ updateCheck: false, update: null });
 		expect(await api.dismissUpdate("2.0.1").catch((error: ApiError) => error.status)).toBe(404);
+	});
+
+	test("answers the auth source with no row stored, then stores a save, keeping what it leaves out", async () => {
+		const api = createFakeApi({ plugins: catalogue });
+		const unfixed = { source: false, trustedProxies: false, proxyUserHeader: false };
+		expect(await api.authSource.get()).toEqual({
+			source: "bootstrapped",
+			trustedProxies: [],
+			proxyUserHeader: "Remote-User",
+			fixed: unfixed,
+		});
+		const saved = await api.authSource.save({ source: "proxy", trustedProxies: ["172.30.0.2"] });
+		const expected: AuthSourceSettings = {
+			source: "proxy",
+			trustedProxies: ["172.30.0.2"],
+			proxyUserHeader: "Remote-User",
+			fixed: unfixed,
+		};
+		expect(saved).toEqual({ ok: true, value: expected });
+		expect(await api.authSource.get()).toEqual(expected);
+	});
+
+	test("refuses an auth source save with the issues it was given, storing nothing", async () => {
+		const issues = [{ path: ["proxyUserHeader"], message: "no header" }];
+		const api = createFakeApi({ plugins: catalogue, authSourceRefusal: issues });
+		expect(await api.authSource.save({ source: "proxy" })).toEqual({ ok: false, issues });
+		expect((await api.authSource.get()).source).toBe("bootstrapped");
 	});
 
 	test("completes an oauth flow through a URL inside the app", async () => {
