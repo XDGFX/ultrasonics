@@ -326,7 +326,11 @@ export class SubsonicClient {
 		const credentials = signedIn ? this.#credentials() : undefined;
 		const body = await this.#send(endpoint, parameters, credentials);
 		const envelope = Envelope.safeParse(body);
-		if (!envelope.success) throw this.#unreadable(endpoint);
+		if (!envelope.success) {
+			// Spike only: what a Windows run received.
+			console.error("SPIKE-DIAG envelope", endpoint, JSON.stringify(body).slice(0, 600), JSON.stringify(envelope.error.issues).slice(0, 600));
+			throw this.#unreadable(endpoint);
+		}
 		const response = envelope.data["subsonic-response"];
 		if (response.status === "failed") {
 			if (response.error === undefined) throw this.#unreadable(endpoint);
@@ -392,6 +396,7 @@ export class SubsonicClient {
 		try {
 			return JSON.parse(text) as unknown;
 		} catch {
+			console.error("SPIKE-DIAG json", endpoint, response.status, JSON.stringify([...response.headers]), JSON.stringify(text.slice(0, 300)));
 			throw this.#unreadable(endpoint);
 		}
 	}

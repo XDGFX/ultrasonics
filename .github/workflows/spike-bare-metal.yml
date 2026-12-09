@@ -16,10 +16,18 @@ defaults:
 
 jobs:
   windows-tests:
-    name: Test suite (windows-latest)
+    name: Test suite (windows-latest, ${{ matrix.eol }} checkout)
+    strategy:
+      fail-fast: false
+      matrix:
+        # crlf is what a Windows git does by default with no .gitattributes; lf turns that off.
+        eol: [crlf, lf]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
+      - name: Line endings
+        if: matrix.eol == 'lf'
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -35,16 +43,16 @@ jobs:
       - name: UI tests
         continue-on-error: true
         run: bun run --cwd packages/web test 2>&1 | tee web-test.log; exit "${PIPESTATUS[0]}"
-      - name: The repo's own `bun run test`
-        continue-on-error: true
-        run: bun run test > run-test.log 2>&1; echo "exit $?"; tail -n 20 run-test.log
+      - name: Diagnostics
+        if: always()
+        run: grep -a "SPIKE-DIAG" bun-test.log | head -n 20 | cut -c1-1500 || true
       - name: Failures
         if: always()
         run: grep -E '^\(fail\)|error:' bun-test.log | head -n 300 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-test-logs
+          name: windows-test-logs-${{ matrix.eol }}
           path: "*.log"
           retention-days: 30
 
