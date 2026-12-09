@@ -40,6 +40,20 @@ jobs:
       - name: bun test (everything but the UI)
         continue-on-error: true
         run: bun test --path-ignore-patterns='packages/web/**' 2>&1 | tee bun-test.log; exit "${PIPESTATUS[0]}"
+      - name: Loopback fetch probe
+        run: bun scripts/spike/windows-fetch-diag.ts
+      # Each package in its own process, so one file's leaked stub cannot fail another package.
+      - name: bun test, one process per package
+        continue-on-error: true
+        run: |
+          for dir in lint scripts packages/*/ packages/plugins/*/; do
+            case "$dir" in packages/web/|packages/plugins/) continue;; esac
+            ls "$dir" >/dev/null 2>&1 || continue
+            bun test "$dir" > isolated.tmp 2>&1
+            counts="$(sed 's/\x1b\[[0-9;]*m//g' isolated.tmp | grep -E "^ *[0-9]+ (pass|fail)$" | tr -s " \n" " ")"
+            echo "ISOLATED $dir $counts" | tee -a isolated.log
+            cat isolated.tmp >> isolated-full.log
+          done
       - name: UI tests
         continue-on-error: true
         run: bun run --cwd packages/web test 2>&1 | tee web-test.log; exit "${PIPESTATUS[0]}"
