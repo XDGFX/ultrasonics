@@ -50,11 +50,19 @@ Without the key, ultrasonics can't read your saved connections. If the key file 
 
 To keep the key apart from your backups:
 
-1. Set `ENCRYPTION_KEY` in `compose.yaml` to 64 hex characters:
-   - on a new install, the output of `openssl rand -hex 32`;
+1. In `compose.yaml`, remove the `#` and the space after it from `environment:` and from the `ENCRYPTION_KEY` line, if they have one.
+2. Replace everything after `ENCRYPTION_KEY: ` on that line with 64 hex characters:
+   - on a new install, the output of `openssl rand -hex 32`, run on any machine;
    - on an install with connections, the key in `config/ultrasonics.key`, or you'd connect each service again.
-2. Run `docker compose up -d`.
-3. Store the key somewhere safe, and delete `config/ultrasonics.key` if it's there.
+3. Run `docker compose up -d`.
+4. Store the key somewhere safe, such as a password manager.
+5. Once the log shows ultrasonics has started, delete the key file, if it's there:
+
+   ```sh
+   rm config/ultrasonics.key
+   ```
+
+   If that's refused, run it as `sudo rm config/ultrasonics.key`.
 
 Once you set it, keep the line: it's the only copy of the key ultrasonics has.
 

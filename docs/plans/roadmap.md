@@ -215,7 +215,9 @@ them. 2.0 does not wait for this phase: a service that lands after the release s
 Cal presses publish. The first beta, `2.0.0-beta.1`, is on the registry (2026-12-07). The docs site is
 live at https://xdgfx.github.io/ultrasonics/ (2026-12-07). The migration guide was tested against a
 real v1 install on 2026-12-08 ([#286](https://github.com/XDGFX/ultrasonics/issues/286)), going back
-on a local build of v1's last release, since `:1` isn't published yet. v1's last release waits until
+on a local build of v1's last release, since `:1` isn't published yet. The install and upgrade steps
+that changed when self-host started on defaults (ADR-0043) were followed again on `2.0.0-beta.3` on
+2026-12-09 ([#363](https://github.com/XDGFX/ultrasonics/issues/363)). v1's last release waits until
 Cal has tried v2.
 
 Multi-arch Docker image, a real docs site (v1's README admits documentation was "incomplete"), a
