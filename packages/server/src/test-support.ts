@@ -8,12 +8,16 @@ import { type OpenDatabase, openDatabase, resolveEncryptionKey } from "@ultrason
 import type { PluginRegistry } from "@ultrasonics/plugin-sdk";
 import type { z } from "zod";
 import { fixtureRegistry } from "../test/fixture-plugins.ts";
+import type { SelfHostAuthSource } from "./api.ts";
 import { type App, createApp } from "./app.ts";
 import type { PkceFlow } from "./auth/pkce-flow.ts";
+import {
+	type ConfiguredAuthSource,
+	DEFAULT_AUTH_SOURCE,
+	openAuthSourceSetting,
+} from "./auth-source-setting.ts";
 import { loadCatalogue } from "./catalogue.ts";
-import type { BootableAuthSource } from "./configuration.ts";
 import { DATABASE_FILE } from "./configuration.ts";
-import { parseIpRange } from "./ip-range.ts";
 import type { Logger } from "./logger.ts";
 import type { RunStarter } from "./run-starter.ts";
 import type { Scheduler } from "./scheduler.ts";
@@ -57,8 +61,12 @@ export const CLIENT_ADDRESS_HEADER = "x-test-client-address";
 export const TEST_KEY_HEX = "0".repeat(64);
 
 export interface TestAppOptions {
-	authSource?: BootableAuthSource;
+	/** The stored auth source, as the settings screen saves it; `bootstrapped` when absent. */
+	authSource?: SelfHostAuthSource;
+	/** The stored trusted proxies; none when absent. */
 	trustedProxies?: string[];
+	/** What configuration sets, and so fixes, over the stored settings. */
+	configured?: ConfiguredAuthSource;
 	registry?: PluginRegistry;
 	webRoot?: string;
 	pkce?: PkceFlow;
@@ -154,18 +162,24 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 		if (!catalogue.ok) throw new Error(catalogue.problems.join("\n"));
 		const logger = recordingLogger();
 		const clock = { now: Date.now() };
+		/** The auth source as boot opens it, failing the test on a refusal. */
+		const openAuthSource = async (configured: ConfiguredAuthSource) => {
+			const opened = await openAuthSourceSetting(db, configured);
+			if (!opened.ok) throw new Error(opened.problem.message);
+			return opened.setting;
+		};
+		if (options.authSource || options.trustedProxies) {
+			await (await openAuthSource({})).save({
+				...DEFAULT_AUTH_SOURCE,
+				source: options.authSource ?? "bootstrapped",
+				trustedProxies: options.trustedProxies ?? [],
+			});
+		}
 		const build: TestApp["restart"] = async () => {
 			const queue = createRunQueue();
 			const { app, scheduler, runs, updateChecker } = await createApp({
-				configuration: {
-					authSource: options.authSource ?? "bootstrapped",
-					trustedProxies: (options.trustedProxies ?? []).flatMap(
-						(text) => parseIpRange(text) ?? [],
-					),
-					proxyUserHeader: "Remote-User",
-					dataDir,
-					updateCheck: options.updateCheckSetting ?? true,
-				},
+				configuration: { dataDir, updateCheck: options.updateCheckSetting ?? true },
+				authSource: await openAuthSource(options.configured ?? {}),
 				db,
 				registry,
 				catalogue: catalogue.catalogue,

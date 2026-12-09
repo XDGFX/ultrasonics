@@ -134,6 +134,7 @@
 		{
 			"includes": [
 				"packages/server/src/session-middleware.ts",
+				"packages/server/src/auth-source-setting.ts",
 				"packages/server/src/operator-settings.ts"
 			],
 			"linter": {

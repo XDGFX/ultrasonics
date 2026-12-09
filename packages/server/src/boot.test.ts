@@ -1,10 +1,15 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InProcessExecutor } from "@ultrasonics/core";
-import { type AccountStore, openDatabase, resolveEncryptionKey } from "@ultrasonics/db";
+import {
+	type AccountStore,
+	AUTO_KEY_FILE,
+	openDatabase,
+	resolveEncryptionKey,
+} from "@ultrasonics/db";
 import { defineAuth, definePlugin } from "@ultrasonics/plugin-sdk";
 import { z } from "zod";
 import { type FakeGitHub, release, startFakeGitHub } from "../test/fake-github-releases.ts";
@@ -24,6 +29,7 @@ import {
 	type RunNowResult,
 	RunSummary,
 } from "./api.ts";
+import { PROXY_NEEDS_TRUSTED_PROXIES, UNREADABLE_AUTH_SOURCE } from "./auth-source-setting.ts";
 import { type BootResult, boot, LISTENING } from "./boot.ts";
 import { DATABASE_FILE, HOSTED_LOGIN_REFUSAL, V1_DATABASE_FILE } from "./configuration.ts";
 import {
@@ -117,50 +123,142 @@ const storedRun = (runId: string) => withStore((store) => store.runs.get(runId))
 
 const settingsOf = (result: BootResult) => (result.ok ? [] : result.problems.map((p) => p.setting));
 
+/** Boots again on the last test's data directory, as a restart with changed settings would. */
+async function rebootWith(
+	overrides: Record<string, string | undefined>,
+	logger = recordingLogger(),
+) {
+	if (booted?.ok) await booted.stop();
+	booted = await boot({
+		env: { DATA_DIR: dataDir, PORT: "0", ...overrides },
+		registry: fixtureRegistry,
+		logger,
+		updateCheck: NO_GITHUB,
+	});
+	return booted;
+}
+
+/**
+ * The source a booted server runs on, read from how it treats a request from loopback with no
+ * login header: `bootstrapped` lets it in, `proxy` answers `401`.
+ */
+async function sourceOf(result: BootResult) {
+	if (!result.ok) throw new Error(JSON.stringify(result.problems));
+	const { status } = await fetch(new URL("/api/instance", result.server.url));
+	if (status === 200) return "bootstrapped";
+	if (status === 401) return "proxy";
+	throw new Error(`/api/instance answered ${status}`);
+}
+
+/** Writes a grant into a database made under `KEY` in a fresh data directory. */
+async function encryptedUnderKey() {
+	env({});
+	await withStore((store) => store.credentials.put("spotify", { accessToken: "a" }, null));
+}
+
+const PROXIED = { AUTH_SOURCE: "proxy", TRUSTED_PROXIES: "172.30.0.2" };
+
 describe("configuration", () => {
-	test("every unset required setting is explained before boot exits", async () => {
+	test("an empty environment boots on bootstrapped, with a key file it made", async () => {
 		const result = await bootWith({});
-		expect(settingsOf(result)).toEqual(["ENCRYPTION_KEY", "AUTH_SOURCE"]);
+
+		expect(await sourceOf(result)).toBe("bootstrapped");
+		expect(statSync(join(dataDir, AUTO_KEY_FILE)).mode & 0o777).toBe(0o600);
 	});
 
-	test("a refusal on an empty data directory is not an upgrade from v1", async () => {
-		const result = await bootWith({});
-		if (result.ok) throw new Error("booted without its required settings");
-		expect(result.upgradingFromV1).toBe(false);
+	test("the listening line names the source, and says when AUTH_SOURCE sets it", async () => {
+		const unset = recordingLogger();
+		await bootWith({}, fixtureRegistry, unset);
+		const set = recordingLogger();
+		await rebootWith({ AUTH_SOURCE: "bootstrapped" }, set);
+
+		const listening = (logger: typeof set) => logger.lines.find((line) => line.includes(LISTENING));
+		expect(listening(unset)).toEndWith("(auth source bootstrapped)");
+		expect(listening(set)).toEndWith("(auth source bootstrapped, set by AUTH_SOURCE)");
 	});
 
-	test("an unset ENCRYPTION_KEY prints a fresh key that resolves", async () => {
-		const result = await bootWith({ AUTH_SOURCE: "bootstrapped" });
-		if (result.ok) throw new Error("booted without a key");
-		const fresh = result.problems[0]?.message.match(/[0-9a-f]{64}/)?.[0];
-		expect(fresh).toBeDefined();
-		expect((await resolveEncryptionKey(fresh, join(dataDir, DATABASE_FILE))).ok).toBe(true);
+	test("a lost key refuses boot, naming the key file and printing no key", async () => {
+		await encryptedUnderKey();
+
+		const result = await rebootWith({});
+
+		expect(result.ok ? [] : result.problems).toEqual([
+			{
+				setting: "ENCRYPTION_KEY",
+				message: `The database holds encrypted connections, but there's no key file at ${join(dataDir, AUTO_KEY_FILE)} and ENCRYPTION_KEY doesn't give a key. A new key couldn't read them, so ultrasonics won't make one. Put ultrasonics.key back from your backup of ${dataDir}, or set ENCRYPTION_KEY to the key you used before. If the key is lost for good, set ENCRYPTION_KEY to a new one from openssl rand -hex 32 and connect each service again.`,
+			},
+		]);
+		expect(existsSync(join(dataDir, AUTO_KEY_FILE))).toBe(false);
 	});
 
-	test("a malformed setting is refused", async () => {
-		const result = await bootWith({ ENCRYPTION_KEY: "short", AUTH_SOURCE: "nobody" });
-		expect(settingsOf(result)).toEqual(["ENCRYPTION_KEY", "AUTH_SOURCE"]);
+	test("a database encrypted under one given key boots under a different given key", async () => {
+		await encryptedUnderKey();
+
+		expect((await rebootWith({ ENCRYPTION_KEY: "cd".repeat(32) })).ok).toBe(true);
 	});
 
-	test("proxy refuses to boot without TRUSTED_PROXIES", async () => {
-		const result = await bootWith({ ENCRYPTION_KEY: KEY, AUTH_SOURCE: "proxy" });
-		expect(settingsOf(result)).toEqual(["TRUSTED_PROXIES"]);
-	});
-
-	test("a TRUSTED_PROXIES entry that is not a CIDR is refused", async () => {
-		const result = await bootWith({
-			ENCRYPTION_KEY: KEY,
-			AUTH_SOURCE: "proxy",
-			TRUSTED_PROXIES: "10.0.0.0/8, 300.1.1.1",
-		});
-		expect(settingsOf(result)).toEqual(["TRUSTED_PROXIES"]);
+	test.each([
+		["a malformed key", { ENCRYPTION_KEY: "short" }, "ENCRYPTION_KEY"],
+		["a source that isn't one", { AUTH_SOURCE: "nonsense" }, "AUTH_SOURCE"],
+		[
+			"a trusted proxy that isn't a CIDR",
+			{ TRUSTED_PROXIES: "10.0.0.0/8, 300.1.1.1" },
+			"TRUSTED_PROXIES",
+		],
+		["a header name with a space in it", { PROXY_USER_HEADER: "Remote User" }, "PROXY_USER_HEADER"],
+	])("%s is refused", async (_, overrides, setting) => {
+		expect(settingsOf(await bootWith(overrides))).toEqual([setting]);
 	});
 
 	test("oauth is a valid source that Phase 1 refuses to boot", async () => {
-		const result = await bootWith({ ENCRYPTION_KEY: KEY, AUTH_SOURCE: "oauth" });
+		const result = await bootWith({ AUTH_SOURCE: "oauth" });
 		expect(result.ok ? [] : result.problems).toEqual([
 			{ setting: "AUTH_SOURCE", message: HOSTED_LOGIN_REFUSAL },
 		]);
+	});
+
+	test("proxy with no trusted proxies anywhere is refused", async () => {
+		const result = await bootWith({ AUTH_SOURCE: "proxy" });
+		expect(result.ok ? [] : result.problems).toEqual([
+			{ setting: "TRUSTED_PROXIES", message: PROXY_NEEDS_TRUSTED_PROXIES },
+		]);
+	});
+
+	test("proxy boots on trusted proxies stored by an earlier boot", async () => {
+		await bootWith(PROXIED);
+
+		expect(await sourceOf(await rebootWith({ AUTH_SOURCE: "proxy" }))).toBe("proxy");
+	});
+
+	test("a stored proxy boots on proxy with nothing configured", async () => {
+		await bootWith(PROXIED);
+
+		expect(await sourceOf(await rebootWith({}))).toBe("proxy");
+	});
+
+	test("AUTH_SOURCE=bootstrapped over a stored proxy is kept once the line is removed", async () => {
+		await bootWith(PROXIED);
+		await rebootWith({ AUTH_SOURCE: "bootstrapped" });
+
+		expect(await sourceOf(await rebootWith({}))).toBe("bootstrapped");
+	});
+
+	test("a stored auth source that doesn't parse is refused, never read as bootstrapped", async () => {
+		await bootWith({});
+		if (booted?.ok) await booted.stop();
+		booted = undefined;
+		const db = new Database(join(dataDir, DATABASE_FILE));
+		db.run(
+			`INSERT INTO instance_settings (key, value) VALUES ('auth-source', '{"source":"open"}')`,
+		);
+		db.close();
+
+		const result = await rebootWith({});
+
+		expect(result.ok ? [] : result.problems).toEqual([
+			{ setting: "AUTH_SOURCE", message: UNREADABLE_AUTH_SOURCE },
+		]);
+		expect(await sourceOf(await rebootWith({ AUTH_SOURCE: "bootstrapped" }))).toBe("bootstrapped");
 	});
 });
 
@@ -385,9 +483,12 @@ describe("boot", () => {
 	});
 
 	describe("beside a v1 install", () => {
-		/** Writes a database with v1's three tables at `name` in a fresh data directory. */
+		/**
+		 * Writes a database with v1's three tables at `name` in a fresh data directory, to boot with no
+		 * settings, as v1's compose file starts it.
+		 */
 		function withV1Database(name: string) {
-			const overrides = env({ ENCRYPTION_KEY: KEY, AUTH_SOURCE: "bootstrapped" });
+			const overrides = env({});
 			const path = join(dataDir, name);
 			const v1 = new Database(path);
 			v1.run(`CREATE TABLE ultrasonics (key TEXT, value TEXT);
@@ -398,13 +499,14 @@ describe("boot", () => {
 			return { overrides, path, before: readFileSync(path) };
 		}
 
-		test("v1's database is left as it was", async () => {
+		test("v1's volume boots with no settings, leaving v1's database as it was", async () => {
 			const { overrides, path, before } = withV1Database(V1_DATABASE_FILE);
 			booted = await boot({ env: overrides, registry: fixtureRegistry, logger: recordingLogger() });
 
-			expect(booted.ok).toBe(true);
+			expect(await sourceOf(booted)).toBe("bootstrapped");
 			expect(readFileSync(path)).toEqual(before);
 			expect(existsSync(join(dataDir, DATABASE_FILE))).toBe(true);
+			expect(existsSync(join(dataDir, AUTO_KEY_FILE))).toBe(true);
 		});
 
 		test("boot imports v1's database before it listens, and reports where", async () => {
@@ -419,39 +521,6 @@ describe("boot", () => {
 			const listening = logger.lines.findIndex((line) => line.includes(LISTENING));
 			expect(imported).toBeGreaterThan(-1);
 			expect(imported).toBeLessThan(listening);
-		});
-
-		/** Boots on the current data directory as v1's compose file would: neither required setting. */
-		async function refusedAsV1Starts() {
-			booted = await boot({
-				env: { DATA_DIR: dataDir, PORT: "0" },
-				registry: fixtureRegistry,
-				logger: recordingLogger(),
-			});
-			if (booted.ok) throw new Error("booted without its required settings");
-			return booted;
-		}
-
-		test("a refusal for configuration on a v1 volume says it is an upgrade, and changes nothing", async () => {
-			const v1 = withV1Database(V1_DATABASE_FILE);
-			const refused = await refusedAsV1Starts();
-
-			expect(refused.upgradingFromV1).toBe(true);
-			expect(settingsOf(refused)).toEqual(["ENCRYPTION_KEY", "AUTH_SOURCE"]);
-			expect(readFileSync(v1.path)).toEqual(v1.before);
-			expect(existsSync(join(dataDir, DATABASE_FILE))).toBe(false);
-		});
-
-		test("a refusal once v2's database exists is not an upgrade", async () => {
-			const v1 = withV1Database(V1_DATABASE_FILE);
-			booted = await boot({
-				env: v1.overrides,
-				registry: fixtureRegistry,
-				logger: recordingLogger(),
-			});
-			if (booted.ok) await booted.stop();
-
-			expect((await refusedAsV1Starts()).upgradingFromV1).toBe(false);
 		});
 
 		test("a v1 database where v2's belongs refuses boot, naming the file", async () => {
@@ -485,7 +554,7 @@ describe("boot", () => {
 
 	test("a boot that refuses still says which version it is", async () => {
 		const logger = recordingLogger();
-		await bootWith({}, fixtureRegistry, logger);
+		await bootWith({ ENCRYPTION_KEY: "short" }, fixtureRegistry, logger);
 		expect(logger.lines).toEqual([`info: ultrasonics ${DEV_VERSION}`]);
 	});
 });
@@ -575,7 +644,7 @@ describe("the update check at boot", () => {
 	test.each(["false", "OFF", "0"])(
 		"UPDATE_CHECK=%p refuses boot, with the other problems",
 		async (value) => {
-			const result = await bootWith({ AUTH_SOURCE: "bootstrapped", UPDATE_CHECK: value });
+			const result = await bootWith({ ENCRYPTION_KEY: "short", UPDATE_CHECK: value });
 			if (result.ok) throw new Error(`booted with UPDATE_CHECK=${value}`);
 			expect(result.problems.map((problem) => problem.setting)).toEqual([
 				"ENCRYPTION_KEY",

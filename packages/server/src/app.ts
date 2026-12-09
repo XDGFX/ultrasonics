@@ -10,6 +10,8 @@ import { type InstanceInfo, UpdateDismissal, type V1ImportReport } from "./api.t
 import type { AppEnv, ClientAddress } from "./app-env.ts";
 import { appletRoutes } from "./applet-routes.ts";
 import { PkceFlow } from "./auth/pkce-flow.ts";
+import { authSourceRoutes } from "./auth-source-routes.ts";
+import type { AuthSourceSetting } from "./auth-source-setting.ts";
 import type { Catalogue } from "./catalogue.ts";
 import type { Configuration } from "./configuration.ts";
 import { requireJson } from "./cross-site.ts";
@@ -38,10 +40,9 @@ import { WEBHOOK_PATH, webhookRoute } from "./webhook-route.ts";
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 export interface AppDeps {
-	configuration: Pick<
-		Configuration,
-		"authSource" | "trustedProxies" | "proxyUserHeader" | "dataDir" | "updateCheck"
-	>;
+	configuration: Pick<Configuration, "dataDir" | "updateCheck">;
+	/** The auth source setting boot opened, which every request reads and the API changes. */
+	authSource: AuthSourceSetting;
 	db: OpenDatabase;
 	/** The registry the catalogue was loaded from; the runner loads plugins through it. */
 	registry: PluginRegistry;
@@ -96,15 +97,14 @@ export async function createApp(deps: AppDeps) {
 	const session = await sessionMiddleware({
 		db,
 		operator,
-		authSource: configuration.authSource,
-		proxyUserHeader: configuration.proxyUserHeader,
 		logger,
 		now,
 	});
 	const checksForUpdates =
 		updateCheckState({
 			updateCheck: configuration.updateCheck,
-			authSource: configuration.authSource,
+			// Self-hosted on either source, so a later switch never changes whether it checks.
+			authSource: deps.authSource.current().source,
 			version: deps.version,
 		}) === "on";
 	// Its own timer, not the scheduler's tick, which waits for each tick to finish.
@@ -118,7 +118,9 @@ export async function createApp(deps: AppDeps) {
 		// Reads what the last check stored: no request path ever asks GitHub.
 		.get("/instance", async (c) =>
 			c.json({
-				exposure: (await operator.exposure()) ?? null,
+				// Shown only while anyone who reaches the install gets in (ADR-0015 §6).
+				exposure:
+					c.var.authSource.source === "bootstrapped" ? ((await operator.exposure()) ?? null) : null,
 				version: deps.version,
 				updateCheck: checksForUpdates,
 				update: checksForUpdates
@@ -140,6 +142,7 @@ export async function createApp(deps: AppDeps) {
 				return c.body(null, 204);
 			},
 		)
+		.route("/instance/auth-source", authSourceRoutes(deps.authSource))
 		.delete("/instance/exposure", async (c) => {
 			await operator.dismissExposure();
 			return c.body(null, 204);
@@ -174,7 +177,7 @@ export async function createApp(deps: AppDeps) {
 		);
 
 	const app = new Hono<AppEnv>()
-		.use(requestSourceMiddleware(deps.clientAddress, configuration.trustedProxies))
+		.use(requestSourceMiddleware(deps.clientAddress, deps.authSource))
 		// Before `/api`, so a webhook answers before the session and JSON middleware can run: its
 		// token is its only credential, and it takes any content type (ADR-0018 §5).
 		.route(WEBHOOK_PATH, webhookRoute({ db, runs, logger }))

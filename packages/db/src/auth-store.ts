@@ -1,13 +1,10 @@
 import { asc, eq } from "drizzle-orm";
-import { z } from "zod";
 import { affectedRows } from "./affected-rows.ts";
 import { connectionOf, type OpenDatabase } from "./connection.ts";
 import { CURRENT_KEY_VERSION, decryptCredential, encryptCredential } from "./credential-cipher.ts";
 import { JsonObject, type JsonValue } from "./json.ts";
 import { accounts, instanceSettings } from "./schema.ts";
-
-/** A sealed setting's row value: the credential cipher's output, in base64. */
-const SealedSetting = z.strictObject({ keyVersion: z.number().int(), sealed: z.base64() });
+import { SealedSetting } from "./sealed-setting.ts";
 
 /**
  * The narrow auth store (ADR-0009 §4): the install's account and operator-owned instance settings.
