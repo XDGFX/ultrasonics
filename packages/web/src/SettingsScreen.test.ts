@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mountApp, settle } from "../test/mount-app.ts";
+import type { AuthSourceSettings } from "./api-client.ts";
 import { catalogue, playlistFolder, plex, READABLE_FOLDER } from "./fake-catalogue.ts";
 import { wizardAction } from "./service-status.ts";
 
@@ -124,6 +125,161 @@ describe("settings", () => {
 		const field = wrapper.get('.panel input[name="library"]').element.closest(".field");
 		expect(field?.querySelector(".issue")?.textContent).toBeTruthy();
 		expect(wrapper.get('.panel button[type="submit"]').attributes("disabled")).toBeDefined();
+	});
+});
+
+const unfixed = { source: false, trustedProxies: false, proxyUserHeader: false };
+const onProxy: AuthSourceSettings = {
+	source: "proxy",
+	trustedProxies: ["172.30.0.2", "10.0.0.0/8"],
+	proxyUserHeader: "X-User",
+	fixed: unfixed,
+};
+
+describe("the auth source", () => {
+	const row = (wrapper: Wrapper) => wrapper.get("[data-auth-source]");
+
+	test.each([
+		["bootstrapped", undefined],
+		["proxy", onProxy],
+	] as const)(
+		"the row after the plugins names the source in use: %s",
+		async (source, authSource) => {
+			const { wrapper } = await mountApp("/settings", authSource ? { authSource } : {});
+			expect(row(wrapper).attributes("data-auth-source")).toBe(source);
+			expect(row(wrapper).find("[data-fixed-by]").exists()).toBe(false);
+			const plugins = wrapper.findAll("[data-plugin]");
+			const lastPlugin = plugins[plugins.length - 1]?.element;
+			expect(lastPlugin?.compareDocumentPosition(row(wrapper).element)).toBe(
+				Node.DOCUMENT_POSITION_FOLLOWING,
+			);
+			expect(
+				row(wrapper).element.compareDocumentPosition(wrapper.get("[data-version]").element),
+			).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		},
+	);
+
+	test("the row says configuration sets the source when it does", async () => {
+		const { wrapper } = await mountApp("/settings", {
+			authSource: { ...onProxy, fixed: { ...unfixed, source: true } },
+		});
+		expect(row(wrapper).get("[data-fixed-by]").attributes("data-fixed-by")).toBe("AUTH_SOURCE");
+	});
+
+	const openAuthSource = async (wrapper: Wrapper) => {
+		await row(wrapper).get("button").trigger("click");
+		await settle();
+		return wrapper.get(".panel form");
+	};
+	const proxyFields = '.panel input[name="trustedProxies"], .panel input[name="proxyUserHeader"]';
+
+	test("the panel offers both sources, showing the proxy's fields only with proxy chosen", async () => {
+		const { wrapper } = await mountApp("/settings");
+		const form = await openAuthSource(wrapper);
+		const choices = form.findAll<HTMLInputElement>('input[name="source"]');
+		expect(choices.map((choice) => [choice.element.value, choice.element.checked])).toEqual([
+			["bootstrapped", true],
+			["proxy", false],
+		]);
+		expect(wrapper.findAll(proxyFields)).toHaveLength(0);
+
+		await form.get('input[value="proxy"]').setValue(true);
+		expect(wrapper.findAll(proxyFields)).toHaveLength(2);
+	});
+
+	test("the panel fills the proxy's fields with the settings in effect", async () => {
+		const { wrapper } = await mountApp("/settings", { authSource: onProxy });
+		const form = await openAuthSource(wrapper);
+		const value = (name: string) =>
+			form.get<HTMLInputElement>(`input[name="${name}"]`).element.value;
+		expect(value("trustedProxies")).toBe("172.30.0.2, 10.0.0.0/8");
+		expect(value("proxyUserHeader")).toBe("X-User");
+	});
+
+	test("warns about locking yourself out only when switching to proxy", async () => {
+		const switching = await mountApp("/settings");
+		const form = await openAuthSource(switching.wrapper);
+		expect(form.find("[data-lockout-note]").exists()).toBe(false);
+		await form.get('input[value="proxy"]').setValue(true);
+		expect(form.find("[data-lockout-note]").exists()).toBe(true);
+
+		const already = await mountApp("/settings", { authSource: onProxy });
+		expect((await openAuthSource(already.wrapper)).find("[data-lockout-note]").exists()).toBe(
+			false,
+		);
+	});
+
+	test("save sends the whole form, says saved, and the row shows what was saved", async () => {
+		const { wrapper, api } = await mountApp("/settings");
+		const form = await openAuthSource(wrapper);
+		await form.get('input[value="proxy"]').setValue(true);
+		await form.get('input[name="trustedProxies"]').setValue(" 172.30.0.2,10.0.0.0/8 , ");
+		await form.get('input[name="proxyUserHeader"]').setValue("X-User");
+		await form.trigger("submit");
+		await settle();
+
+		expect(await api.authSource.get()).toEqual(onProxy);
+		expect(wrapper.find(".panel [data-saved]").exists()).toBe(true);
+		expect(row(wrapper).attributes("data-auth-source")).toBe("proxy");
+	});
+
+	test("shows each of the server's issues at its field", async () => {
+		const issues = [
+			{ path: ["source"], message: "the source issue" },
+			{ path: ["trustedProxies", 1], message: "the address issue" },
+			{ path: ["proxyUserHeader"], message: "the header issue" },
+		];
+		const { wrapper } = await mountApp("/settings", {
+			authSource: onProxy,
+			authSourceRefusal: issues,
+		});
+		const form = await openAuthSource(wrapper);
+		await form.trigger("submit");
+		await settle();
+
+		const issuesAt = (selector: string) =>
+			form
+				.get(selector)
+				.findAll(".issue")
+				.map((issue) => issue.text());
+		expect(issuesAt("fieldset")).toEqual(["the source issue"]);
+		expect(issuesAt('.field:has(input[name="trustedProxies"])')).toEqual(["the address issue"]);
+		expect(issuesAt('.field:has(input[name="proxyUserHeader"])')).toEqual(["the header issue"]);
+		expect(wrapper.find(".panel [data-saved]").exists()).toBe(false);
+	});
+
+	test("shows an issue for a hidden proxy field above the form", async () => {
+		const issues = [{ path: ["proxyUserHeader"], message: "the header issue" }];
+		const { wrapper } = await mountApp("/settings", { authSourceRefusal: issues });
+		const form = await openAuthSource(wrapper);
+		await form.trigger("submit");
+		await settle();
+		expect(form.get(".form-issues").text()).toBe("the header issue");
+	});
+
+	test("disables each field configuration fixes, naming the setting that does", async () => {
+		const fixed = { source: true, trustedProxies: true, proxyUserHeader: true };
+		const { wrapper } = await mountApp("/settings", { authSource: { ...onProxy, fixed } });
+		const form = await openAuthSource(wrapper);
+		expect(form.get("fieldset").attributes("disabled")).toBeDefined();
+		for (const name of ["trustedProxies", "proxyUserHeader"]) {
+			expect(form.get(`input[name="${name}"]`).attributes("disabled")).toBeDefined();
+		}
+		expect(form.findAll("[data-fixed-by]").map((note) => note.attributes("data-fixed-by"))).toEqual(
+			["AUTH_SOURCE", "TRUSTED_PROXIES", "PROXY_USER_HEADER"],
+		);
+	});
+
+	test("leaves a field configuration doesn't fix enabled", async () => {
+		const { wrapper } = await mountApp("/settings", {
+			authSource: { ...onProxy, fixed: { ...unfixed, trustedProxies: true } },
+		});
+		const form = await openAuthSource(wrapper);
+		expect(form.get("fieldset").attributes("disabled")).toBeUndefined();
+		expect(form.get('input[name="proxyUserHeader"]').attributes("disabled")).toBeUndefined();
+		expect(form.findAll("[data-fixed-by]").map((note) => note.attributes("data-fixed-by"))).toEqual(
+			["TRUSTED_PROXIES"],
+		);
 	});
 });
 

@@ -6,7 +6,13 @@ import {
 	GOOD_TOKEN,
 	useContractServer,
 } from "../test/contract-server.ts";
-import { type ApiClient, ApiError, type AppletDraft, RunStreamError } from "./api-client.ts";
+import {
+	type ApiClient,
+	ApiError,
+	type AppletDraft,
+	type AuthSourceSettings,
+	RunStreamError,
+} from "./api-client.ts";
 import { EXAMPLE_CLIENT_ID } from "./fake-api.ts";
 import { createHttpApi, type EventSourceLike } from "./http-api.ts";
 
@@ -264,6 +270,35 @@ describe("the HTTP client against the real server", () => {
 			value: { region: "au" },
 		});
 		expect(await api.settings.get("source")).toEqual({ value: { region: "au" }, issues: [] });
+	});
+
+	test("reads and saves the auth source, and a switch to proxy from the test's own address is refused", async () => {
+		const { api } = await client();
+		const unfixed = { source: false, trustedProxies: false, proxyUserHeader: false };
+		expect(await api.authSource.get()).toEqual({
+			source: "bootstrapped",
+			trustedProxies: [],
+			proxyUserHeader: "Remote-User",
+			fixed: unfixed,
+		});
+
+		const saved = await api.authSource.save({
+			source: "bootstrapped",
+			trustedProxies: ["172.30.0.2"],
+			proxyUserHeader: "X-User",
+		});
+		const expected: AuthSourceSettings = {
+			source: "bootstrapped",
+			trustedProxies: ["172.30.0.2"],
+			proxyUserHeader: "X-User",
+			fixed: unfixed,
+		};
+		expect(saved).toEqual({ ok: true, value: expected });
+
+		// The test connects from loopback, which isn't the proxy it names, so the lockout guard refuses.
+		const refused = await api.authSource.save({ source: "proxy" });
+		expect(!refused.ok && refused.issues.map((issue) => issue.path)).toEqual([["trustedProxies"]]);
+		expect(await api.authSource.get()).toEqual(expected);
 	});
 
 	test("checks a plugin's stored settings, answering issues or its test's result", async () => {

@@ -4,6 +4,7 @@ import {
 	AppletListing,
 	AuthChallenge,
 	AuthRequirement,
+	AuthSourceSettings,
 	CheckResult,
 	ConfigureResult,
 	ConnectOutcome,
@@ -196,6 +197,10 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 		v1Import: {
 			get: () => read(V1ImportReport.nullable(), "GET", "/instance/v1-import"),
 			dismiss: () => act("POST", "/instance/v1-import/dismiss"),
+		},
+		authSource: {
+			get: () => read(AuthSourceSettings, "GET", "/instance/auth-source"),
+			save: (change) => save(AuthSourceSettings, "PUT", "/instance/auth-source", change),
 		},
 		plugins: () => read(z.array(PluginInfo), "GET", "/plugins"),
 		applets: {
