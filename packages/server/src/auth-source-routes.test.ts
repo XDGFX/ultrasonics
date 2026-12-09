@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AuthSourceSettings, IssuesBody, PROXY_USER_HEADER_MESSAGE } from "./api.ts";
 import { AUTH_SOURCE_ISSUES } from "./auth-source-routes.ts";
+import { DEFAULT_AUTH_SOURCE } from "./auth-source-setting.ts";
 import { bodyOf, CLIENT_ADDRESS_HEADER, type TestApp, useTestApp } from "./test-support.ts";
 
 const testApp = useTestApp();
@@ -32,7 +33,7 @@ describe("GET", () => {
 		expect(await settingsOf(call)).toEqual({
 			source: "bootstrapped",
 			trustedProxies: [],
-			proxyUserHeader: "Remote-User",
+			proxyUserHeader: DEFAULT_AUTH_SOURCE.proxyUserHeader,
 			fixed: NOTHING_FIXED,
 		});
 	});
@@ -89,7 +90,10 @@ describe("PUT to proxy", () => {
 		const { call } = await testApp();
 		const issues = await refused(await call("PUT", PATH, toProxy, from(PROXY, user)));
 		expect(issues).toEqual([
-			{ path: ["proxyUserHeader"], message: AUTH_SOURCE_ISSUES.noHeader("Remote-User") },
+			{
+				path: ["proxyUserHeader"],
+				message: AUTH_SOURCE_ISSUES.noHeader(DEFAULT_AUTH_SOURCE.proxyUserHeader),
+			},
 		]);
 	});
 

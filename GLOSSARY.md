@@ -219,8 +219,9 @@ differently (ADR-0007): a **cookie login**, the **bootstrapped account** (self-h
 **trusted-proxy header** (Authelia et al.). All three are available in every
 deployment. Self-host's realistic choice is **bootstrapped** or **trusted-proxy**: hosted login is
 social OAuth, and a LAN box with no public DNS cannot complete an OAuth callback, so the cookie
-source is hosted in practice (ADR-0008). The auth source, a setting in the UI that `AUTH_SOURCE` overrides, picks one *inside* the
-always-run middleware, which it never skips, so `req.session` is never undefined (ADR-0015).
+source is hosted in practice (ADR-0008). The auth source, a setting in the UI that `AUTH_SOURCE`
+overrides, picks one *inside* the always-run middleware, which it never skips, so `req.session` is
+never undefined (ADR-0015).
 _Avoid_: `DISABLE_AUTH`, "no auth" or "auth off": nothing is disabled, a source is selected.
 
 **Trusted proxy** — A reverse proxy whose address is listed in `TRUSTED_PROXIES` and whose identity

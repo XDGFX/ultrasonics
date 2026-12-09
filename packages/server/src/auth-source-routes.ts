@@ -12,7 +12,7 @@ import { displayAddress, inRanges, parseIpRange } from "./ip-range.ts";
 import { jsonBody } from "./validation.ts";
 
 /** Each field's configuration setting, which fixes it when set. */
-export const CONFIGURATION_NAMES = {
+const CONFIGURATION_NAMES = {
 	source: "AUTH_SOURCE",
 	trustedProxies: "TRUSTED_PROXIES",
 	proxyUserHeader: "PROXY_USER_HEADER",

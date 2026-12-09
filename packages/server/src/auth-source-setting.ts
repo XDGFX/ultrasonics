@@ -69,7 +69,7 @@ export function rangesOf(trustedProxies: readonly string[]): IpRange[] {
 	return trustedProxies.flatMap((entry) => parseIpRange(entry) ?? []);
 }
 
-function effective(row: StoredAuthSource, fixed: AuthSourceFixed): EffectiveAuthSource {
+function effectiveOf(row: StoredAuthSource, fixed: AuthSourceFixed): EffectiveAuthSource {
 	return { ...row, ranges: rangesOf(row.trustedProxies), fixed };
 }
 
@@ -107,7 +107,7 @@ export async function openAuthSourceSetting(
 	};
 	if (Object.values(fixed).some(Boolean)) await settings.put(AUTH_SOURCE_KEY, row);
 
-	let current = effective(row, fixed);
+	let current = effectiveOf(row, fixed);
 	return {
 		ok: true,
 		setting: {
@@ -115,7 +115,7 @@ export async function openAuthSourceSetting(
 			async save(next) {
 				const row = StoredAuthSource.parse(next);
 				await settings.put(AUTH_SOURCE_KEY, row);
-				current = effective(row, fixed);
+				current = effectiveOf(row, fixed);
 				return current;
 			},
 		},

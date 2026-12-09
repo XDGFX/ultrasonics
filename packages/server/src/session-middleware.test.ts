@@ -138,6 +138,21 @@ describe("bootstrapped", () => {
 describe("proxy", () => {
 	const proxied = () => testApp({ authSource: "proxy", trustedProxies: ["172.18.0.0/16"] });
 
+	test("the source is read per request, so a switch applies to the next one", async () => {
+		const { call } = await testApp({ trustedProxies: ["172.18.0.0/16"] });
+		const before = await call("GET", "/api/applets", undefined, from("192.168.1.20"));
+
+		await call(
+			"PUT",
+			"/api/instance/auth-source",
+			{ source: "proxy" },
+			from("172.18.0.2", { "Remote-User": "cal" }),
+		);
+
+		expect(before.status).toBe(200);
+		expect((await call("GET", "/api/applets", undefined, from("192.168.1.20"))).status).toBe(401);
+	});
+
 	test("a trusted address with the header reaches the account; each request's user is logged, not stored", async () => {
 		const { call, logger, raw } = await proxied();
 		for (const user of ["cal", "cal", "sam"]) {

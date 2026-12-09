@@ -185,7 +185,7 @@ describe("configuration", () => {
 		expect(result.ok ? [] : result.problems).toEqual([
 			{
 				setting: "ENCRYPTION_KEY",
-				message: `The database holds encrypted connections, but there's no key file at ${join(dataDir, "ultrasonics.key")} and ENCRYPTION_KEY doesn't give a key. A new key couldn't read them, so ultrasonics won't make one. Put ultrasonics.key back from your backup of ${dataDir}, or set ENCRYPTION_KEY to the key you used before. If the key is lost for good, set ENCRYPTION_KEY to a new one from openssl rand -hex 32 and connect each service again.`,
+				message: `The database holds encrypted connections, but there's no key file at ${join(dataDir, AUTO_KEY_FILE)} and ENCRYPTION_KEY doesn't give a key. A new key couldn't read them, so ultrasonics won't make one. Put ultrasonics.key back from your backup of ${dataDir}, or set ENCRYPTION_KEY to the key you used before. If the key is lost for good, set ENCRYPTION_KEY to a new one from openssl rand -hex 32 and connect each service again.`,
 			},
 		]);
 		expect(existsSync(join(dataDir, AUTO_KEY_FILE))).toBe(false);
