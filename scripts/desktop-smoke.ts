@@ -261,6 +261,8 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 	[
 		"the data folder holds the log and the lock; a second start opens the browser on the first and exits 0",
 		async (copy) => {
+			// The first check opened the same address, on the same default port.
+			rmSync(opened, { force: true });
 			const server = await start(copy);
 			const url = `${server.origin}/`;
 			try {
