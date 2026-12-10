@@ -12,6 +12,8 @@ docker compose logs ultrasonics
 
 Add `-f` to follow it. For more detail, set `LOG_LEVEL: debug` under `environment:` in the compose file, removing the `#` and the space after it from `environment:` if it has one.
 
+The app writes its log to `logs/ultrasonics.log` in [its data folder](/install#where-it-keeps-your-data).
+
 Each run also keeps its own log, at the foot of the run's page: see [the log](/applets#the-log).
 
 ## the container exits, naming a setting
@@ -62,6 +64,30 @@ ultrasonics: PUID=abc is not a user or group id. Set it to a whole number such a
 ```
 
 then `PUID` or `PGID` isn't a number. They set the user ultrasonics runs as inside the container, and default to `1000`.
+
+## the app doesn't start or open
+
+When the app can't start, it shows **ultrasonics can't start** with the reason, or prints the reason in its terminal on Linux, and stops. The message ends with where the log is:
+
+- **Windows:** `%LOCALAPPDATA%\ultrasonics\logs\ultrasonics.log`
+- **Mac:** `~/Library/Application Support/ultrasonics/logs/ultrasonics.log`
+- **Linux:** `~/.local/share/ultrasonics/logs/ultrasonics.log`
+
+If it says:
+
+```
+Port 5200 is in use by another program, so ultrasonics can't start. Close that program, or set PORT to a free port.
+```
+
+then another program has the port ultrasonics uses. Close that program and open ultrasonics again. Or start ultrasonics from a terminal with another port, such as 5300:
+
+- **Windows,** in PowerShell, in the folder the file is in: `$env:PORT = "5300"; .\ultrasonics-windows-x64.exe`
+- **Mac,** in Terminal: `PORT=5300 /Applications/ultrasonics.app/Contents/MacOS/ultrasonics`
+- **Linux:** `PORT=5300 ./ultrasonics-linux-x64`
+
+If it says `ultrasonics cannot start until these are fixed:`, the lines after it name each setting, as in [the container exits, naming a setting](#the-container-exits-naming-a-setting).
+
+If nothing seems to happen, look for its icon, as in [open it again and stop it](/install#open-it-again-and-stop-it): it may already be running. Opening the app while it runs opens your browser on it, rather than starting it twice.
 
 ## "is a v1 ultrasonics database"
 

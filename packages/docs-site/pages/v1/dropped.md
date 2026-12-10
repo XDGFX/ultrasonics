@@ -68,4 +68,4 @@ Version 1 loaded extra plugins from a folder mounted at `/plugins`. Version 2 ru
 
 ## the manual and systemd installs
 
-Version 1's README described installing it by hand with Python, and running it as a systemd service. Version 2 documents one install, with Docker Compose: see [install with docker compose](/install).
+Version 1's README described installing it by hand with Python, and running it as a systemd service. Version 2 documents two ways to run it, neither from source: with Docker Compose, or as an app on Windows, Mac or Linux. See [install](/install).
