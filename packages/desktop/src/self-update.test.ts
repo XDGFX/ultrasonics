@@ -64,7 +64,9 @@ describe("the release file", () => {
 	test("replaces the .app bundle on macOS, and the executable elsewhere", () => {
 		const exec = "/Applications/ultrasonics.app/Contents/MacOS/ultrasonics";
 		expect(installedPath("darwin", exec)).toBe("/Applications/ultrasonics.app");
-		expect(relaunchPath("darwin", "/Applications/ultrasonics.app")).toBe(exec);
+		expect(relaunchPath("darwin", "/Applications/ultrasonics.app")).toBe(
+			join("/Applications/ultrasonics.app", "Contents", "MacOS", "ultrasonics"),
+		);
 		expect(installedPath("win32", "C:\\apps\\ultrasonics.exe")).toBe("C:\\apps\\ultrasonics.exe");
 	});
 });
