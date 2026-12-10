@@ -3,7 +3,7 @@
 // Writes dist/desktop/mac-<arch>/ultrasonics.app, signed ad hoc (ADR-0045 §2), zips it as
 // dist/desktop/ultrasonics-mac-<arch>.zip, and puts it in dist/desktop/ultrasonics-mac-<arch>.dmg.
 import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { EXECUTABLE, ICON_FILE, infoPlist } from "./info-plist.ts";
 
@@ -76,8 +76,12 @@ run([
 	"-out",
 	background,
 ]);
+const dmgbuild = process.env.DMGBUILD ?? "dmgbuild";
+// Writable first, so dmg-layout.py can mend the layout before it is compressed.
+const writable = join(outDir, `ultrasonics-mac-${arch}-rw.dmg`);
+rmSync(writable, { force: true });
 run([
-	process.env.DMGBUILD ?? "dmgbuild",
+	dmgbuild,
 	"-s",
 	join(import.meta.dir, "dmg-settings.py"),
 	"-D",
@@ -85,6 +89,19 @@ run([
 	"-D",
 	`background=${background}`,
 	"ultrasonics",
-	dmg,
+	writable,
 ]);
+const mountPoint = join(outDir, `dmg-mount-${arch}`);
+rmSync(mountPoint, { recursive: true, force: true });
+mkdirSync(mountPoint);
+run(["hdiutil", "attach", "-nobrowse", "-mountpoint", mountPoint, writable]);
+try {
+	// dmgbuild's own Python, which has ds_store: its venv's, when DMGBUILD names one.
+	const python = process.env.DMGBUILD ? join(dirname(dmgbuild), "python3") : "python3";
+	run([python, join(import.meta.dir, "dmg-layout.py"), mountPoint]);
+} finally {
+	run(["hdiutil", "detach", mountPoint]);
+}
+run(["hdiutil", "convert", writable, "-format", "UDZO", "-o", dmg]);
+rmSync(writable, { force: true });
 console.log(`${relative(repo, dmg)}: ${(Bun.file(dmg).size / 1_000_000).toFixed(1)} MB`);

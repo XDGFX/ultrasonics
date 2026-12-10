@@ -2,7 +2,7 @@
 # Applications, over dmg-background.html's picture. Icon centres match the picture's.
 app = defines["app"]  # noqa: F821, dmgbuild supplies `defines`
 
-format = "UDZO"
+format = "UDRW"
 files = [app]
 symlinks = {"Applications": "/Applications"}
 icon_locations = {"ultrasonics.app": (170, 215), "Applications": (490, 215)}
