@@ -168,7 +168,10 @@ describe("configuration", () => {
 		const result = await bootWith({});
 
 		expect(await sourceOf(result)).toBe("bootstrapped");
-		expect(statSync(join(dataDir, AUTO_KEY_FILE)).mode & 0o777).toBe(0o600);
+		// Windows has no mode bits to set; there the folder's access list guards the key.
+		if (process.platform !== "win32") {
+			expect(statSync(join(dataDir, AUTO_KEY_FILE)).mode & 0o777).toBe(0o600);
+		}
 	});
 
 	test("the listening line names the source, and says when AUTH_SOURCE sets it", async () => {

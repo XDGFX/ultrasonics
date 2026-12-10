@@ -28,7 +28,9 @@ async function waitFor(stdout: ReadableStream<Uint8Array>, text: string): Promis
 	throw new Error(`the server exited without printing "${text}":\n${seen}`);
 }
 
-test.each(["SIGTERM", "SIGINT"] as const)(
+// Windows has no SIGTERM, and kill() can't send a child SIGINT either: it terminates outright.
+// There the tray's Exit is the graceful stop.
+test.skipIf(process.platform === "win32").each(["SIGTERM", "SIGINT"] as const)(
 	"the server stops cleanly and exits 0 on %s",
 	async (signal) => {
 		const server = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], {

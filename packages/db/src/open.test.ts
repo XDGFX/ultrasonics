@@ -1,9 +1,11 @@
 import { SQLiteError } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openDatabase, V1DatabaseError } from "@ultrasonics/db";
 import { authStore } from "@ultrasonics/db/auth-store";
+import { connectionOf } from "./connection.ts";
+import { instanceSettings } from "./schema.ts";
 import { keyFrom, TEST_KEY_HEX, useTempDir, withRawSqlite } from "./test-support.ts";
 
 const PACKAGE_MIGRATIONS = join(import.meta.dir, "..", "migrations");
@@ -40,6 +42,22 @@ describe("openDatabase", () => {
 		expect(await authStore(second).installAccount()).toBe(accountId);
 		second.close();
 		expect(countAccounts(path)).toBe(1);
+	});
+
+	// POSIX lets an open file be renamed or deleted, so this fails only on the Windows job.
+	test("closing releases the file, so it can be renamed and deleted at once", async () => {
+		const path = join(tempDir(), "ultrasonics.db");
+		const db = await openDatabase({ path, encryptionKey: await key() });
+		const { db: drizzled } = connectionOf(db);
+		drizzled.insert(instanceSettings).values({ key: "probe", value: 1 }).run();
+		expect(drizzled.select().from(instanceSettings).all()).toEqual([{ key: "probe", value: 1 }]);
+		expect(await drizzled.query.accounts.findMany()).toHaveLength(1);
+		db.close();
+
+		const moved = `${path}.moved`;
+		renameSync(path, moved);
+		rmSync(moved);
+		expect(readdirSync(tempDir())).toEqual([]);
 	});
 
 	describe("a v1 database", () => {

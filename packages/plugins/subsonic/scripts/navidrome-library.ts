@@ -2,7 +2,7 @@
 // known tags, from which the fixtures in `test/fixtures/` are to be recorded. Run by hand with
 // ffmpeg on the PATH: `bun scripts/navidrome-library.ts <directory>`. The files are not committed.
 import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 
 export type LibraryTrack = {
 	title: string;
@@ -180,7 +180,8 @@ export function libraryPath(track: LibraryTrack): string {
 	const safe = (part: string) => part.replace(/[/\\:*?"<>|]/g, "_");
 	const number = String(track.trackNumber).padStart(2, "0");
 	const file = `${number} - ${safe(servedTitle(track))}.flac`;
-	return join(safe(track.albumArtist), safe(track.album), file);
+	// The `path` Navidrome reports uses `/`, whatever OS wrote the library.
+	return posix.join(safe(track.albumArtist), safe(track.album), file);
 }
 
 /** The ffmpeg command line that writes `track` under `directory`: a tone at `frequency` hertz. */

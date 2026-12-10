@@ -53,7 +53,7 @@ function looksLikeV1(path: string): boolean {
 		const tables = tablesIn(sqlite);
 		return !tables.has(MIGRATIONS_TABLE) && V1_TABLES.every((name) => tables.has(name));
 	} finally {
-		sqlite.close();
+		sqlite.close(true);
 	}
 }
 
@@ -108,13 +108,15 @@ export async function openDatabase(options: OpenOptions): Promise<OpenDatabase> 
 		const handle: OpenDatabase = {
 			storeFor: (accountId) => createAccountStore(connection, accountId),
 			close: () => {
-				if (forget(handle)) sqlite.close();
+				// A plain close() waits for drizzle's prepared statements to be collected, and until
+				// then Windows won't let the file be renamed or deleted; close(true) finalises them.
+				if (forget(handle)) sqlite.close(true);
 			},
 		};
 		register(handle, connection);
 		return handle;
 	} catch (error) {
-		sqlite.close();
+		sqlite.close(true);
 		throw error;
 	}
 }

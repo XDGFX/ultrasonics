@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import { toSong } from "../src/song.ts";
 import search3 from "../test/fixtures/search3.json";
 import {
@@ -34,7 +35,7 @@ describe("ffmpegArguments", () => {
 	test("writes a tone of the track's length to its library path", () => {
 		const args = ffmpegArguments(track, "/library", 440);
 		expect(args).toContain("sine=frequency=440:sample_rate=8000:duration=187");
-		expect(args.at(-1)).toBe(`/library/${libraryPath(track)}`);
+		expect(args.at(-1)).toBe(join("/library", libraryPath(track)));
 	});
 
 	test("joins the artists on the separator Navidrome splits on", () => {

@@ -288,6 +288,9 @@ function scanned(logs: LogEntry[]) {
 
 const stillAir = { title: "Still Air", artists: ["Grace Hopper"], id: {} };
 
+// chmod can't stop Windows reading a file or listing a folder.
+const unlessWindows = test.skipIf(process.platform === "win32");
+
 describe("scanning the music folder", () => {
 	test("reads every file once, then only what changed", async () => {
 		const options = seed();
@@ -330,7 +333,7 @@ describe("scanning the music folder", () => {
 		expect(locationsOf(songs)).toEqual([undefined]);
 	});
 
-	test("counts a file it can't read and carries on", async () => {
+	unlessWindows("counts a file it can't read and carries on", async () => {
 		const options = seed();
 		const still = join(options.music, "Grace Hopper/Still Air.flac");
 		chmodSync(still, 0o000);
@@ -343,7 +346,7 @@ describe("scanning the music folder", () => {
 		}
 	});
 
-	test("keeps an indexed file it can no longer read", async () => {
+	unlessWindows("keeps an indexed file it can no longer read", async () => {
 		const options = seed();
 		await locate([], options);
 		const still = join(options.music, "Grace Hopper/Still Air.flac");
@@ -357,7 +360,7 @@ describe("scanning the music folder", () => {
 		}
 	});
 
-	test("keeps the files of a folder it can't list, with a warning naming it", async () => {
+	unlessWindows("keeps the files of a folder it can't list, with a warning naming it", async () => {
 		const options = seed();
 		await locate([], options);
 		const folder = join(options.music, "Grace Hopper");
@@ -423,7 +426,7 @@ describe("the index", () => {
 		]);
 	});
 
-	test("is deleted and rebuilt, with a warning, when the file is damaged", async () => {
+	test("is set aside and rebuilt, with a warning, when the file is damaged", async () => {
 		const options = seed();
 		mkdirSync(options.configDir);
 		writeFileSync(

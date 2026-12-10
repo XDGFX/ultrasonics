@@ -80,6 +80,6 @@ export function readV1Database(path: string): V1Database {
 		if (error instanceof NotV1DatabaseError) throw error;
 		throw new NotV1DatabaseError(`It could not be read: ${String(error)}`);
 	} finally {
-		sqlite.close();
+		sqlite.close(true);
 	}
 }

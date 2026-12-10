@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -31,11 +31,6 @@ const statusOf = async (call: Awaited<ReturnType<typeof testApp>>["call"], servi
 	return statuses.find((status) => status.service === service)?.status;
 };
 
-const realFetch = globalThis.fetch;
-afterEach(() => {
-	globalThis.fetch = realFetch;
-});
-
 describe("status", () => {
 	test("lists each service once, with the plugins that use it", async () => {
 		const { call } = await testApp();
@@ -64,21 +59,21 @@ describe("status", () => {
 		// Expired: the list still answers from stored state, without refreshing.
 		await store.credentials.put("spotify", grant, 0);
 		const outbound: string[] = [];
-		globalThis.fetch = Object.assign(
-			async (input: string | URL | Request) => {
-				outbound.push(String(input));
-				return new Response();
-			},
-			{ preconnect: realFetch.preconnect },
-		);
-
-		expect(await statusOf(call, "plex")).toEqual({ kind: "connected" });
-		expect(await statusOf(call, "spotify")).toEqual({
-			kind: "failed",
-			failure: { service: "spotify", code: "misconfigured", message: expect.any(String) },
-		});
-		expect((await call("PUT", "/api/services/spotify/client", { clientId })).status).toBe(204);
-		expect(await statusOf(call, "spotify")).toEqual({ kind: "connected" });
+		const stub = spyOn(globalThis, "fetch").mockImplementation((async (input) => {
+			outbound.push(String(input));
+			return new Response();
+		}) as typeof fetch);
+		try {
+			expect(await statusOf(call, "plex")).toEqual({ kind: "connected" });
+			expect(await statusOf(call, "spotify")).toEqual({
+				kind: "failed",
+				failure: { service: "spotify", code: "misconfigured", message: expect.any(String) },
+			});
+			expect((await call("PUT", "/api/services/spotify/client", { clientId })).status).toBe(204);
+			expect(await statusOf(call, "spotify")).toEqual({ kind: "connected" });
+		} finally {
+			stub.mockRestore();
+		}
 		expect(outbound).toEqual([]);
 	});
 });

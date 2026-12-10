@@ -54,7 +54,8 @@ describe("resolveEncryptionKey", () => {
 			const second = await resolveEncryptionKey(value, databasePath());
 
 			expect(first.ok && second.ok).toBe(true);
-			expect(statSync(keyFile()).mode & 0o777).toBe(0o600);
+			// Windows has no mode bits to set; there the folder's access list guards the key.
+			if (process.platform !== "win32") expect(statSync(keyFile()).mode & 0o777).toBe(0o600);
 			expect(written.trim()).toMatch(/^[0-9a-f]{64}$/);
 			expect(readFileSync(keyFile(), "utf8")).toBe(written);
 		},

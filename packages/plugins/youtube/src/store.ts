@@ -80,7 +80,7 @@ function prepare(path: string): Database {
 		}).immediate();
 		return db;
 	} catch (error) {
-		db.close();
+		db.close(true);
 		throw error;
 	}
 }

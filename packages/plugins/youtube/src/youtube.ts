@@ -62,7 +62,7 @@ export function createYouTubePlugin(options: YouTubePluginOptions) {
 				} finally {
 					// Nothing about YouTube is kept past 30 days (spec #262, decision 10).
 					cache.purge();
-					store.close();
+					store.close(true);
 				}
 			},
 		},

@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
+const BIOME = join(root, "node_modules", "@biomejs", "biome", "bin", "biome");
 const probeDirs: string[] = [];
 
 /** Lints `source` as if it lived at `relativeDir/probe.ts`, with the repo's own Biome config. */
@@ -12,8 +13,9 @@ function lint(relativeDir: string, source: string) {
 	mkdirSync(dir, { recursive: true });
 	const file = join(dir, "probe.ts");
 	writeFileSync(file, source);
+	// The installed Biome, not `bunx`, whose first run on a cold Windows runner outlasts a test.
 	const run = Bun.spawnSync(
-		["bunx", "biome", "lint", "--reporter=json", "--max-diagnostics=50", file],
+		[process.execPath, BIOME, "lint", "--reporter=json", "--max-diagnostics=50", file],
 		{ cwd: root },
 	);
 	const report = JSON.parse(run.stdout.toString()) as { diagnostics: Diagnostic[] };

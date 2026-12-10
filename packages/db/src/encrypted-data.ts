@@ -34,6 +34,6 @@ export function holdsEncryptedData(databasePath: string): boolean {
 			.all()
 			.some((row) => isSealed(row.value));
 	} finally {
-		sqlite.close();
+		sqlite.close(true);
 	}
 }
