@@ -16,6 +16,7 @@ import { type AppFiles, unpackAppFiles } from "./app-files.ts";
 import { dataFolder } from "./data-folder.ts";
 import { FATAL_TITLE, fatalMessage, printFatal, type ShowFatal } from "./fatal-message.ts";
 import { logFile } from "./log-file.ts";
+import { macMenuBar, showMacAlert } from "./mac-menu-bar.ts";
 import { openBrowser, type Spawn } from "./open-browser.ts";
 import { type InstanceCheck, removeLock, runningInstance, writeLock } from "./single-instance.ts";
 import type { Tray } from "./tray.ts";
@@ -120,11 +121,18 @@ function nativeSystem(): DesktopSystem {
 		sleep: (ms) => Bun.sleep(ms),
 		now: () => new Date(),
 		terminal: console,
-		showFatal: process.platform === "win32" ? windowsMessageBox : printFatal,
+		showFatal:
+			process.platform === "win32"
+				? windowsMessageBox
+				: process.platform === "darwin"
+					? showMacAlert
+					: printFatal,
 		tray: ({ trayWorkerEntry, logger }) =>
 			process.platform === "win32"
 				? windowsTray({ workerEntry: trayWorkerEntry, logger })
-				: undefined,
+				: process.platform === "darwin"
+					? macMenuBar()
+					: undefined,
 		onStopSignal: (stop) => {
 			process.on("SIGTERM", stop);
 			process.on("SIGINT", stop);

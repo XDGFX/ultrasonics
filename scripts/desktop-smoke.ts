@@ -2,6 +2,7 @@
 // from a checkout with its dependencies installed. Not a `*.test.ts`, because it needs a compiled
 // binary. The binary is copied to an empty folder first, so nothing beside the checkout can help it,
 // and started with no `DATA_DIR` and its home in the scratch folder, so it finds its own data folder.
+// On macOS `<binary>` is `ultrasonics.app`: the checks run its binary, then launch the app itself.
 
 import { dlopen, ptr } from "bun:ffi";
 import {
@@ -19,6 +20,8 @@ import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import type { z } from "zod";
+import { BUNDLE_ID, EXECUTABLE } from "../packages/desktop/scripts/info-plist.ts";
+import { QUIT_EVENT_REASON } from "../packages/desktop/src/mac-menu-bar.ts";
 import { alreadyRunningLine } from "../packages/desktop/src/start-desktop.ts";
 import {
 	MENU_EXIT,
@@ -152,11 +155,14 @@ async function start(copy: string, env: Record<string, string> = {}) {
 			() => undefined,
 		);
 	});
+	return { child, port, output: () => output, ...client(origin) };
+}
+type Started = Awaited<ReturnType<typeof start>>;
+
+/** Requests to the server at `origin`. */
+function client(origin: string) {
 	return {
-		child,
-		port,
 		origin,
-		output: () => output,
 		get: (path: string, headers?: Record<string, string>) =>
 			fetch(`${origin}${path}`, headers ? { headers } : {}),
 		post: (path: string, body?: unknown) =>
@@ -167,7 +173,7 @@ async function start(copy: string, env: Record<string, string> = {}) {
 			}),
 	};
 }
-type Started = Awaited<ReturnType<typeof start>>;
+type Client = ReturnType<typeof client>;
 
 /** How the binary is stopped: Windows has no `SIGTERM`, so there it's the tray's Exit. */
 const STOP = process.platform === "win32" ? "Exit ultrasonics" : "SIGTERM";
@@ -225,7 +231,8 @@ async function serves(server: Started) {
 	expectThat(route.status === 200, `GET /applets (a UI route) answered ${route.status}`);
 }
 
-async function runsAnApplet(server: Started) {
+/** Creates a `local-playlists` → `log-tracks` applet and starts it, returning the run's id. */
+async function startsARun(server: Client): Promise<string> {
 	const applet = await read(
 		await server.post("/api/applets", {
 			name: "smoke",
@@ -241,12 +248,22 @@ async function runsAnApplet(server: Started) {
 	);
 	const started = await read(await server.post(`/api/applets/${applet.id}/run`), RunNowResult, 202);
 	expectThat(started.kind === "started", `run now answered ${started.kind}`);
-	const status = await eventually("the run to end", 60, async () => {
-		const run = await read(await server.get(`/api/runs/${started.runId}`), RunSummary);
+	return started.runId;
+}
+
+/** Waits for the run to end, and returns how. */
+function runEnds(server: Client, runId: string) {
+	return eventually("the run to end", 60, async () => {
+		const run = await read(await server.get(`/api/runs/${runId}`), RunSummary);
 		return run.status === "running" ? undefined : run.status;
 	});
+}
+
+async function runsAnApplet(server: Started) {
+	const runId = await startsARun(server);
+	const status = await runEnds(server, runId);
 	expectThat(status === "succeeded", `the run ended ${status}:\n${server.output()}`);
-	finishedRun = started.runId;
+	finishedRun = runId;
 }
 
 /** ADR-0045 §8: the stop drained, so the restart found no run to mark `interrupted`. */
@@ -378,11 +395,124 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 	],
 ];
 
+/** The copied `ultrasonics.app`, when the smoke test was given one. */
+const app = binary.endsWith(".app") ? join(folder, basename(binary)) : undefined;
+
+function isRunning(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Sends the app the quit Apple event, which logout sends too, and checks it was answered. */
+function sendQuitEvent() {
+	const quit = Bun.spawnSync(
+		[
+			"osascript",
+			"-e",
+			"with timeout of 20 seconds",
+			"-e",
+			`tell application id "${BUNDLE_ID}" to quit`,
+			"-e",
+			"end timeout",
+		],
+		{ stderr: "pipe" },
+	);
+	expectThat(quit.exitCode === 0, `the quit Apple event failed: ${quit.stderr.toString()}`);
+}
+
+/** Launches the app through LaunchServices, as a double-click in Finder does. */
+function openApp(bundle: string, options: string[] = []) {
+	const env = environment();
+	const launch = Bun.spawnSync(
+		[
+			"/usr/bin/open",
+			...options,
+			...["HOME", "PATH"].flatMap((name) => ["--env", `${name}=${env[name]}`]),
+			bundle,
+		],
+		{ stderr: "pipe" },
+	);
+	expectThat(launch.exitCode === 0, `open failed: ${launch.stderr.toString()}`);
+}
+
+if (app)
+	checks.push(
+		[
+			"macOS: the bundle's ad-hoc signature verifies",
+			async () => {
+				const verify = Bun.spawnSync(["codesign", "--verify", "--deep", "--strict", app], {
+					stderr: "pipe",
+				});
+				expectThat(verify.exitCode === 0, `codesign: ${verify.stderr.toString()}`);
+			},
+		],
+		[
+			"macOS: opened with open, opened again opens the browser on it, a quit Apple event drains a run and stops it; restarted, the run isn't interrupted, and a quit Apple event exits 0",
+			async (copy) => {
+				const server = client(`http://127.0.0.1:${DEFAULT_PORT}`);
+				const url = `${server.origin}/`;
+				const openedBefore = openedAddresses().filter((address) => address === url).length;
+				const openedTimes = (times: number) => async () =>
+					openedAddresses().filter((address) => address === url).length === openedBefore + times
+						? true
+						: undefined;
+
+				openApp(app, ["-n"]);
+				await eventually("the app to answer", 60, async () =>
+					server.get("/api/instance").then(
+						() => true,
+						() => undefined,
+					),
+				);
+				const { pid } = await eventually("the lock file", 5, async () =>
+					existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, "utf8")) : undefined,
+				);
+				await eventually("the browser to open", 5, openedTimes(1));
+				// LaunchServices sends the running app a reopen event rather than starting a second.
+				openApp(app);
+				await eventually("a reopen to open the browser again", 5, openedTimes(2));
+
+				const runId = await startsARun(server);
+				sendQuitEvent();
+				await eventually("the app to exit", 15, async () => (isRunning(pid) ? undefined : true));
+				expectThat(!existsSync(lockFile), "the lock file is still there after the quit");
+				const log = readFileSync(logFile, "utf8");
+				expectThat(
+					log.includes(`Received ${QUIT_EVENT_REASON}; stopping`),
+					`the log doesn't show the quit event's stop:\n${log}`,
+				);
+
+				// Its own binary as a child this time, so its exit code can be read.
+				const restarted = await start(copy);
+				const status = await runEnds(restarted, runId);
+				expectThat(status === "succeeded", `after the restart the run is ${status}`);
+				sendQuitEvent();
+				const exited = await Promise.race([
+					restarted.child.exited,
+					Bun.sleep(15_000).then(() => "hung"),
+				]);
+				if (exited === "hung") restarted.child.kill("SIGKILL");
+				expectThat(
+					exited === 0,
+					`the quit event ended the app with ${exited}:\n${restarted.output()}`,
+				);
+			},
+		],
+	);
+
 let failed = false;
 try {
-	const copy = join(folder, basename(binary));
 	mkdirSync(folder);
-	copyFileSync(binary, copy);
+	let copy = join(folder, basename(binary));
+	if (app) {
+		// ditto keeps the bundle's signature intact.
+		Bun.spawnSync(["ditto", binary, app]);
+		copy = join(app, "Contents", "MacOS", EXECUTABLE);
+	} else copyFileSync(binary, copy);
 	if (process.platform === "win32") {
 		const subsystem = peSubsystem(copy);
 		expectThat(subsystem === 2, `the exe's PE subsystem is ${subsystem}, not 2 (GUI)`);

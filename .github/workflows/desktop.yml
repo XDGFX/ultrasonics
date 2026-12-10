@@ -49,3 +49,36 @@ jobs:
 
       - name: Smoke test
         run: bun scripts/desktop-smoke.ts dist/desktop/ultrasonics-windows-x64.exe 0.0.0-smoke
+
+  macos:
+    name: macOS arm64
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      # The menu bar's FFI half, which runs only on macOS: the status item, both items reaching JS,
+      # and the stall while its menu is open, printed.
+      - name: Desktop tests
+        run: bun test packages/desktop
+
+      - name: Compile
+        run: bun run compile -- --target bun-darwin-arm64 --version 0.0.0-smoke
+
+      - name: Assemble, sign and zip the app
+        run: bun run app-bundle -- --binary dist/desktop/ultrasonics-darwin-arm64 --version 0.0.0-smoke
+
+      # Unzipped to an empty folder, as a download would be.
+      - name: Unzip
+        run: |
+          mkdir "$RUNNER_TEMP/app"
+          ditto -x -k dist/desktop/ultrasonics-mac-arm64.zip "$RUNNER_TEMP/app"
+
+      - name: Smoke test
+        run: bun scripts/desktop-smoke.ts "$RUNNER_TEMP/app/ultrasonics.app" 0.0.0-smoke
