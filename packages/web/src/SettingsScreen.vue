@@ -5,6 +5,8 @@ import {
 	type AuthSourceChange,
 	type AuthSourceSettings,
 	type CheckResult,
+	type NetworkAccess,
+	type NetworkAccessChange,
 	type PluginInfo,
 	type ServiceStatus,
 	useApi,
@@ -12,6 +14,8 @@ import {
 import AppShell from "./AppShell.vue";
 import { authSources, configurationName } from "./auth-source.ts";
 import AuthSourceForm from "./AuthSourceForm.vue";
+import NetworkAccessForm from "./NetworkAccessForm.vue";
+import { NETWORK_ACCESS_SETTING, networkAccessLabel, SAVED_FOR_NEXT_START } from "./network-access.ts";
 import SettingsForm from "./SettingsForm.vue";
 import { statusDetail, wizardAction } from "./service-status.ts";
 
@@ -21,25 +25,48 @@ const catalogue = ref<PluginInfo[]>([]);
 const version = ref<string>();
 const updateCheck = ref<boolean>();
 const authSource = ref<AuthSourceSettings>();
+const networkAccess = ref<NetworkAccess | null>(null);
 onMounted(async () => {
-	const [listed, plugins, instance, sourceSettings] = await Promise.all([
+	const [listed, plugins, instance, sourceSettings, access] = await Promise.all([
 		api.services.list(),
 		api.plugins(),
 		api.instance(),
 		api.authSource.get(),
+		api.networkAccess.get(),
 	]);
 	services.value = listed;
 	catalogue.value = plugins;
 	version.value = instance.version;
 	updateCheck.value = instance.updateCheck;
 	authSource.value = sourceSettings;
+	networkAccess.value = access;
 });
 
 const editingAuthSource = ref<{ issues: ValidationIssue[]; saved: boolean }>();
 
 function editAuthSource() {
 	editing.value = undefined;
+	editingNetworkAccess.value = undefined;
 	editingAuthSource.value = { issues: [], saved: false };
+}
+
+const editingNetworkAccess = ref<{ issues: ValidationIssue[]; saved?: string }>();
+
+function editNetworkAccess() {
+	editing.value = undefined;
+	editingAuthSource.value = undefined;
+	editingNetworkAccess.value = { issues: [] };
+}
+
+async function saveNetworkAccess(change: NetworkAccessChange) {
+	const current = editingNetworkAccess.value;
+	if (!current) return;
+	const result = await api.networkAccess.save(change);
+	current.issues = result.ok ? [] : result.issues;
+	current.saved = undefined;
+	if (!result.ok) return;
+	networkAccess.value = result.value;
+	current.saved = result.value.open === result.value.listeningOpen ? "saved." : SAVED_FOR_NEXT_START;
 }
 
 async function saveAuthSource(change: AuthSourceChange) {
@@ -70,6 +97,7 @@ const editing = ref<{
 async function edit(plugin: PluginInfo) {
 	const stored = await api.settings.get(plugin.name);
 	editingAuthSource.value = undefined;
+	editingNetworkAccess.value = undefined;
 	editing.value = { plugin, ...stored, saved: false, checking: false };
 }
 
@@ -137,6 +165,21 @@ const checkState = (checked: Checked) =>
 			</div>
 		</template>
 
+		<template v-if="networkAccess">
+			<h3 class="key">network access:</h3>
+			<div class="row setting" :data-network-access="networkAccess.open ? 'open' : 'closed'">
+				<span class="what"
+					><b>{{ networkAccessLabel(networkAccess.open) }}</b
+					><span v-if="networkAccess.fixed" class="muted" :data-fixed-by="NETWORK_ACCESS_SETTING">
+						· set by {{ NETWORK_ACCESS_SETTING }}</span
+					><span v-if="networkAccess.open !== networkAccess.listeningOpen" class="muted" data-next-start>
+						· from the next start</span
+					></span
+				>
+				<span class="acts"><button type="button" title="edit network access" @click="editNetworkAccess">✎</button></span>
+			</div>
+		</template>
+
 		<p v-if="version" class="muted version" data-version>ultrasonics {{ version }}</p>
 		<p v-if="updateCheck !== undefined" class="muted update-check" :data-update-check="updateCheck ? 'on' : 'off'">
 			<template v-if="updateCheck">update check: on. <code>UPDATE_CHECK=off</code> turns it off.</template>
@@ -147,6 +190,11 @@ const checkState = (checked: Checked) =>
 			<h3>auth source</h3>
 			<AuthSourceForm :settings="authSource" :issues="editingAuthSource.issues" @submit="saveAuthSource" />
 			<p v-if="editingAuthSource.saved" class="accent" role="status" data-saved>saved.</p>
+		</template>
+		<template v-else-if="editingNetworkAccess && networkAccess" #panel>
+			<h3>network access</h3>
+			<NetworkAccessForm :settings="networkAccess" :issues="editingNetworkAccess.issues" @submit="saveNetworkAccess" />
+			<p v-if="editingNetworkAccess.saved" class="accent" role="status" data-saved>{{ editingNetworkAccess.saved }}</p>
 		</template>
 		<template v-else-if="editing" #panel>
 			<h3><span class="key">plugin:</span> {{ editing.plugin.name }}</h3>

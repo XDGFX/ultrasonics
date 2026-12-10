@@ -14,6 +14,8 @@ import type {
 	ConnectOutcome,
 	Exposure,
 	InstanceInfo,
+	NetworkAccess,
+	NetworkAccessChange,
 	PluginInfo,
 	RedirectUri,
 	RunNowResult,
@@ -44,6 +46,8 @@ export type {
 	ConnectOutcome,
 	Exposure,
 	InstanceInfo,
+	NetworkAccess,
+	NetworkAccessChange,
 	PluginInfo,
 	RedirectUri,
 	RunNowResult,
@@ -100,6 +104,11 @@ export interface ApiClient {
 		get(): Promise<AuthSourceSettings>;
 		/** A field left out keeps its value; a fixed field may be sent with its configured value. */
 		save(change: AuthSourceChange): Promise<SaveResult<AuthSourceSettings>>;
+	};
+	/** Who can open the install, from the next start; `null` when the build doesn't offer it. */
+	networkAccess: {
+		get(): Promise<NetworkAccess | null>;
+		save(change: NetworkAccessChange): Promise<SaveResult<NetworkAccess>>;
 	};
 	plugins(): Promise<PluginInfo[]>;
 	applets: {

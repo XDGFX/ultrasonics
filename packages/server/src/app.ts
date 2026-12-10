@@ -16,7 +16,9 @@ import type { Catalogue } from "./catalogue.ts";
 import type { Configuration } from "./configuration.ts";
 import { requireJson } from "./cross-site.ts";
 import { errorResponse, notFound } from "./error-response.ts";
+import { hostCheck } from "./host-check.ts";
 import type { Logger } from "./logger.ts";
+import { type NetworkAccessSetting, networkAccessRoutes } from "./network-access.ts";
 import { operatorSettings } from "./operator-settings.ts";
 import { requestSourceMiddleware } from "./request-source.ts";
 import { createRunHub } from "./run-hub.ts";
@@ -44,6 +46,10 @@ export interface AppDeps {
 	/** The auth source setting boot opened, which every request reads and the API changes. */
 	authSource: AuthSourceSetting;
 	db: OpenDatabase;
+	/** The network access choice, when this build offers it (ADR-0045 §6). */
+	networkAccess?: NetworkAccessSetting;
+	/** The server listens only on loopback, so a request naming another `Host` is refused. */
+	loopbackOnly?: boolean;
 	/** The registry the catalogue was loaded from; the runner loads plugins through it. */
 	registry: PluginRegistry;
 	catalogue: Catalogue;
@@ -143,6 +149,7 @@ export async function createApp(deps: AppDeps) {
 			},
 		)
 		.route("/instance/auth-source", authSourceRoutes(deps.authSource))
+		.route("/instance/network-access", networkAccessRoutes(deps.networkAccess))
 		.delete("/instance/exposure", async (c) => {
 			await operator.dismissExposure();
 			return c.body(null, 204);
@@ -177,6 +184,8 @@ export async function createApp(deps: AppDeps) {
 		);
 
 	const app = new Hono<AppEnv>()
+		// First, so a foreign `Host` is refused before the session or the webhook sees it.
+		.use(hostCheck(deps.loopbackOnly ?? false))
 		.use(requestSourceMiddleware(deps.clientAddress, deps.authSource))
 		// Before `/api`, so a webhook answers before the session and JSON middleware can run: its
 		// token is its only credential, and it takes any content type (ADR-0018 §5).

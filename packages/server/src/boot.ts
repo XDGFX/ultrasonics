@@ -15,6 +15,7 @@ import {
 	V1_DATABASE_FILE,
 } from "./configuration.ts";
 import type { Logger } from "./logger.ts";
+import { resolveListenAddress } from "./network-access.ts";
 import { IDLE_TIMEOUT_SECONDS } from "./run-routes.ts";
 import { UPDATE_CHECK_LINES, type UpdateCheckOptions, updateCheckState } from "./update-check.ts";
 import { runningVersion } from "./version.ts";
@@ -39,6 +40,11 @@ export interface BootOptions {
 	updateCheck?: UpdateCheckOptions;
 	/** How long `stop` waits for running runs; {@link SHUTDOWN_GRACE_MS} when absent. */
 	shutdownGraceMs?: number;
+	/**
+	 * The build offers the network access setting, so it listens on `127.0.0.1` until that is open
+	 * (ADR-0045 §6). Only the desktop app sets it; without it, boot listens on every interface.
+	 */
+	offersNetworkAccess?: boolean;
 }
 
 /**
@@ -120,9 +126,16 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			logger,
 		});
 
+		const listen = await resolveListenAddress(db, {
+			offersNetworkAccess: options.offersNetworkAccess ?? false,
+			host: configuration.host,
+		});
+
 		const { app, scheduler, runs, updateChecker } = await createApp({
 			configuration,
 			authSource,
+			networkAccess: listen.networkAccess,
+			loopbackOnly: listen.loopbackOnly,
 			db,
 			registry: options.registry,
 			catalogue: catalogue.catalogue,
@@ -140,6 +153,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 		scheduler.start();
 		const server = Bun.serve({
 			port: configuration.port,
+			...(listen.hostname === undefined ? {} : { hostname: listen.hostname }),
 			fetch: app.fetch,
 			idleTimeout: IDLE_TIMEOUT_SECONDS,
 		});

@@ -9,7 +9,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { InProcessExecutor } from "@ultrasonics/core";
@@ -42,6 +42,7 @@ import { PROXY_NEEDS_TRUSTED_PROXIES, UNREADABLE_AUTH_SOURCE } from "./auth-sour
 import { type BootResult, boot, LISTENING } from "./boot.ts";
 import {
 	DATABASE_FILE,
+	HOST_REFUSAL,
 	HOSTED_LOGIN_REFUSAL,
 	parseConfiguration,
 	V1_DATABASE_FILE,
@@ -288,6 +289,101 @@ describe("configuration", () => {
 		]);
 		expect(await sourceOf(await rebootWith({ AUTH_SOURCE: "bootstrapped" }))).toBe("bootstrapped");
 	});
+});
+
+/** This computer's address on a network, which only a server on every interface answers on. */
+const LAN_ADDRESS = Object.values(networkInterfaces())
+	.flat()
+	.find((entry) => entry && !entry.internal && entry.family === "IPv4")?.address;
+
+/** The status `/api/instance` answers with on `address`, or `refused` when nothing listens there. */
+async function statusOn(result: BootResult, address: string) {
+	if (!result.ok) throw new Error(JSON.stringify(result.problems));
+	try {
+		return (await fetch(`http://${address}:${result.server.port}/api/instance`)).status;
+	} catch {
+		return "refused";
+	}
+}
+
+/** Stores the network access choice in the last test's database, as the settings screen would. */
+function storeNetworkAccess(open: boolean) {
+	const db = new Database(join(dataDir, DATABASE_FILE));
+	db.run("INSERT OR REPLACE INTO instance_settings (key, value) VALUES ('network-access', ?)", [
+		JSON.stringify({ open }),
+	]);
+	db.close();
+}
+
+// Without a network there is no other address to try; every CI runner has one.
+describe.skipIf(LAN_ADDRESS === undefined)("the listen address", () => {
+	const lan = LAN_ADDRESS ?? "";
+	const bootOffering = async (overrides: Record<string, string | undefined>) => {
+		if (booted?.ok) await booted.stop();
+		booted = await boot({
+			env: { ...env({ ENCRYPTION_KEY: KEY }), ...overrides },
+			registry: fixtureRegistry,
+			logger: recordingLogger(),
+			updateCheck: NO_GITHUB,
+			offersNetworkAccess: true,
+		});
+		return booted;
+	};
+	/** Boots once to make the database, stores the choice, and boots again as `boot` says. */
+	const bootStored = async (open: boolean, again: () => Promise<BootResult>) => {
+		await bootOffering({});
+		if (booted?.ok) await booted.stop();
+		booted = undefined;
+		storeNetworkAccess(open);
+		return again();
+	};
+	const rebootOffering = (overrides: Record<string, string | undefined>) =>
+		boot({
+			env: { DATA_DIR: dataDir, PORT: "0", ENCRYPTION_KEY: KEY, ...overrides },
+			registry: fixtureRegistry,
+			logger: recordingLogger(),
+			updateCheck: NO_GITHUB,
+			offersNetworkAccess: true,
+		}).then((result) => {
+			booted = result;
+			return result;
+		});
+
+	test("offering network access with nothing stored, listens on this computer only", async () => {
+		const result = await bootOffering({});
+		expect(await statusOn(result, "127.0.0.1")).toBe(200);
+		expect(await statusOn(result, lan)).toBe("refused");
+	});
+
+	test("offering network access stored open, listens on every interface", async () => {
+		const result = await bootStored(true, () => rebootOffering({}));
+		expect(await statusOn(result, "127.0.0.1")).toBe(200);
+		expect(await statusOn(result, lan)).toBe(200);
+	});
+
+	test("without the offer, listens on every interface whatever is stored", async () => {
+		const result = await bootStored(false, () => rebootWith({ ENCRYPTION_KEY: KEY }));
+		expect(await statusOn(result, lan)).toBe(200);
+	});
+
+	test.each([
+		["127.0.0.1 over a stored open choice closes it", "127.0.0.1", true, "refused"],
+		["0.0.0.0 over a stored closed choice opens it", "0.0.0.0", false, 200],
+	] as const)("HOST=%s", async (_, host, stored, onLan) => {
+		const result = await bootStored(stored, () => rebootOffering({ HOST: host }));
+		expect(await statusOn(result, "127.0.0.1")).toBe(200);
+		expect(await statusOn(result, lan)).toBe(onLan);
+	});
+
+	test("HOST=127.0.0.1 keeps a build without the offer to this computer", async () => {
+		const result = await bootWith({ ENCRYPTION_KEY: KEY, HOST: "127.0.0.1" });
+		expect(await statusOn(result, lan)).toBe("refused");
+	});
+});
+
+test.each(["localhost", "every", "0.0.0.0:5200"])("HOST=%s refuses boot", async (host) => {
+	const result = await bootWith({ HOST: host });
+	expect(result.ok ? [] : result.problems).toEqual([{ setting: "HOST", message: HOST_REFUSAL }]);
 });
 
 describe("boot", () => {

@@ -12,6 +12,7 @@ import {
 	InstanceInfo,
 	IssuesBody,
 	JsonSchema,
+	NetworkAccess,
 	PluginInfo,
 	RedirectUri,
 	RunNowResult,
@@ -201,6 +202,10 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 		authSource: {
 			get: () => read(AuthSourceSettings, "GET", "/instance/auth-source"),
 			save: (change) => save(AuthSourceSettings, "PUT", "/instance/auth-source", change),
+		},
+		networkAccess: {
+			get: () => read(NetworkAccess.nullable(), "GET", "/instance/network-access"),
+			save: (change) => save(NetworkAccess, "PUT", "/instance/network-access", change),
 		},
 		plugins: () => read(z.array(PluginInfo), "GET", "/plugins"),
 		applets: {

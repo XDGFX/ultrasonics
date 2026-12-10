@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { join } from "node:path";
 import { type EncryptionKey, resolveEncryptionKey } from "@ultrasonics/db";
 import { z } from "zod";
@@ -21,6 +22,9 @@ export const V1_DATABASE_FILE = "ultrasonics.db";
 export const HOSTED_LOGIN_REFUSAL =
 	"AUTH_SOURCE=oauth is not available yet: hosted login arrives with the hosted tier. Use bootstrapped or proxy.";
 
+export const HOST_REFUSAL =
+	"HOST must be an IP address to listen on, such as 0.0.0.0 for every network or 127.0.0.1 for this computer only";
+
 export interface Configuration {
 	encryptionKey: EncryptionKey;
 	/**
@@ -31,6 +35,8 @@ export interface Configuration {
 	dataDir: string;
 	databasePath: string;
 	port: number;
+	/** `HOST`: the address to listen on, which wins over the stored network access choice. */
+	host?: string;
 	/** `UPDATE_CHECK`: whether the operator lets the install ask GitHub for newer releases. */
 	updateCheck: boolean;
 }
@@ -118,6 +124,11 @@ export async function parseConfiguration(
 		problems.push({ setting: "PORT", message: `PORT must be a port number, not "${env.PORT}"` });
 	}
 
+	const host = setting("HOST");
+	if (host !== undefined && isIP(host) === 0) {
+		problems.push({ setting: "HOST", message: HOST_REFUSAL });
+	}
+
 	// On by default, and a typo refuses boot: `UPDATE_CHECK=false` must never leave the check on.
 	const updateCheck = setting("UPDATE_CHECK") ?? "on";
 	if (updateCheck !== "on" && updateCheck !== "off") {
@@ -138,6 +149,7 @@ export async function parseConfiguration(
 			dataDir,
 			databasePath,
 			port: port.data,
+			...(host === undefined ? {} : { host }),
 			updateCheck: updateCheck === "on",
 		},
 	};

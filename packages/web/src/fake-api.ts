@@ -20,6 +20,7 @@ import {
 	type AuthSourceSettings,
 	type CheckResult,
 	type Exposure,
+	type NetworkAccess,
 	type PluginInfo,
 	type RunNowResult,
 	RunStreamError,
@@ -71,6 +72,10 @@ export interface FakeSeed {
 	authSource?: AuthSourceSettings;
 	/** Issues every auth source save is refused with, as the server's checks would answer. */
 	authSourceRefusal?: ValidationIssue[];
+	/** Network access as the build offers it; `null`, a build that doesn't offer it, when absent. */
+	networkAccess?: NetworkAccess | null;
+	/** Issues every network access save is refused with, as the server's checks would answer. */
+	networkAccessRefusal?: ValidationIssue[];
 	applets?: FakeApplet[];
 	grants?: Partial<Record<Service, ServiceStatus["status"]>>;
 	/** Stored persistent settings by plugin name, which need not parse. */
@@ -206,6 +211,7 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 		proxyUserHeader: "Remote-User",
 		fixed: { source: false, trustedProxies: false, proxyUserHeader: false },
 	};
+	let networkAccess = structuredClone(seed.networkAccess) ?? null;
 	const grants = new Map(Object.entries(seed.grants ?? {})) as Map<
 		Service,
 		ServiceStatus["status"]
@@ -358,6 +364,18 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 					proxyUserHeader,
 				};
 				return { ok: true, value: structuredClone(authSource) };
+			},
+		},
+		networkAccess: {
+			get: async () => structuredClone(networkAccess),
+			save: async ({ open }) => {
+				if (!networkAccess) throw new ApiError(404, "Network access was not found");
+				if (seed.networkAccessRefusal) {
+					return { ok: false, issues: structuredClone(seed.networkAccessRefusal) };
+				}
+				// What it listens on changes only at the next start.
+				networkAccess = { ...networkAccess, open };
+				return { ok: true, value: structuredClone(networkAccess) };
 			},
 		},
 		plugins: async () => structuredClone(catalogue),

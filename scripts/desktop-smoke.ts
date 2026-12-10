@@ -3,10 +3,12 @@
 // binary. The binary is copied to an empty folder first, so nothing beside the checkout can help it.
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { z } from "zod";
 import { Applet, InstanceInfo, RunNowResult, RunSummary } from "../packages/server/src/api.ts";
+import { DEFAULT_PORT } from "../packages/server/src/default-port.ts";
+import { FOREIGN_HOST_MESSAGE } from "../packages/server/src/host-check.ts";
 
 function argumentsOrUsage(): [binary: string, expectedVersion: string] {
 	const [binary, expectedVersion] = process.argv.slice(2);
@@ -66,13 +68,16 @@ async function read<T extends z.ZodType>(
 	return schema.parse(JSON.parse(body));
 }
 
-/** Starts the copied binary on the smoke's data folder and waits for it to answer. */
-async function start(copy: string) {
-	const origin = `http://127.0.0.1:${await freePort()}`;
+/**
+ * Starts the copied binary on the smoke's data folder and waits for it to answer: on its own
+ * default port, 5200, unless `env` sets `PORT`.
+ */
+async function start(copy: string, env: Record<string, string> = {}) {
+	const origin = `http://127.0.0.1:${env.PORT ?? DEFAULT_PORT}`;
 	let output = "";
 	const child = Bun.spawn([copy], {
 		cwd: folder,
-		env: { ...process.env, DATA_DIR: dataDir, PORT: new URL(origin).port },
+		env: { ...process.env, DATA_DIR: dataDir, ...env },
 		stdout: "pipe",
 		stderr: "pipe",
 	});
@@ -91,8 +96,10 @@ async function start(copy: string) {
 	});
 	return {
 		child,
+		port: new URL(origin).port,
 		output: () => output,
-		get: (path: string) => fetch(`${origin}${path}`),
+		get: (path: string, headers?: Record<string, string>) =>
+			fetch(`${origin}${path}`, headers ? { headers } : {}),
 		post: (path: string, body?: unknown) =>
 			fetch(`${origin}${path}`, {
 				method: "POST",
@@ -155,13 +162,43 @@ async function runsAnApplet(server: Started) {
 	expectThat(status === "succeeded", `the run ended ${status}:\n${server.output()}`);
 }
 
+/** The runner's address on its network, which only a server open to the network answers on. */
+function networkAddress(): string {
+	const address = Object.values(networkInterfaces())
+		.flat()
+		.find((entry) => entry && !entry.internal && entry.family === "IPv4")?.address;
+	expectThat(address, "the runner has no network address to try");
+	return address;
+}
+
+/** The status `/api/instance` answers on the runner's network address, or `refused`. */
+function statusOnNetwork(server: Started): Promise<number | "refused"> {
+	return fetch(`http://${networkAddress()}:${server.port}/api/instance`).then(
+		(response) => response.status,
+		() => "refused",
+	);
+}
+
+/** ADR-0045 §6: listening on this computer only, it refuses a foreign `Host` and the network. */
+async function keepsToThisComputer(server: Started) {
+	const foreign = await server.get("/api/instance", { Host: "evil.example" });
+	const body = await foreign.text();
+	expectThat(
+		foreign.status === 403 && body === FOREIGN_HOST_MESSAGE,
+		`a foreign Host answered ${foreign.status} ${body}, not 403`,
+	);
+	const onNetwork = await statusOnNetwork(server);
+	expectThat(onNetwork === "refused", `the network address answered ${onNetwork}`);
+}
+
 const checks: [string, (copy: string) => Promise<void>][] = [
 	[
-		"first start: serves the API and the UI, runs an applet in a plugin worker, stops on SIGTERM",
+		"first start: serves the API and the UI on 127.0.0.1:5200 only, runs an applet in a plugin worker, stops on SIGTERM",
 		async (copy) => {
 			const server = await start(copy);
 			try {
 				await serves(server);
+				await keepsToThisComputer(server);
 				await runsAnApplet(server);
 			} finally {
 				await stop(server);
@@ -171,11 +208,13 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 		},
 	],
 	[
-		"restart on the same data",
+		"restart on the same data with HOST=0.0.0.0: answers on the network",
 		async (copy) => {
-			const server = await start(copy);
+			const server = await start(copy, { HOST: "0.0.0.0", PORT: String(await freePort()) });
 			try {
 				await serves(server);
+				const onNetwork = await statusOnNetwork(server);
+				expectThat(onNetwork === 200, `the network address answered ${onNetwork}, not 200`);
 			} finally {
 				await stop(server);
 			}

@@ -163,6 +163,34 @@ describe("the fake ApiClient", () => {
 		expect((await api.authSource.get()).source).toBe("bootstrapped");
 	});
 
+	test("answers null network access, and a save not found, unless seeded with it", async () => {
+		const api = createFakeApi({ plugins: catalogue });
+		expect(await api.networkAccess.get()).toBeNull();
+		expect(
+			await api.networkAccess.save({ open: true }).catch((error: ApiError) => error.status),
+		).toBe(404);
+	});
+
+	test("stores a network access save, leaving what it listens on until the next start", async () => {
+		const closed = { open: false, listeningOpen: false, fixed: false };
+		const api = createFakeApi({ plugins: catalogue, networkAccess: closed });
+		const expected = { ...closed, open: true };
+		expect(await api.networkAccess.save({ open: true })).toEqual({ ok: true, value: expected });
+		expect(await api.networkAccess.get()).toEqual(expected);
+	});
+
+	test("refuses a network access save with the issues it was given, storing nothing", async () => {
+		const closed = { open: false, listeningOpen: false, fixed: true };
+		const issues = [{ path: ["open"], message: "set by HOST" }];
+		const api = createFakeApi({
+			plugins: catalogue,
+			networkAccess: closed,
+			networkAccessRefusal: issues,
+		});
+		expect(await api.networkAccess.save({ open: true })).toEqual({ ok: false, issues });
+		expect(await api.networkAccess.get()).toEqual(closed);
+	});
+
 	test("completes an oauth flow through a URL inside the app", async () => {
 		const api = createFakeApi({ plugins: catalogue });
 		const { authoriseUrl } = await api.services.begin("spotify");
