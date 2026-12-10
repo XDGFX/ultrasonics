@@ -22,6 +22,8 @@ services:
 
 Save that as `compose.yaml`, run `docker compose up -d`, and open `http://<your server>:5200`.
 There's no login, so keep port 5200 on a network you trust.
+Or run it as an app on your own Windows PC, Mac or Linux computer: [install](https://xdgfx.github.io/ultrasonics/install)
+covers both.
 Everything else is in the docs: **https://xdgfx.github.io/ultrasonics/**
 
 > [!IMPORTANT]

@@ -23,7 +23,7 @@ export default defineConfig({
 			{
 				text: "get started",
 				items: [
-					{ text: "install with docker compose", link: "/install" },
+					{ text: "install", link: "/install" },
 					{ text: "first run", link: "/first-run" },
 				],
 			},

@@ -1,10 +1,10 @@
 # first run
 
-This page picks up once the container is running (see [install with docker compose](/install)).
+This page picks up once ultrasonics is running (see [install](/install)).
 
 ## what opens
 
-Open `http://<your machine>:5200` in a browser, or the port you chose. Until you've saved an applet, ultrasonics opens on **welcome**:
+The app opens ultrasonics in your browser by itself. With Docker Compose, open `http://<your machine>:5200` in a browser, or the port you chose. Until you've saved an applet, ultrasonics opens on **welcome**:
 
 > welcome. this ultrasonics is yours — nothing to log in to.
 
