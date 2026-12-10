@@ -1,1 +1,0 @@
-process.dlopen({ exports: {} }, 'addon');
