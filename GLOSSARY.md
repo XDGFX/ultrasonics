@@ -266,7 +266,12 @@ rule every query must remember.
 including services that live on their network (Plex, local files). Always the "real" product;
 the paid tier withholds convenience, never capability. Login-free: one account, created on first
 boot, reached via the bootstrapped source or a trusted proxy. Several users per install are not
-supported (ADR-0015).
+supported (ADR-0015). It ships as the Docker image or the **desktop app**.
+
+**Desktop app** — The self-host build a user downloads and double-clicks: one file on Windows and
+Linux, `ultrasonics.app` on macOS. It keeps its data in the OS's per-user data folder, opens the
+browser, listens on its own computer until **network access** is opened, and stops from its tray or
+menu bar icon (ADR-0045).
 
 **Hosted tier** — The planned paid SaaS (ADR-0002): ultrasonics runs it, users never touch
 Docker. Launches **cloud-services-only** — it cannot reach a home Plex/local library from the

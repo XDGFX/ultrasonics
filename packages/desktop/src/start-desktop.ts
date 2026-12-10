@@ -1,8 +1,23 @@
-import { resolve } from "node:path";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { WORKER_CAP, WorkerExecutor } from "@ultrasonics/core";
 import type { PluginRegistry } from "@ultrasonics/plugin-sdk";
-import { boot, consoleLogger, gracefulStop, refusalMessage } from "@ultrasonics/server";
+import {
+	type BootOptions,
+	type BootResult,
+	boot,
+	consoleLogger,
+	DEFAULT_PORT,
+	gracefulStop,
+	type Logger,
+	refusalMessage,
+} from "@ultrasonics/server";
 import { type AppFiles, unpackAppFiles } from "./app-files.ts";
+import { dataFolder } from "./data-folder.ts";
+import { FATAL_TITLE, fatalMessage, printFatal, type ShowFatal } from "./fatal-message.ts";
+import { logFile } from "./log-file.ts";
+import { openBrowser, type Spawn } from "./open-browser.ts";
+import { type InstanceCheck, removeLock, runningInstance, writeLock } from "./single-instance.ts";
 
 /** What the generated entry point knows at build time (ADR-0044). */
 export interface DesktopBuild {
@@ -15,39 +30,195 @@ export interface DesktopBuild {
 	version: string | undefined;
 }
 
+/** Every OS call the app makes, so each path can be tested on any OS. */
+export interface DesktopSystem extends InstanceCheck {
+	platform: NodeJS.Platform;
+	env: Record<string, string | undefined>;
+	home: string;
+	pid: number;
+	spawn: Spawn;
+	sleep(ms: number): Promise<void>;
+	now(): Date;
+	/** Where Linux echoes the log. */
+	terminal: Pick<Console, "debug" | "info" | "warn" | "error">;
+	showFatal: ShowFatal;
+	/** Calls `stop` with the signal's name on `SIGINT` and `SIGTERM`. */
+	onStopSignal(stop: (reason: string) => Promise<void>): void;
+	/** Calls `crash` with any uncaught error or unhandled rejection. */
+	onCrash(crash: (error: unknown) => void): void;
+	exit(code: number): void;
+	boot(options: BootOptions): Promise<BootResult>;
+}
+
+export const LOG_FILE = join("logs", "ultrasonics.log");
+export const LOCK_FILE = "ultrasonics.lock";
+
+/** How long a start that found its port taken waits before asking the lock file again. */
+export const PORT_RECHECK_MS = 2_000;
+
+export function alreadyRunningLine(url: string): string {
+	return `ultrasonics is already running at ${url}; opened it`;
+}
+
+export function portInUseMessage(port: number): string {
+	return `Port ${port} is in use by another program, so ultrasonics can't start. Close that program, or set PORT to a free port.`;
+}
+
+function isPortInUse(error: unknown): boolean {
+	return (
+		typeof error === "object" && error !== null && "code" in error && error.code === "EADDRINUSE"
+	);
+}
+
+/** Writes each line to both loggers. */
+function both(first: Logger, second: Logger): Logger {
+	return {
+		debug: (message) => {
+			first.debug(message);
+			second.debug(message);
+		},
+		info: (message) => {
+			first.info(message);
+			second.info(message);
+		},
+		warn: (message) => {
+			first.warn(message);
+			second.warn(message);
+		},
+		error: (message, error) => {
+			first.error(message, error);
+			second.error(message, error);
+		},
+	};
+}
+
+function nativeSystem(): DesktopSystem {
+	return {
+		platform: process.platform,
+		env: process.env,
+		home: homedir(),
+		pid: process.pid,
+		isAlive: (pid) => {
+			try {
+				process.kill(pid, 0);
+				return true;
+			} catch (error) {
+				// The process exists but belongs to someone else.
+				return (error as NodeJS.ErrnoException).code === "EPERM";
+			}
+		},
+		fetch: (url, init) => fetch(url, init),
+		spawn: (command) =>
+			Bun.spawn(command, { stdio: ["ignore", "ignore", "ignore"], windowsHide: true }),
+		sleep: (ms) => Bun.sleep(ms),
+		now: () => new Date(),
+		terminal: console,
+		showFatal: printFatal,
+		onStopSignal: (stop) => {
+			process.on("SIGTERM", stop);
+			process.on("SIGINT", stop);
+		},
+		onCrash: (crash) => {
+			process.on("uncaughtException", crash);
+			process.on("unhandledRejection", crash);
+		},
+		exit: (code) => process.exit(code),
+		boot,
+	};
+}
+
+/** Runs the single-file build as an app on the OS it was built for. */
+export function startDesktop(build: DesktopBuild): Promise<void> {
+	return runDesktop(build, nativeSystem());
+}
+
 /**
- * Runs the single-file build: unpacks the UI and migrations into the data folder, boots with them,
- * and stops on `SIGINT` and `SIGTERM` as `main.ts` does.
+ * The app's start, in the desktop spec's order: the data folder, the log, a running instance (which
+ * gets the browser instead), the unpack, boot, then the lock file and the browser once listening.
+ * Every stop path drains through `gracefulStop` and removes the lock file.
  */
-export async function startDesktop(build: DesktopBuild): Promise<void> {
-	const { DATA_DIR, ...env } = process.env;
-	// Resolved once and passed to boot as its default, so the unpack and boot name one folder.
-	const dataFolder = resolve(DATA_DIR?.trim() || "data");
-	const logger = consoleLogger(env);
-	const { web, migrations } = await unpackAppFiles(dataFolder, build.app);
-	const booting = boot({
+export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Promise<void> {
+	// Resolved here and passed to boot as its default, so everything names one folder.
+	const folder = dataFolder(system);
+	const { DATA_DIR: _, ...env } = system.env;
+	const logPath = join(folder, LOG_FILE);
+	const file = logFile(logPath, { env, now: system.now });
+	const logger =
+		system.platform === "linux" ? both(file, consoleLogger(env, system.terminal)) : file;
+	const lockPath = join(folder, LOCK_FILE);
+	const { platform, spawn } = system;
+
+	system.onCrash((error) => {
+		logger.error("ultrasonics stopped on an uncaught error:", error);
+		system.exit(1);
+	});
+	/** Logged to the file only, since the default `showFatal` prints it to the terminal. */
+	const fatal = (problem: string, error?: unknown) => {
+		file.error(problem, error);
+		const shown =
+			error === undefined
+				? problem
+				: `${problem} ${error instanceof Error ? error.message : String(error)}`;
+		system.showFatal(FATAL_TITLE, fatalMessage(shown, logPath));
+		system.exit(1);
+	};
+	const openRunning = async () => {
+		const url = await runningInstance(lockPath, system);
+		if (url === undefined) return false;
+		openBrowser(url, { platform, spawn, logger });
+		logger.info(alreadyRunningLine(url));
+		system.exit(0);
+		return true;
+	};
+
+	if (await openRunning()) return;
+
+	let app: Awaited<ReturnType<typeof unpackAppFiles>>;
+	try {
+		app = await unpackAppFiles(folder, build.app);
+	} catch (error) {
+		return fatal(`ultrasonics couldn't unpack its files into ${folder}:`, error);
+	}
+
+	const booting = system.boot({
 		env: { ...env, ULTRASONICS_VERSION: build.version },
 		registry: build.registry,
 		logger,
-		defaultDataDir: dataFolder,
+		defaultDataDir: folder,
 		// This computer only until the user opens it to the network (ADR-0045 §6).
 		offersNetworkAccess: true,
-		webRoot: web,
-		migrationsFolder: migrations,
+		webRoot: app.web,
+		migrationsFolder: app.migrations,
 		executor: new WorkerExecutor({ cap: WORKER_CAP, workerEntry: build.workerEntry }),
 	});
-	const stop = gracefulStop({ booting, logger });
-	process.on("SIGTERM", stop);
-	process.on("SIGINT", stop);
+	let locked = false;
+	system.onStopSignal(
+		gracefulStop({
+			booting,
+			logger,
+			exit: (code) => {
+				if (locked) removeLock(lockPath);
+				system.exit(code);
+			},
+		}),
+	);
 
+	let result: BootResult;
 	try {
-		const result = await booting;
-		if (!result.ok) {
-			console.error(refusalMessage(result.problems));
-			process.exit(1);
-		}
+		result = await booting;
 	} catch (error) {
-		console.error("ultrasonics failed to start:", error);
-		process.exit(1);
+		if (!isPortInUse(error)) return fatal("ultrasonics failed to start:", error);
+		// A second launch may have raced the first to the port, before the first wrote its lock.
+		await system.sleep(PORT_RECHECK_MS);
+		if (await openRunning()) return;
+		// The same coercion boot's configuration applies, which this value already passed.
+		return fatal(portInUseMessage(Number(env.PORT ?? DEFAULT_PORT)));
 	}
+	if (!result.ok) return fatal(refusalMessage(result.problems));
+
+	// 127.0.0.1, not localhost: Spotify and Google accept only it for a loopback redirect (ADR-0040).
+	const url = `http://127.0.0.1:${result.server.port}/`;
+	writeLock(lockPath, { pid: system.pid, url });
+	locked = true;
+	openBrowser(url, { platform, spawn, logger });
 }

@@ -10,6 +10,7 @@
 		"@ultrasonics/core": "workspace:*",
 		"@ultrasonics/plugin-sdk": "workspace:*",
 		"@ultrasonics/registry": "workspace:*",
-		"@ultrasonics/server": "workspace:*"
+		"@ultrasonics/server": "workspace:*",
+		"zod": "4.6.7"
 	}
 }
