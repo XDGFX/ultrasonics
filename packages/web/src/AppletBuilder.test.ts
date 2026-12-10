@@ -140,6 +140,51 @@ describe("the builder", () => {
 		expect(wrapper.get(".panel [data-service-link]").attributes("href")).toBe("/services/spotify");
 	});
 
+	describe("connecting a service from the builder", () => {
+		afterEach(() => sessionStorage.clear());
+
+		async function connectSpotifyAndReturn(wrapper: Wrapper, router: Mounted["router"]) {
+			await click(wrapper, '[data-column="inputs"] [data-slot] .select');
+			await click(wrapper, ".panel [data-service-link]");
+			expect(router.currentRoute.value.name).toBe("wizard");
+			expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+			await click(wrapper, "[data-connect]");
+			await click(wrapper, "[data-back-to-builder]");
+		}
+
+		test("returns to an existing applet with its unsaved edits", async () => {
+			const { wrapper, router } = await open();
+			await wrapper.get('input[name="applet-name"]').setValue("changed");
+			await connectSpotifyAndReturn(wrapper, router);
+
+			expect(router.currentRoute.value.path).toBe("/applets/a1");
+			expect(router.currentRoute.value.query).toEqual({});
+			expect((wrapper.get('input[name="applet-name"]').element as HTMLInputElement).value).toBe(
+				"changed",
+			);
+			expect(placed(wrapper, "inputs", 0).find("[data-needs-service]").exists()).toBe(false);
+		});
+
+		test("returns to a new applet with what was placed, and restores it only once", async () => {
+			const { wrapper, router } = await mountApp("/applets/new");
+			await click(wrapper, '[data-column="inputs"] [data-add]');
+			await click(wrapper, ".panel [data-offer]");
+			await connectSpotifyAndReturn(wrapper, router);
+			expect(router.currentRoute.value.path).toBe("/applets/new");
+			expect(slots(wrapper, "inputs").map((slot) => slot.get(".title").text())).toEqual([
+				expect.stringContaining("spotify"),
+			]);
+
+			const leaving = router.push("/settings");
+			await settle();
+			await click(wrapper, '[role="alertdialog"] button', "leave");
+			await leaving;
+			await router.push({ name: "new-applet", query: { restore: "1" } });
+			await settle();
+			expect(slots(wrapper, "inputs")).toHaveLength(0);
+		});
+	});
+
 	test("places each issue a save returns on its slot and field", async () => {
 		const { wrapper, api } = await open();
 		await click(wrapper, '[data-column="inputs"] [data-slot] .select');

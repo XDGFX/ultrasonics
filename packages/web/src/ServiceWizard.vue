@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import { type LocationQuery, useRoute, useRouter } from "vue-router";
 import { type ConnectOutcome, type RedirectUri, type ServiceStatus, useApi } from "./api-client.ts";
 import AppShell from "./AppShell.vue";
+import { builderRoute, parkedDraft } from "./builder-draft.ts";
 import CopyValue from "./CopyValue.vue";
 import SettingsForm from "./SettingsForm.vue";
 import { statusDetail } from "./service-status.ts";
@@ -13,6 +14,11 @@ import { statusDetail } from "./service-status.ts";
 const props = defineProps<{ service: string }>();
 // The router lets only a known service through to this screen.
 const service = computed(() => props.service as Service);
+/** The builder that sent the user here to connect this service, if one did. */
+const returnTo = computed(() => {
+	const draft = parkedDraft();
+	return draft?.service === service.value ? draft : undefined;
+});
 const api = useApi();
 const route = useRoute();
 const router = useRouter();
@@ -174,7 +180,13 @@ async function connect() {
 				checking the connection with {{ service }}…
 			</p>
 			<p v-else-if="outcome" class="outcome" :class="outcome.kind" role="status" :data-outcome="outcome.kind">
-				<template v-if="outcome.kind === 'connected'">✓ connected.</template>
+				<template v-if="outcome.kind === 'connected'"
+					>✓ connected.<template v-if="returnTo">
+						<RouterLink :to="builderRoute(returnTo)" class="btn primary back" data-back-to-builder
+							>back to {{ returnTo.name }}</RouterLink
+						></template
+					></template
+				>
 				<template v-else>✗ couldn't connect: {{ outcome.message }}</template>
 			</p>
 
@@ -275,6 +287,7 @@ async function connect() {
 h2 { font-size: 16px; font-weight: 400; margin: 0 0 20px; }
 .outcome { padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--radius); }
 .outcome.failed { border-color: var(--bad); color: var(--bad); }
+.outcome .back { margin-left: 12px; text-decoration: none; }
 .test-failure { margin: 0; padding: 10px 12px; border: 1px solid var(--bad); border-radius: var(--radius); color: var(--bad); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--surface-3); }

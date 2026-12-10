@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Component, type JSONSchema, type ValidationIssue } from "@ultrasonics/plugin-sdk";
 import { computed, onMounted, reactive, ref, shallowRef, toRaw } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import {
 	type AppletDefinition,
 	type PluginInfo,
@@ -10,6 +10,7 @@ import {
 	useApi,
 } from "./api-client.ts";
 import AppShell from "./AppShell.vue";
+import { parkDraft, takeDraft } from "./builder-draft.ts";
 import CopyValue from "./CopyValue.vue";
 import { defaultsOf, isEmptyForm } from "./form-model.ts";
 import QueuedNote from "./QueuedNote.vue";
@@ -39,6 +40,7 @@ const singular: Record<Component, string> = { inputs: "input", modifiers: "modif
 const props = defineProps<{ id?: string }>();
 const api = useApi();
 const router = useRouter();
+const route = useRoute();
 
 const catalogue = ref<PluginInfo[]>([]);
 const services = ref<ServiceStatus[]>([]);
@@ -102,8 +104,38 @@ onMounted(async () => {
 		hasWebhook.value = applet.hasWebhook;
 	}
 	markSaved();
+	if (route.query.restore) restoreParked();
 	loaded.value = true;
 });
+
+/** Parks the draft before the wizard opens, so connecting a service doesn't cost the applet. */
+function parkFor(service: string | undefined) {
+	if (!service) return;
+	parkDraft({
+		...(appletId.value ? { appletId: appletId.value } : {}),
+		service,
+		name: name.value,
+		enabled: enabled.value,
+		definition: definition(),
+		schedule: schedule.value,
+		pendingWebhook: pendingWebhook.value,
+	});
+	// Parked, so leaving for the wizard needn't ask.
+	moving.value = true;
+}
+
+/** Restores, after the saved applet, what was parked: the result stays unsaved, as it was left. */
+function restoreParked() {
+	const draft = takeDraft(appletId.value);
+	if (draft) {
+		name.value = draft.name;
+		enabled.value = draft.enabled;
+		for (const column of columns) slots[column] = toPlaced(draft.definition[column]);
+		schedule.value = draft.schedule;
+		pendingWebhook.value = draft.pendingWebhook;
+	}
+	void router.replace({ query: {} });
+}
 
 function markSaved() {
 	savedState.value = state();
@@ -378,7 +410,10 @@ const { runNow, queued } = useRunNow();
 				<h3><span class="key">{{ singular[selectedSlot.column] }}:</span> {{ selectedSlot.placed.plugin }}</h3>
 				<p v-if="unconnectedService(selectedSlot.placed)" class="needs">
 					⚠ {{ unconnectedService(selectedSlot.placed) }} isn't connected.
-					<RouterLink :to="{ name: 'wizard', params: { service: unconnectedService(selectedSlot.placed) } }" data-service-link
+					<RouterLink
+						:to="{ name: 'wizard', params: { service: unconnectedService(selectedSlot.placed) } }"
+						data-service-link
+						@click="parkFor(unconnectedService(selectedSlot.placed))"
 						>connect {{ unconnectedService(selectedSlot.placed) }}</RouterLink
 					>
 				</p>
