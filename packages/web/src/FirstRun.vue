@@ -43,7 +43,6 @@ const steps = computed(() => {
 			<div class="first-run">
 				<div class="hero-lockup"><LogoLockup /></div>
 				<p class="muted tagline">do more with your music.</p>
-				<p class="welcome">welcome. this ultrasonics is yours — nothing to log in to.</p>
 				<V1ImportNotice />
 				<ol class="steps">
 					<li
@@ -75,8 +74,7 @@ const steps = computed(() => {
 	.hero-mosaic { display: none; }
 	.hero-lockup { display: block; }
 }
-.tagline { text-align: center; margin: 0; }
-.welcome { text-align: center; margin: 28px 0; }
+.tagline { text-align: center; margin: 0 0 28px; }
 .steps { list-style: none; margin: 0; padding: 0; }
 .row { grid-template-columns: 34px 1fr auto; }
 .row:not(.current) { opacity: 0.55; }

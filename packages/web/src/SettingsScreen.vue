@@ -126,6 +126,18 @@ async function check() {
 	}
 }
 
+function closePanel() {
+	editing.value = undefined;
+	editingAuthSource.value = undefined;
+	editingNetworkAccess.value = undefined;
+}
+
+const statusGlyph: Record<ServiceStatus["status"]["kind"], string> = {
+	connected: "✓",
+	"not-connected": "–",
+	failed: "✗",
+};
+
 const checkState = (checked: Checked) =>
 	checked.ok === true ? "ok" : checked.ok === "issues" ? "issues" : checked.code;
 </script>
@@ -134,9 +146,11 @@ const checkState = (checked: Checked) =>
 	<AppShell :crumbs="[{ label: 'settings' }]">
 		<h3 class="key">services:</h3>
 		<div v-for="entry in services" :key="entry.service" class="row" :data-service="entry.service">
-			<span class="st" :data-status="entry.status.kind">{{ entry.status.kind === "connected" ? "✓" : "✗" }}</span>
+			<span class="st" :data-status="entry.status.kind">{{ statusGlyph[entry.status.kind] }}</span>
 			<span class="tag-cell"
-				><span class="tag" :data-needs-action="entry.status.kind !== 'connected'">{{ entry.service }}</span></span
+				><span class="tag" :data-status="entry.status.kind" :data-needs-action="entry.status.kind !== 'connected'">{{
+					entry.service
+				}}</span></span
 			>
 			<span class="muted">{{ statusDetail(entry.status) }} · used by {{ entry.usedBy.join(", ") }}</span>
 			<span class="acts">
@@ -187,17 +201,26 @@ const checkState = (checked: Checked) =>
 		</p>
 
 		<template v-if="editingAuthSource && authSource" #panel>
-			<h3>auth source</h3>
+			<div class="panel-head">
+				<h3>auth source</h3>
+				<button type="button" class="close" title="close" data-close @click="closePanel">×</button>
+			</div>
 			<AuthSourceForm :settings="authSource" :issues="editingAuthSource.issues" @submit="saveAuthSource" />
 			<p v-if="editingAuthSource.saved" class="accent" role="status" data-saved>saved.</p>
 		</template>
 		<template v-else-if="editingNetworkAccess && networkAccess" #panel>
-			<h3>network access</h3>
+			<div class="panel-head">
+				<h3>network access</h3>
+				<button type="button" class="close" title="close" data-close @click="closePanel">×</button>
+			</div>
 			<NetworkAccessForm :settings="networkAccess" :issues="editingNetworkAccess.issues" @submit="saveNetworkAccess" />
 			<p v-if="editingNetworkAccess.saved" class="accent" role="status" data-saved>{{ editingNetworkAccess.saved }}</p>
 		</template>
 		<template v-else-if="editing" #panel>
-			<h3><span class="key">plugin:</span> {{ editing.plugin.name }}</h3>
+			<div class="panel-head">
+				<h3><span class="key">plugin:</span> {{ editing.plugin.name }}</h3>
+				<button type="button" class="close" title="close" data-close @click="closePanel">×</button>
+			</div>
 			<SettingsForm
 				v-if="editing.plugin.persistentSettings"
 				:key="editing.plugin.name"
@@ -236,7 +259,16 @@ h3.key:not(:first-child) { margin-top: 28px; }
 .st { justify-content: center; background: var(--surface-1); }
 .tag-cell { padding: 0; }
 .tag { height: 100%; display: flex; align-items: center; padding: 4px 10px; background: var(--accent); color: var(--accent-fg); }
-.tag[data-needs-action="true"] { background: var(--p2); color: #fff; }
+/* Only connected is filled; magenta is a brand colour and read as "on", so it is not used here. */
+.st[data-status="connected"] { color: var(--accent); }
+.st[data-status="not-connected"] { color: var(--muted); }
+.st[data-status="failed"] { color: var(--bad); }
+.tag[data-status="not-connected"] { background: none; color: var(--muted); }
+.tag[data-status="failed"] { background: none; color: var(--bad); }
+.panel-head { display: flex; align-items: flex-start; gap: 8px; }
+.panel-head h3 { flex: 1; }
+.close { padding: 0 8px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 16px; line-height: 1; }
+.close:hover { color: var(--fg); }
 .acts { padding: 0; }
 .acts a, .acts button { padding: 8px 12px; color: #fff; background: none; border: 0; text-decoration: none; }
 .acts a:hover, .acts button:hover { background: var(--accent); color: var(--accent-fg); }

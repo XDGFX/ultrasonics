@@ -40,10 +40,21 @@ const section = computed(() => route.meta.section);
 				<img :src="`/${MARK}`" alt="" width="32" height="32" />
 			</RouterLink>
 			<RouterLink to="/" class="r" :class="{ on: section === 'applets' }" :data-active="section === 'applets'" title="applets">
-				<span aria-hidden="true">▦</span><small>applets</small>
+				<!-- Drawn, not typed: Roboto Mono has no ▦ or ⚙, and the fallback renders them tiny. -->
+				<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20">
+					<rect x="2.5" y="2.5" width="6" height="6" /><rect x="11.5" y="2.5" width="6" height="6" />
+					<rect x="2.5" y="11.5" width="6" height="6" /><rect x="11.5" y="11.5" width="6" height="6" />
+				</svg>
+				<small>applets</small>
 			</RouterLink>
 			<RouterLink to="/settings" class="r" :class="{ on: section === 'settings' }" :data-active="section === 'settings'" title="settings">
-				<span aria-hidden="true">⚙</span><small>settings</small>
+				<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20">
+					<circle cx="10" cy="10" r="2.75" />
+					<path
+						d="M8.6 2.5h2.8l.4 2.1 1.5.8 2-.8 1.4 2.4-1.6 1.4v1.7l1.6 1.4-1.4 2.4-2-.8-1.5.8-.4 2.1H8.6l-.4-2.1-1.5-.8-2 .8-1.4-2.4 1.6-1.4V9.2L3.3 7.8l1.4-2.4 2 .8 1.5-.8z"
+					/>
+				</svg>
+				<small>settings</small>
 			</RouterLink>
 		</nav>
 		<div class="main">
@@ -93,14 +104,16 @@ const section = computed(() => route.meta.section);
 </template>
 
 <style scoped>
-.shell { display: grid; grid-template-columns: 56px 1fr; min-height: 100vh; }
+/* Pinned to the viewport so the content and the panel scroll on their own, not the page. */
+.shell { display: grid; grid-template-columns: 56px 1fr; height: 100vh; height: 100dvh; overflow: hidden; }
 .rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; border-right: 1px solid var(--line); background: rgb(17 17 17 / 0.9); }
 .brand { margin-bottom: 14px; }
 .brand img { display: block; image-rendering: pixelated; }
 .r { width: 48px; padding: 6px 0; border-radius: var(--radius); display: grid; place-items: center; gap: 2px; color: var(--muted); text-decoration: none; }
+.r svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .r small { font-size: 9px; }
 .r:hover, .r.on { background: var(--surface-2); color: var(--fg); }
-.main { display: grid; grid-template-rows: auto 48px 1fr; min-width: 0; }
+.main { display: grid; grid-template-rows: auto 48px minmax(0, 1fr); min-width: 0; min-height: 0; }
 .notices { grid-row: 1; min-width: 0; }
 .banner, .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border-bottom: 1px solid; background: var(--surface-1); }
 .banner { border-color: var(--warn); color: var(--warn); }
@@ -118,7 +131,7 @@ const section = computed(() => route.meta.section);
 .spacer { flex: 1; }
 .body { grid-row: 3; display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
 .body.full { grid-template-columns: 1fr; }
-.content { min-width: 0; padding: 40px 28px; }
+.content { min-width: 0; padding: 40px 28px; overflow: auto; }
 .centred { max-width: 1100px; margin: 0 auto; }
 .panel { border-left: 1px solid var(--line); padding: 16px; background: rgb(21 21 21 / 0.95); overflow: auto; }
 </style>

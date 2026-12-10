@@ -123,6 +123,18 @@ describe("settings", () => {
 		expect((await api.settings.get("plex")).value).toEqual({ library: "audiobooks" });
 	});
 
+	test("closes the side panel, saved or not", async () => {
+		const { wrapper } = await mountApp("/settings");
+		await wrapper.get('[data-plugin="plex"] button').trigger("click");
+		await settle();
+		await wrapper.get(".panel form").trigger("submit");
+		await settle();
+
+		await wrapper.get(".panel [data-close]").trigger("click");
+		await settle();
+		expect(wrapper.find(".panel").exists()).toBe(false);
+	});
+
 	test("shows the issues of a stored value that no longer parses", async () => {
 		const { wrapper } = await mountApp("/settings", { settings: { plex: { library: 7 } } });
 		await wrapper.get('[data-plugin="plex"] button').trigger("click");
