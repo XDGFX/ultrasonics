@@ -84,6 +84,21 @@ describe("the update notice", () => {
 		});
 	});
 
+	test("a page left open shows a release found since it loaded, once it's back in view", async () => {
+		const { wrapper, api } = await mountApp("/", {
+			applets: [applet],
+			version: "2.0.0",
+			updateCheck: true,
+			checkResult: { ok: true, update },
+		});
+		expect(wrapper.find(NOTICE).exists()).toBe(false);
+
+		await api.updateCheck.now();
+		document.dispatchEvent(new Event("visibilitychange"));
+		await settle();
+		expect(wrapper.get(NOTICE).get('[data-update="version"]').text()).toBe("2.0.1");
+	});
+
 	describe("updating (ADR-0047)", () => {
 		afterEach(() => reload.mockClear());
 		const reload = spyOn(page, "reload").mockImplementation(() => {});

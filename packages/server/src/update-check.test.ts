@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type FakeGitHub, release, startFakeGitHub } from "../test/fake-github-releases.ts";
 import recorded from "../test/fixtures/github-releases.json" with { type: "json" };
-import { ErrorBody, InstanceInfo, IssuesBody, UpdateInstallResult } from "./api.ts";
+import {
+	ErrorBody,
+	InstanceInfo,
+	IssuesBody,
+	UPDATE_CHECK_FIXED,
+	UpdateCheckResult,
+	UpdateCheckSetting,
+	UpdateInstallResult,
+} from "./api.ts";
 import { AuthSource } from "./configuration.ts";
-import { operatorSettings } from "./operator-settings.ts";
+import { operatorSettings, type UpdateCheckRecord } from "./operator-settings.ts";
 import type { InstallableRelease, SelfUpdater } from "./self-updater.ts";
 import { bodyOf, eventually, type TestAppOptions, useTestApp } from "./test-support.ts";
 import {
@@ -20,7 +28,9 @@ const HOUR = 60 * MINUTE;
 const NOW = Date.UTC(2026, 11, 6, 12);
 
 const offered = (running: string, releases: GitHubRelease[], now = NOW) =>
-	offeredRelease(running, releases, now)?.version;
+	offeredRelease(running, releases, now).latest?.version;
+const offer = (running: string, releases: GitHubRelease[], now = NOW) =>
+	offeredRelease(running, releases, now).latest;
 
 describe("which release is offered", () => {
 	const beta = { prerelease: true };
@@ -42,11 +52,11 @@ describe("which release is offered", () => {
 	});
 
 	test("a tag is a version with or without its v", () => {
-		expect(offeredRelease("2.0.0", [release("2.0.1")], NOW)).toMatchObject({
+		expect(offer("2.0.0", [release("2.0.1")])).toMatchObject({
 			version: "2.0.1",
 			tag: "2.0.1",
 		});
-		expect(offeredRelease("2.0.0", [release("v2.0.1")], NOW)).toMatchObject({
+		expect(offer("2.0.0", [release("v2.0.1")])).toMatchObject({
 			version: "2.0.1",
 			tag: "v2.0.1",
 		});
@@ -70,7 +80,7 @@ describe("which release is offered", () => {
 		const publishedAt = Date.parse("2026-12-06T10:00:00Z");
 		const releases = [release("v2.0.1", { published_at: "2026-12-06T10:00:00Z" })];
 		expect(offered("2.0.0", releases, publishedAt + 59 * MINUTE)).toBeUndefined();
-		expect(offeredRelease("2.0.0", releases, publishedAt + 61 * MINUTE)).toEqual({
+		expect(offer("2.0.0", releases, publishedAt + 61 * MINUTE)).toEqual({
 			version: "2.0.1",
 			tag: "v2.0.1",
 			publishedAt,
@@ -78,7 +88,7 @@ describe("which release is offered", () => {
 	});
 
 	test("a release GitHub gives no time for is offered, with no time", () => {
-		expect(offeredRelease("2.0.0", [release("v2.0.1", { published_at: null })], NOW)).toEqual({
+		expect(offer("2.0.0", [release("v2.0.1", { published_at: null })])).toEqual({
 			version: "2.0.1",
 			tag: "v2.0.1",
 			publishedAt: null,
@@ -91,6 +101,32 @@ describe("which release is offered", () => {
 			release("v2.0.1"),
 		];
 		expect(offered("2.0.0", releases)).toBe("2.0.1");
+	});
+
+	test("a newer release still settling says when to look again", () => {
+		const releases = [
+			release("v2.0.3", { published_at: "2026-12-06T11:40:00Z" }),
+			release("v2.0.2", { published_at: "2026-12-06T11:30:00Z" }),
+			release("v2.0.1"),
+		];
+		expect(offeredRelease("2.0.0", releases, NOW).recheckAt).toBe(
+			Date.parse("2026-12-06T12:30:00Z"),
+		);
+		// Nor for one older than the release on offer, or one this channel isn't offered.
+		expect(
+			offeredRelease(
+				"2.0.0",
+				[release("v2.0.2"), release("v2.0.1", { published_at: "2026-12-06T11:30:00Z" })],
+				NOW,
+			).recheckAt,
+		).toBeUndefined();
+		expect(
+			offeredRelease(
+				"2.0.0",
+				[release("v2.1.0-beta.1", { published_at: "2026-12-06T11:30:00Z" })],
+				NOW,
+			).recheckAt,
+		).toBeUndefined();
 	});
 
 	test("nothing is offered from an empty list, or from v1's releases as recorded", () => {
@@ -106,7 +142,7 @@ describe("when the next attempt is due", () => {
 		attemptedAt: NOW - ago,
 		latest: null,
 	});
-	const delay = (record: ReturnType<typeof attempted> | undefined, random: number) =>
+	const delay = (record: UpdateCheckRecord | undefined, random: number) =>
 		nextAttemptDelay(record, "2.0.0", NOW, () => random);
 
 	test.each([
@@ -130,6 +166,14 @@ describe("when the next attempt is due", () => {
 		expect(delay(attempted(0), 0)).toBe(24 * HOUR);
 		expect(delay(attempted(0), 0.5)).toBe(24.5 * HOUR);
 		expect(delay(attempted(0), 0.999)).toBeLessThan(25 * HOUR);
+	});
+
+	test("a newer release that was settling brings the next attempt to when it has settled", () => {
+		const settling = { ...attempted(HOUR), recheckAt: NOW + 20 * MINUTE };
+		expect(delay(settling, 0)).toBe(20 * MINUTE);
+		expect(delay(settling, 0.999)).toBeLessThan(30 * MINUTE);
+		// Settled while the install was down: soon after it starts again.
+		expect(delay({ ...settling, recheckAt: NOW - HOUR }, 0)).toBe(0);
 	});
 });
 
@@ -442,11 +486,102 @@ describe("the update check", () => {
 		expect(fake.requests).toHaveLength(0);
 	});
 
-	test.each([
-		["UPDATE_CHECK is off", "2.0.0", { updateCheckSetting: false }],
-		["the build carries no version", DEV_VERSION, {}],
-	] as const)("when %s, nothing checks and nothing is reported", async (_, version, options) => {
-		const { updateChecker, instance, dismiss, operator } = await install(version, options);
+	describe("the switch and check now (ADR-0046)", () => {
+		const setting = async (app: Awaited<ReturnType<typeof install>>) =>
+			bodyOf(await app.call("GET", "/api/instance/update-check"), UpdateCheckSetting);
+		const turn = (app: Awaited<ReturnType<typeof install>>, on: boolean) =>
+			app.call("PUT", "/api/instance/update-check", { on });
+		const checkNow = async (app: Awaited<ReturnType<typeof install>>) =>
+			bodyOf(await app.call("POST", "/api/instance/update/check"), UpdateCheckResult);
+
+		test("is on until someone turns it off, and the choice is kept", async () => {
+			const app = await install("2.0.0");
+			expect(await setting(app)).toEqual({ on: true, fixed: false });
+
+			expect(await bodyOf(await turn(app, false), UpdateCheckSetting)).toEqual({
+				on: false,
+				fixed: false,
+			});
+			expect(await setting(app)).toEqual({ on: false, fixed: false });
+			expect((await app.instance()).updateCheck).toBe(false);
+			expect(await app.operator.dailyUpdateCheck()).toBe(false);
+		});
+
+		test("UPDATE_CHECK sets it, and a change to it is refused", async () => {
+			const app = await install("2.0.0", { updateCheckSetting: false });
+			expect(await setting(app)).toEqual({ on: false, fixed: true });
+
+			const refused = await turn(app, true);
+			expect(refused.status).toBe(422);
+			expect((await bodyOf(refused, IssuesBody)).issues[0]?.message).toBe(UPDATE_CHECK_FIXED);
+			expect(await app.operator.dailyUpdateCheck()).toBeUndefined();
+			// Saving what it already is succeeds, as for network access.
+			expect((await turn(app, false)).status).toBe(200);
+		});
+
+		test("check now asks at once and says what it found, dismissed or not", async () => {
+			const app = await install("2.0.0");
+			fake.releases = [release("v2.0.1")];
+			await app.dismiss({ version: "2.0.1" });
+
+			expect(await checkNow(app)).toEqual({
+				ok: true,
+				update: {
+					version: "2.0.1",
+					url: "https://github.com/XDGFX/ultrasonics/releases/tag/v2.0.1",
+					publishedAt: Date.parse("2026-11-01T10:00:00Z"),
+				},
+			});
+			expect(fake.requests).toHaveLength(1);
+		});
+
+		test("check now says when the install is up to date, and when GitHub didn't answer", async () => {
+			const app = await install("2.0.0");
+			fake.releases = [];
+			expect(await checkNow(app)).toEqual({ ok: true, update: null });
+
+			fake.answer = () => new Response("", { status: 500 });
+			const failed = await checkNow(app);
+			expect(failed.ok).toBe(false);
+			if (!failed.ok) expect(failed.message).toContain("500");
+		});
+
+		test("check now works with the daily check off, and its find is reported", async () => {
+			const app = await install("2.0.0", { updateCheckSetting: false });
+			fake.releases = [release("v2.0.1")];
+			expect((await checkNow(app)).ok).toBe(true);
+			expect(await app.instance()).toMatchObject({
+				updateCheck: false,
+				update: { version: "2.0.1" },
+			});
+		});
+
+		test("with the daily check off, its timer asks nothing, and asks again once it's on", async () => {
+			const app = await install("2.0.0", {
+				updateCheck: { delays: { firstMinMs: 5, firstMaxMs: 5, intervalMs: HOUR, jitterMs: 0 } },
+			});
+			fake.releases = [release("v2.0.1")];
+			await turn(app, false);
+			app.updateChecker?.start();
+			await Bun.sleep(50);
+			expect(fake.requests).toHaveLength(0);
+
+			await turn(app, true);
+			await eventually(() => expect(fake.requests).toHaveLength(1));
+			await app.updateChecker?.stop();
+		});
+
+		test("isn't offered by a build that can't check", async () => {
+			const app = await install(DEV_VERSION);
+			expect(await (await app.call("GET", "/api/instance/update-check")).json()).toBeNull();
+			expect((await turn(app, false)).status).toBe(404);
+			expect((await app.call("POST", "/api/instance/update/check")).status).toBe(404);
+		});
+	});
+
+	test("a build that carries no version neither checks nor reports", async () => {
+		const version = DEV_VERSION;
+		const { updateChecker, instance, dismiss, operator } = await install(version);
 		// What an earlier boot, with the check on, could have left behind.
 		await operator.recordUpdateCheck({
 			runningVersion: version,

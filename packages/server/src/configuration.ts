@@ -37,8 +37,11 @@ export interface Configuration {
 	port: number;
 	/** `HOST`: the address to listen on, which wins over the stored network access choice. */
 	host?: string;
-	/** `UPDATE_CHECK`: whether the operator lets the install ask GitHub for newer releases. */
-	updateCheck: boolean;
+	/**
+	 * `UPDATE_CHECK`, when set: whether the install asks GitHub daily for newer releases, over the
+	 * switch on the settings screen (ADR-0046).
+	 */
+	updateCheck?: boolean;
 	/** `ULTRASONICS_INSTALL=docker`, which the image sets: it updates by pulling a new image. */
 	docker: boolean;
 }
@@ -131,9 +134,9 @@ export async function parseConfiguration(
 		problems.push({ setting: "HOST", message: HOST_REFUSAL });
 	}
 
-	// On by default, and a typo refuses boot: `UPDATE_CHECK=false` must never leave the check on.
-	const updateCheck = setting("UPDATE_CHECK") ?? "on";
-	if (updateCheck !== "on" && updateCheck !== "off") {
+	// A typo refuses boot: `UPDATE_CHECK=false` must never leave the check on.
+	const updateCheck = setting("UPDATE_CHECK");
+	if (updateCheck !== undefined && updateCheck !== "on" && updateCheck !== "off") {
 		problems.push({
 			setting: "UPDATE_CHECK",
 			message: `UPDATE_CHECK must be on or off, not "${updateCheck}"`,
@@ -152,7 +155,7 @@ export async function parseConfiguration(
 			databasePath,
 			port: port.data,
 			...(host === undefined ? {} : { host }),
-			updateCheck: updateCheck === "on",
+			...(updateCheck === undefined ? {} : { updateCheck: updateCheck === "on" }),
 			docker: setting("ULTRASONICS_INSTALL") === "docker",
 		},
 	};

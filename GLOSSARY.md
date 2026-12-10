@@ -291,7 +291,8 @@ redeploy. Insurance for reactive gating if a platform objects to a service's API
 **Update check** — The request a **self-host** install makes for itself, at most once a day, to
 GitHub's public list of ultrasonics releases, to learn whether a newer one exists. It is the only
 request the server makes that nobody asked for, and it sends nothing about the install (ADR-0038).
-`UPDATE_CHECK=off` stops it; a build with no release version and the **hosted tier** never run it.
+It runs daily unless the settings screen or `UPDATE_CHECK=off` turns it off, and once whenever
+someone presses **check now**; a build with no release version and the **hosted tier** never run it.
 See `docs/reference/update-check.md`.
 
 **Update notice** — What the UI shows when the **update check** has found a newer release: the new

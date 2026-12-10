@@ -120,6 +120,8 @@ export const UpdateCheckRecord = z.object({
 			publishedAt: z.number().nullable(),
 		})
 		.nullable(),
+	/** Epoch milliseconds: a newer release was still settling, and may be offered from then. */
+	recheckAt: z.number().optional(),
 });
 export type UpdateCheckRecord = z.infer<typeof UpdateCheckRecord>;
 
@@ -127,6 +129,8 @@ const clientKey = (service: Service) => `oauth-client:${service}`;
 const EXPOSURE_KEY = "exposure";
 const UPDATE_CHECK_KEY = "update-check";
 const UPDATE_DISMISSED_KEY = "update-dismissed";
+const DAILY_CHECK_KEY = "update-check-daily";
+const DailyCheck = z.object({ on: z.boolean() });
 
 /** One dismissal at a time, so an older one read alongside a newer one can't overwrite it. */
 let dismissals: Promise<void> = Promise.resolve();
@@ -185,6 +189,13 @@ export function operatorSettings(db: OpenDatabase) {
 		},
 		async recordUpdateCheck(record: UpdateCheckRecord): Promise<void> {
 			await store.instanceSettings.put(UPDATE_CHECK_KEY, UpdateCheckRecord.parse(record));
+		},
+		/** The settings screen's switch for the daily check, or `undefined` until it is used. */
+		async dailyUpdateCheck(): Promise<boolean | undefined> {
+			return DailyCheck.safeParse(await store.instanceSettings.get(DAILY_CHECK_KEY)).data?.on;
+		},
+		async setDailyUpdateCheck(on: boolean): Promise<void> {
+			await store.instanceSettings.put(DAILY_CHECK_KEY, { on });
 		},
 		/** The version whose update notice was dismissed; written only by the dismiss route. */
 		dismissedUpdate,

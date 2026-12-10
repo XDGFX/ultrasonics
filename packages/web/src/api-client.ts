@@ -26,6 +26,9 @@ import type {
 	ServiceStatus,
 	Slot,
 	StoredSettings,
+	UpdateCheckChange,
+	UpdateCheckResult,
+	UpdateCheckSetting,
 	UpdateInstallResult,
 	UpdateNotice,
 	V1ImportReport,
@@ -59,6 +62,9 @@ export type {
 	ServiceStatus,
 	Slot,
 	StoredSettings,
+	UpdateCheckChange,
+	UpdateCheckResult,
+	UpdateCheckSetting,
 	UpdateInstallResult,
 	UpdateNotice,
 	V1ImportReport,
@@ -108,6 +114,13 @@ export interface ApiClient {
 		get(): Promise<AuthSourceSettings>;
 		/** A field left out keeps its value; a fixed field may be sent with its configured value. */
 		save(change: AuthSourceChange): Promise<SaveResult<AuthSourceSettings>>;
+	};
+	/** The update check (ADR-0046): its daily switch, `null` on an install that can't check. */
+	updateCheck: {
+		get(): Promise<UpdateCheckSetting | null>;
+		save(change: UpdateCheckChange): Promise<SaveResult<UpdateCheckSetting>>;
+		/** One check, now, whether or not the daily one is on. */
+		now(): Promise<UpdateCheckResult>;
 	};
 	/** Who can open the install, from the next start; `null` when the build doesn't offer it. */
 	networkAccess: {

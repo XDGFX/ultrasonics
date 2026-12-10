@@ -1,6 +1,6 @@
 # ADR-0046 — The update check is a setting, which `UPDATE_CHECK` overrides
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-10)
 **Date:** 2026-12-10
 **Amends:** ADR-0038 (the switch only; what the check sends and where is unchanged)
 **Builds on:** ADR-0043 §2 (a setting in the UI that configuration overrides)
@@ -22,6 +22,11 @@ a way to check now, so a self-hoster waits up to a day to learn of a release the
 3. **Settings has a check now button.** It runs one check as ADR-0038 defines it, and says whether
    a newer release exists, the install is up to date, or the check failed. It works with the
    setting off: a check someone asked for is not the unprompted request ADR-0038 limits.
+4. **A release still settling is checked again once it has settled.** ADR-0038 skips a release for
+   its first hour, and the next attempt was a day later even when the only newer release was
+   minutes from settling. Now the record keeps when that release settles, and the next attempt
+   comes then, across a restart too. An open page also reads the instance again when it comes back
+   into view and every 15 minutes, so a release found while it was open shows without a reload.
 
 Everything else in ADR-0038 stands: the one source, the headers, no identifying data, and only for
 `bootstrapped` and `proxy`.

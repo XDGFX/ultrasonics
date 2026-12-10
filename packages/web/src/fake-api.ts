@@ -10,6 +10,7 @@ import {
 	type ValidationIssue,
 	withMeta,
 } from "@ultrasonics/plugin-sdk";
+import { UPDATE_CHECK_FIXED } from "@ultrasonics/server/api";
 import { z } from "zod";
 import {
 	type ApiClient,
@@ -27,6 +28,8 @@ import {
 	type RunSummary,
 	type SaveResult,
 	type ServiceStatus,
+	type UpdateCheckResult,
+	type UpdateCheckSetting,
 	type UpdateInstallResult,
 	type UpdateNotice,
 	type V1ImportReport,
@@ -63,8 +66,12 @@ export interface FakeSeed {
 	exposure?: Exposure;
 	/** The version the server reports; an unstamped build's `0.0.0-dev` when absent. */
 	version?: string;
-	/** Whether the install checks for updates; off when absent, as for an unstamped build. */
+	/** Whether the install can check for updates; it can't when absent, as for an unstamped build. */
 	updateCheck?: boolean;
+	/** The daily check's switch while `updateCheck` is on; on and not fixed when absent. */
+	updateCheckSetting?: UpdateCheckSetting;
+	/** What check now answers; up to date when absent. A find becomes the update notice. */
+	checkResult?: UpdateCheckResult;
 	/** The newer release the update check found, reported only while `updateCheck` is on. */
 	update?: UpdateNotice;
 	/** How the install takes an update; none when absent. */
@@ -209,6 +216,10 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 	let exposure = seed.exposure;
 	const updateCheck = seed.updateCheck ?? false;
 	let update = updateCheck ? seed.update : undefined;
+	let dailyCheck: UpdateCheckSetting = structuredClone(seed.updateCheckSetting) ?? {
+		on: true,
+		fixed: false,
+	};
 	let running = seed.version ?? "0.0.0-dev";
 	const v1Import = seed.v1Import && { ...seed.v1Import };
 	let authSource: AuthSourceSettings = structuredClone(seed.authSource) ?? {
@@ -334,7 +345,7 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 		instance: async () => ({
 			exposure: exposure ?? null,
 			version: running,
-			updateCheck,
+			updateCheck: updateCheck && dailyCheck.on,
 			update: update ?? null,
 			updates: seed.updates ?? null,
 		}),
@@ -383,6 +394,23 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 					proxyUserHeader,
 				};
 				return { ok: true, value: structuredClone(authSource) };
+			},
+		},
+		updateCheck: {
+			get: async () => (updateCheck ? structuredClone(dailyCheck) : null),
+			save: async ({ on }) => {
+				if (!updateCheck) throw new ApiError(404, "The update check was not found");
+				if (dailyCheck.fixed && on !== dailyCheck.on) {
+					return { ok: false, issues: [{ path: ["on"], message: UPDATE_CHECK_FIXED }] };
+				}
+				dailyCheck = { ...dailyCheck, on };
+				return { ok: true, value: structuredClone(dailyCheck) };
+			},
+			now: async () => {
+				if (!updateCheck) throw new ApiError(404, "The update check was not found");
+				const result = structuredClone(seed.checkResult) ?? { ok: true, update: null };
+				if (result.ok) update = result.update ?? undefined;
+				return result;
 			},
 		},
 		networkAccess: {

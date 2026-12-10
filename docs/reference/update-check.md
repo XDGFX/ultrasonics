@@ -38,7 +38,9 @@ only from a tag that parsed as a version, so no URL from the answer reaches the 
 - Only a release newer than the running version counts. v1's releases are in the same list and
   drop out by ordering.
 - A release published less than an hour ago is skipped: publishing it is what starts the build of
-  its image, so until then there is nothing to pull. The next daily check finds it.
+  its image, so until then there is nothing to pull. When a newer release is skipped for this
+  reason alone, the record keeps `recheckAt`, the time it will have settled, and the next attempt
+  comes then (plus up to 9 minutes) rather than a day later. That holds across a restart.
 - A release is stable when its version has no pre-release part and GitHub does not flag it as a
   pre-release. A stable install is offered the highest newer stable release. An install whose own
   version has a pre-release part is a beta install, and is offered the highest newer release of
@@ -50,9 +52,15 @@ only from a tag that parsed as a version, so no URL from the answer reaches the 
   scheduler's tick. `GET /api/instance` reads what the last check stored.
 - The first attempt is 1 to 10 minutes after boot, at random, and only if one is due. Each later
   attempt is 24 hours plus 0 to 60 minutes after the one before.
-- An attempt is due when the running version has made none, or its last was at least 24 hours ago.
-  The time is stored before the request is sent, so a container restarting in a loop still asks
-  once a day.
+- An attempt is due when the running version has made none, or its last was at least 24 hours ago,
+  or the `recheckAt` it stored has passed. The time is stored before the request is sent, so a
+  container restarting in a loop still asks once a day.
+- With the daily check switched off, the timer still fires but asks nothing; it reads the switch
+  again each time, so turning it back on needs no restart.
+- **check now** on the settings screen (`POST /api/instance/update/check`) makes one attempt at
+  once, whether or not the daily check is on. It shares an attempt already in flight.
+- An open page reads `GET /api/instance` again when it comes back into view and every 15 minutes,
+  so a release found while it was open shows without a reload.
 - A record made by a different running version is ignored, so an upgrade or downgrade starts
   clean.
 
@@ -67,10 +75,11 @@ last known result is kept, and the next attempt is the next daily one. There is 
 
 | Setting | Values | Default | Effect |
 |---|---|---|---|
-| `UPDATE_CHECK` | `on`, `off` | `on` | `off` means the request is never made. Any other value refuses boot, so a typo cannot leave it on. |
+| `UPDATE_CHECK` | `on`, `off` | unset | Sets the daily check over the switch on the settings screen, which then shows "set by UPDATE_CHECK" and can't be changed. `off` means no request is made unless someone presses **check now**. Any other value refuses boot, so a typo cannot leave it on. |
 | `LOG_LEVEL` | `debug` | unset | `debug` prints debug lines, which is where a failed check is logged. Any other value is as unset. |
 
-There is no switch in the UI. Boot logs which way it went, after the listening line.
+Unset, the settings screen's switch decides, and it is on until someone turns it off (ADR-0046).
+Boot logs which way it went, after the listening line.
 
 The check also never runs:
 
@@ -82,19 +91,27 @@ The check also never runs:
 
 Two keys in `instance_settings`, read and written only through `operator-settings.ts`:
 
-- `update-check`: `{ runningVersion, attemptedAt, latest: { version, tag, publishedAt } | null }`,
-  written by the checker.
+- `update-check`: `{ runningVersion, attemptedAt, latest: { version, tag, publishedAt } | null,
+  recheckAt? }`, written by the checker.
 - `update-dismissed`: `{ version }`, written by `POST /api/instance/update/dismiss`.
+- `update-check-daily`: `{ on }`, the settings screen's switch, written by
+  `PUT /api/instance/update-check`. Absent until someone uses it.
 
 ## The API
 
-`GET /api/instance` carries `updateCheck` (whether this install checks) and `update`, which is
-`{ version, url, publishedAt }` when a newer release is known and not dismissed, and `null`
+`GET /api/instance` carries `updateCheck` (whether this install checks daily) and `update`, which
+is `{ version, url, publishedAt }` when a newer release is known and not dismissed, and `null`
 otherwise.
+
+`GET /api/instance/update-check` answers `{ on, fixed }`, or `null` on an install that can't check.
+`PUT` with `{ "on": false }` sets the switch; while `UPDATE_CHECK` is set (`fixed`) a change answers
+`422`. `POST /api/instance/update/check` answers `{ ok: true, update }`, with `update` the release on
+offer, dismissed or not, or `null` when there's nothing newer; or `{ ok: false, message }` when
+GitHub didn't answer. All three answer `404` on an install that can't check.
 
 `POST /api/instance/update/dismiss` with `{ "version": "2.0.1" }` hides the notice for that
 version and every older one. A version older than the one already dismissed changes nothing and
-still answers `204`. It answers `404` on an install that does not check.
+still answers `204`. It answers `404` on an install that can't check.
 
 A newly found version is also logged once at `info`.
 

@@ -16,6 +16,7 @@ import {
 } from "./configuration.ts";
 import type { Logger } from "./logger.ts";
 import { resolveListenAddress } from "./network-access.ts";
+import { operatorSettings } from "./operator-settings.ts";
 import { IDLE_TIMEOUT_SECONDS } from "./run-routes.ts";
 import type { SelfUpdater } from "./self-updater.ts";
 import { UPDATE_CHECK_LINES, type UpdateCheckOptions, updateCheckState } from "./update-check.ts";
@@ -173,7 +174,8 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			`${LISTENING} ${server.url} (auth source ${source}${fixed.source ? ", set by AUTH_SOURCE" : ""})`,
 		);
 		const checking = updateCheckState({
-			updateCheck: configuration.updateCheck,
+			configured: configuration.updateCheck,
+			stored: await operatorSettings(db).dailyUpdateCheck(),
 			authSource: source,
 			version,
 		});

@@ -5,9 +5,13 @@ import { serveStatic } from "@hono/bun";
 import type { PluginExecutor, RunQueue } from "@ultrasonics/core";
 import type { OpenDatabase } from "@ultrasonics/db";
 import type { PluginRegistry } from "@ultrasonics/plugin-sdk";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import {
 	type InstanceInfo,
+	UPDATE_CHECK_FIXED,
+	UpdateCheckChange,
+	type UpdateCheckResult,
+	type UpdateCheckSetting,
 	UpdateDismissal,
 	UpdateInstallRequest,
 	type UpdateInstallResult,
@@ -37,10 +41,12 @@ import { sessionMiddleware } from "./session-middleware.ts";
 import { settingsRoutes } from "./settings-routes.ts";
 import { triggerRoutes } from "./trigger-routes.ts";
 import {
+	canCheckForUpdates,
 	createUpdateChecker,
+	dailyCheckOn,
 	installableRelease,
+	noticeOf,
 	type UpdateCheckOptions,
-	updateCheckState,
 	updateNotice,
 } from "./update-check.ts";
 import { jsonBody } from "./validation.ts";
@@ -116,17 +122,29 @@ export async function createApp(deps: AppDeps) {
 		logger,
 		now,
 	});
-	const checksForUpdates =
-		updateCheckState({
-			updateCheck: configuration.updateCheck,
-			// Self-hosted on either source, so a later switch never changes whether it checks.
-			authSource: deps.authSource.current().source,
-			version: deps.version,
-		}) === "on";
+	const checksForUpdates = canCheckForUpdates({
+		// Self-hosted on either source, so a later switch never changes whether it checks.
+		authSource: deps.authSource.current().source,
+		version: deps.version,
+	});
+	const dailyCheck = async (): Promise<UpdateCheckSetting> => ({
+		on: dailyCheckOn(configuration.updateCheck, await operator.dailyUpdateCheck()),
+		fixed: configuration.updateCheck !== undefined,
+	});
 	// Its own timer, not the scheduler's tick, which waits for each tick to finish.
 	const updateChecker = checksForUpdates
-		? createUpdateChecker({ running: deps.version, operator, logger, now, ...deps.updateCheck })
+		? createUpdateChecker({
+				running: deps.version,
+				operator,
+				logger,
+				now,
+				daily: async () => (await dailyCheck()).on,
+				...deps.updateCheck,
+			})
 		: undefined;
+	/** Answers 404 before the body is read on an install that can't check, so it stores nothing. */
+	const ifChecking: MiddlewareHandler<AppEnv> = (_, next) =>
+		updateChecker ? next() : notFound("The update check");
 
 	const api = new Hono<AppEnv>()
 		.use(requireJson)
@@ -138,7 +156,7 @@ export async function createApp(deps: AppDeps) {
 				exposure:
 					c.var.authSource.source === "bootstrapped" ? ((await operator.exposure()) ?? null) : null,
 				version: deps.version,
-				updateCheck: checksForUpdates,
+				updateCheck: checksForUpdates && (await dailyCheck()).on,
 				update: checksForUpdates
 					? updateNotice(
 							await operator.updateCheckRecord(),
@@ -149,6 +167,28 @@ export async function createApp(deps: AppDeps) {
 				updates: deps.selfUpdater ? "in-app" : configuration.docker ? "docker" : null,
 			} satisfies InstanceInfo),
 		)
+		.get("/instance/update-check", async (c) => c.json(updateChecker ? await dailyCheck() : null))
+		.put("/instance/update-check", ifChecking, jsonBody(UpdateCheckChange), async (c) => {
+			const { on } = c.req.valid("json");
+			const current = await dailyCheck();
+			if (current.fixed) {
+				if (on === current.on) return c.json(current);
+				return c.json({ issues: [{ path: ["on"], message: UPDATE_CHECK_FIXED }] }, 422);
+			}
+			await operator.setDailyUpdateCheck(on);
+			return c.json(await dailyCheck());
+		})
+		// Asked for, so it runs with the daily check off (ADR-0046 §3).
+		.post("/instance/update/check", ifChecking, async (c) => {
+			const outcome = await updateChecker?.check();
+			const result: UpdateCheckResult =
+				outcome === undefined
+					? { ok: false, message: "This install can't check for updates." }
+					: outcome.ok
+						? { ok: true, update: outcome.latest ? noticeOf(outcome.latest) : null }
+						: outcome;
+			return c.json(result);
+		})
 		.post(
 			"/instance/update/install",
 			// Before the body is read: only a build that can replace itself, and that checks, installs.
@@ -172,16 +212,10 @@ export async function createApp(deps: AppDeps) {
 				return c.json(result);
 			},
 		)
-		.post(
-			"/instance/update/dismiss",
-			// Before the body is read, so an install that does not check stores nothing.
-			(_, next) => (checksForUpdates ? next() : notFound("The update check")),
-			jsonBody(UpdateDismissal),
-			async (c) => {
-				await operator.dismissUpdate(c.req.valid("json").version);
-				return c.body(null, 204);
-			},
-		)
+		.post("/instance/update/dismiss", ifChecking, jsonBody(UpdateDismissal), async (c) => {
+			await operator.dismissUpdate(c.req.valid("json").version);
+			return c.body(null, 204);
+		})
 		.route("/instance/auth-source", authSourceRoutes(deps.authSource))
 		.route("/instance/network-access", networkAccessRoutes(deps.networkAccess))
 		.delete("/instance/exposure", async (c) => {

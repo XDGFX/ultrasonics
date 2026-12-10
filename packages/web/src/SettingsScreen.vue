@@ -9,6 +9,7 @@ import {
 	type NetworkAccessChange,
 	type PluginInfo,
 	type ServiceStatus,
+	type UpdateCheckSetting,
 	useApi,
 } from "./api-client.ts";
 import AppShell from "./AppShell.vue";
@@ -23,24 +24,51 @@ const api = useApi();
 const services = ref<ServiceStatus[]>([]);
 const catalogue = ref<PluginInfo[]>([]);
 const version = ref<string>();
-const updateCheck = ref<boolean>();
+const updateCheck = ref<UpdateCheckSetting | null>(null);
 const authSource = ref<AuthSourceSettings>();
 const networkAccess = ref<NetworkAccess | null>(null);
 onMounted(async () => {
-	const [listed, plugins, instance, sourceSettings, access] = await Promise.all([
+	const [listed, plugins, instance, sourceSettings, access, dailyCheck] = await Promise.all([
 		api.services.list(),
 		api.plugins(),
 		api.instance(),
 		api.authSource.get(),
 		api.networkAccess.get(),
+		api.updateCheck.get(),
 	]);
 	services.value = listed;
 	catalogue.value = plugins;
 	version.value = instance.version;
-	updateCheck.value = instance.updateCheck;
 	authSource.value = sourceSettings;
 	networkAccess.value = access;
+	updateCheck.value = dailyCheck;
 });
+
+const shell = ref<InstanceType<typeof AppShell>>();
+
+async function switchDailyCheck() {
+	if (!updateCheck.value) return;
+	const result = await api.updateCheck.save({ on: !updateCheck.value.on });
+	if (result.ok) updateCheck.value = result.value;
+}
+
+const checking = ref(false);
+const checked = ref<{ kind: "update" | "current" | "failed"; text: string }>();
+
+async function checkNow() {
+	checking.value = true;
+	checked.value = undefined;
+	try {
+		const result = await api.updateCheck.now();
+		if (!result.ok) checked.value = { kind: "failed", text: result.message };
+		else if (result.update) {
+			checked.value = { kind: "update", text: `${result.update.version} is out. see the notice above.` };
+			await shell.value?.refresh();
+		} else checked.value = { kind: "current", text: `up to date: there's nothing newer than ${version.value}.` };
+	} finally {
+		checking.value = false;
+	}
+}
 
 const editingAuthSource = ref<{ issues: ValidationIssue[]; saved: boolean }>();
 
@@ -143,7 +171,7 @@ const checkState = (checked: Checked) =>
 </script>
 
 <template>
-	<AppShell :crumbs="[{ label: 'settings' }]">
+	<AppShell ref="shell" :crumbs="[{ label: 'settings' }]">
 		<h3 class="key">services:</h3>
 		<div v-for="entry in services" :key="entry.service" class="row" :data-service="entry.service">
 			<span class="st" :data-status="entry.status.kind">{{ statusGlyph[entry.status.kind] }}</span>
@@ -194,11 +222,28 @@ const checkState = (checked: Checked) =>
 			</div>
 		</template>
 
+		<template v-if="updateCheck">
+			<h3 class="key">updates:</h3>
+			<div class="row setting" :data-update-check="updateCheck.on ? 'on' : 'off'">
+				<span class="what"
+					><b>{{ updateCheck.on ? "checked daily" : "not checked daily" }}</b
+					><span class="muted"> · asks api.github.com for the list of releases, and sends nothing about this install</span
+					><span v-if="updateCheck.fixed" class="muted" data-fixed-by="UPDATE_CHECK"> · set by UPDATE_CHECK</span></span
+				>
+				<span class="acts"
+					><button v-if="!updateCheck.fixed" type="button" data-action="switch-update-check" @click="switchDailyCheck">
+						{{ updateCheck.on ? "turn off" : "turn on" }}</button
+					><button type="button" data-action="check-now" :disabled="checking" @click="checkNow">
+						{{ checking ? "checking…" : "check now" }}
+					</button></span
+				>
+			</div>
+			<p v-if="checked" class="checked" :class="{ failed: checked.kind === 'failed' }" role="status" :data-checked="checked.kind">
+				{{ checked.text }}
+			</p>
+		</template>
+
 		<p v-if="version" class="muted version" data-version>ultrasonics {{ version }}</p>
-		<p v-if="updateCheck !== undefined" class="muted update-check" :data-update-check="updateCheck ? 'on' : 'off'">
-			<template v-if="updateCheck">update check: on. <code>UPDATE_CHECK=off</code> turns it off.</template>
-			<template v-else>update check: off.</template>
-		</p>
 
 		<template v-if="editingAuthSource && authSource" #panel>
 			<div class="panel-head">
@@ -275,7 +320,7 @@ h3.key:not(:first-child) { margin-top: 28px; }
 .check { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .check p { margin: 0; }
 .version { margin: 28px 0 0; }
-.update-check { margin: 4px 0 0; }
-.update-check code { font: inherit; color: var(--fg); }
+.checked { margin: 8px 0 0; color: var(--muted); }
+.checked.failed { color: var(--bad); }
 .check .failed { padding: 10px 12px; border: 1px solid var(--bad); border-radius: var(--radius); color: var(--bad); }
 </style>

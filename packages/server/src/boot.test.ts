@@ -809,7 +809,7 @@ describe("the update check at boot", () => {
 
 	test.each([
 		["on", RELEASE, true],
-		["off-by-setting", { ...RELEASE, UPDATE_CHECK: "off" }, false],
+		["off-by-configuration", { ...RELEASE, UPDATE_CHECK: "off" }, false],
 		["no-version", { ...RELEASE, ULTRASONICS_VERSION: undefined }, false],
 		["no-version", { ...RELEASE, ULTRASONICS_VERSION: "edge" }, false],
 	] as const)("boot says the check is %s, after it is listening", async (state, settings, on) => {

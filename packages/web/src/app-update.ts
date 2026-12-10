@@ -8,6 +8,9 @@ export const DOCKER_PULL = "docker compose pull && docker compose up -d";
 export const RESTART_POLL_MS = 1_000;
 export const RESTART_GIVE_UP_MS = 120_000;
 
+/** How often an open page reads the instance again, for a release found while it was open. */
+export const INSTANCE_REFRESH_MS = 15 * 60_000;
+
 /** Kept apart so a test can see the reload without the page leaving. */
 export const page = { reload: () => window.location.reload() };
 

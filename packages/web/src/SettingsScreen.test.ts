@@ -404,16 +404,67 @@ test("the settings screen shows the version the server reports", async () => {
 	expect(wrapper.get("[data-version]").text()).toBe("ultrasonics 2.0.0-beta.1");
 });
 
-test.each([
-	["on, with the setting that turns it off", true],
-	["off", false],
-])(
-	"the settings screen says the update check is %s, beneath the version",
-	async (_, updateCheck) => {
-		const { wrapper } = await mountApp("/settings", { version: "2.0.0", updateCheck });
-		const line = wrapper.get("[data-update-check]");
-		expect(line.attributes("data-update-check")).toBe(updateCheck ? "on" : "off");
-		expect(line.find("code").exists()).toBe(updateCheck);
-		expect(wrapper.get("[data-version]").element.nextElementSibling).toBe(line.element);
-	},
-);
+describe("updates (ADR-0046)", () => {
+	test("the daily check is switched on the settings screen", async () => {
+		const { wrapper, api } = await mountApp("/settings", { version: "2.0.0", updateCheck: true });
+		const row = wrapper.get("[data-update-check]");
+		expect(row.attributes("data-update-check")).toBe("on");
+
+		await wrapper.get('[data-action="switch-update-check"]').trigger("click");
+		await settle();
+		expect(wrapper.get("[data-update-check]").attributes("data-update-check")).toBe("off");
+		expect(await api.updateCheck.get()).toEqual({ on: false, fixed: false });
+	});
+
+	test("set by UPDATE_CHECK, it says so and offers no switch, but check now stays", async () => {
+		const { wrapper } = await mountApp("/settings", {
+			version: "2.0.0",
+			updateCheck: true,
+			updateCheckSetting: { on: false, fixed: true },
+		});
+		expect(wrapper.get('[data-fixed-by="UPDATE_CHECK"]').text()).toContain("set by UPDATE_CHECK");
+		expect(wrapper.find('[data-action="switch-update-check"]').exists()).toBe(false);
+		expect(wrapper.find('[data-action="check-now"]').exists()).toBe(true);
+	});
+
+	test("check now finds a release, and the notice shows it without a reload", async () => {
+		const update = { version: "2.0.1", url: "https://example.test/notes", publishedAt: null };
+		const { wrapper } = await mountApp("/settings", {
+			version: "2.0.0",
+			updateCheck: true,
+			checkResult: { ok: true, update },
+		});
+		expect(wrapper.find('[data-notice="update"]').exists()).toBe(false);
+
+		await wrapper.get('[data-action="check-now"]').trigger("click");
+		await settle();
+		expect(wrapper.get("[data-checked]").attributes("data-checked")).toBe("update");
+		expect(wrapper.get('[data-notice="update"] [data-update="version"]').text()).toBe("2.0.1");
+	});
+
+	test.each([
+		["up to date", { ok: true, update: null } as const, "current", "nothing newer than 2.0.0"],
+		[
+			"failed",
+			{ ok: false, message: "GitHub answered 500" } as const,
+			"failed",
+			"GitHub answered 500",
+		],
+	])("check now says when it is %s", async (_, checkResult, kind, text) => {
+		const { wrapper } = await mountApp("/settings", {
+			version: "2.0.0",
+			updateCheck: true,
+			checkResult,
+		});
+		await wrapper.get('[data-action="check-now"]').trigger("click");
+		await settle();
+		const said = wrapper.get("[data-checked]");
+		expect(said.attributes("data-checked")).toBe(kind);
+		expect(said.text()).toContain(text);
+	});
+
+	test("an install that can't check shows no updates section", async () => {
+		const { wrapper } = await mountApp("/settings", { version: "0.0.0-dev" });
+		expect(wrapper.find("[data-update-check]").exists()).toBe(false);
+	});
+});

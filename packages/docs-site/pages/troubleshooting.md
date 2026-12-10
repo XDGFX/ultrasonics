@@ -54,7 +54,7 @@ Set `AUTH_SOURCE: bootstrapped` in `compose.yaml`, as in step 1 of [getting back
 Others you may see:
 
 - **`TRUSTED_PROXIES`**, with the auth source `proxy`: see [behind a reverse proxy](/reverse-proxy#the-settings).
-- **`UPDATE_CHECK must be on or off, not "false"`**: `UPDATE_CHECK` takes only `on` or `off`. Leaving it out is `on`.
+- **`UPDATE_CHECK must be on or off, not "false"`**: `UPDATE_CHECK` takes only `on` or `off`. Leave it out to use the switch on the settings screen.
 - **`PORT must be a port number, not "…"`**: `PORT` is a whole number up to 65535.
 
 If instead the log's only line is:

@@ -79,7 +79,7 @@ export interface TestAppOptions {
 	connectTestTimeoutMs?: number;
 	/** The stamped version; a build nobody stamped when absent, which never checks for updates. */
 	version?: string;
-	/** `UPDATE_CHECK`; on when absent. */
+	/** `UPDATE_CHECK`; unset when absent, so the settings screen's switch decides. */
 	updateCheckSetting?: boolean;
 	/** `ULTRASONICS_INSTALL=docker`; off when absent. */
 	docker?: boolean;
@@ -194,7 +194,9 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 			const { app, scheduler, runs, updateChecker } = await createApp({
 				configuration: {
 					dataDir,
-					updateCheck: options.updateCheckSetting ?? true,
+					...(options.updateCheckSetting === undefined
+						? {}
+						: { updateCheck: options.updateCheckSetting }),
 					docker: options.docker ?? false,
 				},
 				authSource: await openAuthSource(options.configured ?? {}),

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { type RouteLocationRaw, useRoute } from "vue-router";
 import { type InstanceInfo, useApi } from "./api-client.ts";
-import { DOCKER_PULL, type UpdateState, useAppUpdate } from "./app-update.ts";
+import { DOCKER_PULL, INSTANCE_REFRESH_MS, type UpdateState, useAppUpdate } from "./app-update.ts";
 import { formatWhen } from "./clock.ts";
 import CopyValue from "./CopyValue.vue";
 import { MARK } from "./logo-assets.ts";
@@ -17,9 +17,25 @@ defineProps<{ crumbs: Crumb[] }>();
 const api = useApi();
 const route = useRoute();
 const instance = ref<InstanceInfo>();
-onMounted(async () => {
+async function refresh() {
 	instance.value = await api.instance();
+}
+// Read again whenever the page comes back into view and every so often, so a page left open
+// shows a release the check finds without a reload.
+const refreshWhenShown = () => {
+	if (document.visibilityState === "visible") void refresh().catch(() => undefined);
+};
+let timer: ReturnType<typeof setInterval> | undefined;
+onMounted(async () => {
+	document.addEventListener("visibilitychange", refreshWhenShown);
+	timer = setInterval(refreshWhenShown, INSTANCE_REFRESH_MS);
+	await refresh();
 });
+onBeforeUnmount(() => {
+	document.removeEventListener("visibilitychange", refreshWhenShown);
+	clearInterval(timer);
+});
+defineExpose({ refresh });
 
 async function dismissExposure() {
 	await api.dismissExposure();

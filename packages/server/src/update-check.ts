@@ -60,27 +60,50 @@ export function isSelfHosted(authSource: AuthSource): boolean {
 	}
 }
 
-/** Whether an install checks, or why it does not. */
-export type UpdateCheckState = "on" | "off-by-setting" | "hosted" | "no-version";
+/** Whether an install can check at all: only a self-hosted one with a release version. */
+export function canCheckForUpdates(install: { authSource: AuthSource; version: string }): boolean {
+	// By name: as SemVer the unstamped version is a pre-release older than every release, so
+	// ordering would offer it all of them.
+	return isSelfHosted(install.authSource) && install.version !== DEV_VERSION;
+}
+
+/**
+ * Whether the daily check is on (ADR-0046): `UPDATE_CHECK` when it is set, else the switch on the
+ * settings screen, which is on until someone turns it off.
+ */
+export const dailyCheckOn = (configured: boolean | undefined, stored: boolean | undefined) =>
+	configured ?? stored ?? true;
+
+/** Whether an install checks daily, or why it does not. */
+export type UpdateCheckState =
+	| "on"
+	| "off-by-configuration"
+	| "off-by-setting"
+	| "hosted"
+	| "no-version";
 
 export function updateCheckState(install: {
-	/** `UPDATE_CHECK`. */
-	updateCheck: boolean;
+	/** `UPDATE_CHECK`, when set. */
+	configured: boolean | undefined;
+	/** The switch on the settings screen, when anyone has used it. */
+	stored: boolean | undefined;
 	authSource: AuthSource;
 	version: string;
 }): UpdateCheckState {
-	if (!install.updateCheck) return "off-by-setting";
 	if (!isSelfHosted(install.authSource)) return "hosted";
-	// By name: as SemVer the unstamped version is a pre-release older than every release, so
-	// ordering would offer it all of them.
 	if (install.version === DEV_VERSION) return "no-version";
+	if (install.configured === false) return "off-by-configuration";
+	if (!dailyCheckOn(install.configured, install.stored)) return "off-by-setting";
 	return "on";
 }
 
 /** What boot logs about the check, so an operator reads what it contacts before it runs. */
 export const UPDATE_CHECK_LINES = {
-	on: "Update check is on: about once a day this install asks api.github.com for the list of ultrasonics releases, and sends nothing about itself. UPDATE_CHECK=off turns it off.",
-	"off-by-setting": "Update check is off (UPDATE_CHECK=off).",
+	on: "Update check is on: about once a day this install asks api.github.com for the list of ultrasonics releases, and sends nothing about itself. Settings, or UPDATE_CHECK=off, turns it off.",
+	"off-by-configuration":
+		"Update check is off (UPDATE_CHECK=off). check now on the settings screen still asks once.",
+	"off-by-setting":
+		"Update check is off (turned off in settings). check now on the settings screen still asks once.",
 	"no-version": "Update check is off: this build carries no release version.",
 } as const satisfies Partial<Record<UpdateCheckState, string>>;
 
@@ -91,6 +114,7 @@ const ownRecord = (record: UpdateCheckRecord | undefined, running: string) =>
 /**
  * How long from `now` until the next attempt. One is due when the running version has no record
  * of its own, its last attempt was an interval or more ago, or the recorded time is in the future.
+ * A newer release that was still settling brings the next attempt forward to when it has settled.
  */
 export function nextAttemptDelay(
 	record: UpdateCheckRecord | undefined,
@@ -99,11 +123,15 @@ export function nextAttemptDelay(
 	random: () => number,
 	delays: UpdateCheckDelays = UPDATE_CHECK_DELAYS,
 ): number {
-	const last = ownRecord(record, running)?.attemptedAt;
+	const own = ownRecord(record, running);
+	const last = own?.attemptedAt;
+	const spread = random() * (delays.firstMaxMs - delays.firstMinMs);
 	if (last === undefined || last > now || now - last >= delays.intervalMs) {
-		return delays.firstMinMs + random() * (delays.firstMaxMs - delays.firstMinMs);
+		return delays.firstMinMs + spread;
 	}
-	return last + delays.intervalMs + random() * delays.jitterMs - now;
+	const daily = last + delays.intervalMs + random() * delays.jitterMs - now;
+	const settled = own?.recheckAt;
+	return settled === undefined ? daily : Math.min(daily, Math.max(settled - now, 0) + spread);
 }
 
 /** The four fields read from each entry of GitHub's answer; Zod drops every other one. */
@@ -124,18 +152,22 @@ const isPreRelease = (version: string) => (version.split("+")[0] ?? version).inc
 
 const isNewer = (version: string, than: string) => Bun.semver.order(version, than) > 0;
 
+/** What one answer from GitHub offers: a release, and when a newer one still settling is ready. */
+export interface Offer {
+	latest: OfferedRelease | undefined;
+	/** Epoch milliseconds when the soonest newer release still settling may be offered. */
+	recheckAt: number | undefined;
+}
+
 /**
  * The highest release newer than `running` that its channel is offered: any for a beta install,
  * stable ones only for a stable install. Drafts, tags that are not versions and releases still
- * settling are skipped.
+ * settling are skipped; the soonest of those that would beat the offer sets `recheckAt`.
  */
-export function offeredRelease(
-	running: string,
-	releases: GitHubRelease[],
-	now: number,
-): OfferedRelease | undefined {
+export function offeredRelease(running: string, releases: GitHubRelease[], now: number): Offer {
 	const stableOnly = !isPreRelease(running);
-	let best: OfferedRelease | undefined;
+	let latest: OfferedRelease | undefined;
+	const settling: { version: string; at: number }[] = [];
 	for (const release of releases) {
 		if (release.draft) continue;
 		const version = ReleaseVersion.safeParse(release.tag_name).data;
@@ -143,15 +175,21 @@ export function offeredRelease(
 		// Either signal alone makes it a beta: Cal can hold a release back by hand.
 		if (stableOnly && (release.prerelease || isPreRelease(version))) continue;
 		const published = release.published_at === null ? Number.NaN : Date.parse(release.published_at);
-		if (now - published < SETTLING_MS) continue;
-		if (best && !isNewer(version, best.version)) continue;
-		best = {
+		if (now - published < SETTLING_MS) {
+			settling.push({ version, at: published + SETTLING_MS });
+			continue;
+		}
+		if (latest && !isNewer(version, latest.version)) continue;
+		latest = {
 			version,
 			tag: release.tag_name,
 			publishedAt: Number.isNaN(published) ? null : published,
 		};
 	}
-	return best;
+	const waits = settling
+		.filter((release) => !latest || isNewer(release.version, latest.version))
+		.map((release) => release.at);
+	return { latest, recheckAt: waits.length > 0 ? Math.min(...waits) : undefined };
 }
 
 /**
@@ -166,12 +204,15 @@ export function updateNotice(
 	const latest = ownRecord(record, running)?.latest;
 	if (!latest || !isNewer(latest.version, running)) return null;
 	if (!replacesDismissal(latest.version, dismissed)) return null;
-	return {
-		version: latest.version,
-		url: releaseNotesUrl(latest.tag),
-		publishedAt: latest.publishedAt,
-	};
+	return noticeOf(latest);
 }
+
+/** The notice for a release a check found, dismissed or not: someone asked for it. */
+export const noticeOf = (latest: OfferedRelease): UpdateNotice => ({
+	version: latest.version,
+	url: releaseNotesUrl(latest.tag),
+	publishedAt: latest.publishedAt,
+});
 
 /**
  * The release an install may update to: the one its own record names, if it is still newer. A
@@ -202,9 +243,14 @@ export interface UpdateCheckOptions {
 	delays?: UpdateCheckDelays;
 }
 
+/** What one attempt learnt: the release on offer, if any, or why it learnt nothing. */
+export type CheckOutcome =
+	| { ok: true; latest: OfferedRelease | null }
+	| { ok: false; message: string };
+
 export interface UpdateChecker {
 	/** One attempt, now. Never rejects: a failure is one debug line and the last result is kept. */
-	check(): Promise<void>;
+	check(): Promise<CheckOutcome>;
 	/** Sets the timer for the first attempt, and each attempt sets it for the next. */
 	start(): void;
 	/** Stops for good: clears the timer and aborts a request in flight. */
@@ -216,9 +262,16 @@ export interface UpdateChecker {
  * timer, so a slow answer never delays the scheduler or a request.
  */
 export function createUpdateChecker(
-	deps: { running: string; operator: OperatorSettings; logger: Logger } & UpdateCheckOptions,
+	deps: {
+		running: string;
+		operator: OperatorSettings;
+		logger: Logger;
+		/** Whether the daily attempts ask; one asked for with `check` always does. */
+		daily?: () => Promise<boolean>;
+	} & UpdateCheckOptions,
 ): UpdateChecker {
 	const { running, operator, logger } = deps;
+	const daily = deps.daily ?? (async () => true);
 	const releasesUrl = deps.releasesUrl ?? RELEASES_URL;
 	const now = deps.now ?? Date.now;
 	const random = deps.random ?? Math.random;
@@ -226,9 +279,9 @@ export function createUpdateChecker(
 	const delays = deps.delays ?? UPDATE_CHECK_DELAYS;
 	const stopping = new AbortController();
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	let inFlight: Promise<void> | undefined;
+	let inFlight: Promise<CheckOutcome> | undefined;
 
-	async function attempt(at: number): Promise<void> {
+	async function attempt(at: number): Promise<CheckOutcome> {
 		const known = ownRecord(await operator.updateCheckRecord(), running)?.latest ?? null;
 		// Stored before asking, so a container restarting in a loop asks once a day.
 		await operator.recordUpdateCheck({ runningVersion: running, attemptedAt: at, latest: known });
@@ -242,22 +295,37 @@ export function createUpdateChecker(
 		}
 		const releases = GitHubReleases.safeParse(await response.json());
 		if (!releases.success) throw new Error("GitHub's answer was not a list of releases");
-		const latest = offeredRelease(running, releases.data, at) ?? null;
-		await operator.recordUpdateCheck({ runningVersion: running, attemptedAt: at, latest });
+		const offer = offeredRelease(running, releases.data, at);
+		const latest = offer.latest ?? null;
+		await operator.recordUpdateCheck({
+			runningVersion: running,
+			attemptedAt: at,
+			latest,
+			...(offer.recheckAt === undefined ? {} : { recheckAt: offer.recheckAt }),
+		});
+		recheckAt = offer.recheckAt;
 		if (latest && latest.version !== known?.version) {
 			logger.info(
 				`ultrasonics ${latest.version} is available (this install runs ${running}): ${releaseNotesUrl(latest.tag)}`,
 			);
 		}
+		return { ok: true, latest };
 	}
 
-	function check(at = now()): Promise<void> {
-		if (stopping.signal.aborted) return Promise.resolve();
+	/** When the last attempt said a newer release would have settled, for the next timer. */
+	let recheckAt: number | undefined;
+
+	function check(at = now()): Promise<CheckOutcome> {
+		if (stopping.signal.aborted) {
+			return Promise.resolve({ ok: false, message: "ultrasonics is stopping." });
+		}
 		// One attempt at a time, so `stop` has one to wait for.
 		inFlight ??= attempt(at)
-			.catch((error: unknown) => {
+			.catch((error: unknown): CheckOutcome => {
+				recheckAt = undefined;
 				const cause = error instanceof Error ? error.message : String(error);
 				logger.debug(`The update check learnt nothing, and tries again in a day: ${cause}`);
+				return { ok: false, message: `Couldn't ask GitHub for its releases: ${cause}` };
 			})
 			.finally(() => {
 				inFlight = undefined;
@@ -270,10 +338,20 @@ export function createUpdateChecker(
 		if (stopping.signal.aborted) return;
 		timer = setTimeout(
 			async () => {
+				// Off: look again from the stored record, so turning it back on needs no restart.
+				if (!(await daily().catch(() => false))) {
+					schedule(await operator.updateCheckRecord().catch(() => undefined));
+					return;
+				}
 				const at = now();
 				await check(at);
 				// Not re-read from storage, so a failed write cannot bring the next attempt forward.
-				schedule({ runningVersion: running, attemptedAt: at, latest: null });
+				schedule({
+					runningVersion: running,
+					attemptedAt: at,
+					latest: null,
+					...(recheckAt === undefined ? {} : { recheckAt }),
+				});
 			},
 			nextAttemptDelay(last, running, now(), random, delays),
 		);

@@ -80,16 +80,40 @@ export const InstanceInfo = z.object({
 	/** The release this server was built as, or `0.0.0-dev` for a build nobody stamped. */
 	version: z.string(),
 	/**
-	 * Whether this install asks GitHub for newer releases. False with `UPDATE_CHECK=off`, on a build
-	 * with no release version, and when hosted.
+	 * Whether this install asks GitHub daily for newer releases. False when settings or
+	 * `UPDATE_CHECK=off` turn it off, on a build with no release version, and when hosted.
 	 */
 	updateCheck: z.boolean(),
-	/** Null unless the update check found a newer release that has not been dismissed. */
+	/** Null unless a check, daily or asked for, found a newer release that has not been dismissed. */
 	update: UpdateNotice.nullable(),
 	/** How this install takes an update (ADR-0047): itself, by pulling its image, or by hand. */
 	updates: z.enum(["in-app", "docker"]).nullable(),
 });
 export type InstanceInfo = z.infer<typeof InstanceInfo>;
+
+/**
+ * `GET /api/instance/update-check`, or `null` on an install that can't check (ADR-0046): whether
+ * it checks daily, and whether `UPDATE_CHECK` sets that, so the API refuses to change it.
+ */
+export const UpdateCheckSetting = z.object({ on: z.boolean(), fixed: z.boolean() });
+export type UpdateCheckSetting = z.infer<typeof UpdateCheckSetting>;
+
+/** What a refused change to the switch says; the settings screen shows it. */
+export const UPDATE_CHECK_FIXED = "Set by UPDATE_CHECK in your configuration. Change it there.";
+
+/** The body of `PUT /api/instance/update-check`. */
+export const UpdateCheckChange = z.strictObject({ on: z.boolean() });
+export type UpdateCheckChange = z.infer<typeof UpdateCheckChange>;
+
+/**
+ * The answer to `POST /api/instance/update/check`: the newer release on offer, dismissed or not,
+ * `null` when the install is up to date, or why the check learnt nothing.
+ */
+export const UpdateCheckResult = z.discriminatedUnion("ok", [
+	z.object({ ok: z.literal(true), update: UpdateNotice.nullable() }),
+	z.object({ ok: z.literal(false), message: z.string() }),
+]);
+export type UpdateCheckResult = z.infer<typeof UpdateCheckResult>;
 
 /** The body of `POST /api/instance/update/install`: the version the notice named. */
 export const UpdateInstallRequest = z.object({ version: ReleaseVersion });

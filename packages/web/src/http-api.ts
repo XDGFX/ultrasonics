@@ -19,6 +19,8 @@ import {
 	RunSummary,
 	ServiceStatus,
 	StoredSettings,
+	UpdateCheckResult,
+	UpdateCheckSetting,
 	type UpdateDismissal,
 	type UpdateInstallRequest,
 	UpdateInstallResult,
@@ -208,6 +210,11 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 		authSource: {
 			get: () => read(AuthSourceSettings, "GET", "/instance/auth-source"),
 			save: (change) => save(AuthSourceSettings, "PUT", "/instance/auth-source", change),
+		},
+		updateCheck: {
+			get: () => read(UpdateCheckSetting.nullable(), "GET", "/instance/update-check"),
+			save: (change) => save(UpdateCheckSetting, "PUT", "/instance/update-check", change),
+			now: () => read(UpdateCheckResult, "POST", "/instance/update/check"),
 		},
 		networkAccess: {
 			get: () => read(NetworkAccess.nullable(), "GET", "/instance/network-access"),

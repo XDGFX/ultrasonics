@@ -289,7 +289,7 @@ Set these under `environment:` in `compose.yaml`, removing the `#` and the space
 | `PROXY_USER_HEADER` | The header your reverse proxy puts the logged-in user's name in. | the header in settings, `Remote-User` until you change it |
 | `PUID` | The user ultrasonics runs as. See [your music and playlist folders](#your-music-and-playlist-folders). | `1000` |
 | `PGID` | The group ultrasonics runs as. | `1000` |
-| `UPDATE_CHECK` | `off` stops ultrasonics asking GitHub, about once a day, whether a newer version is out. | `on` |
+| `UPDATE_CHECK` | `off` stops ultrasonics asking GitHub, about once a day, whether a newer version is out; `on` keeps it asking. Either one fixes the switch on the settings screen. **check now** there still works. | the settings screen's switch, which is on |
 | `LOG_LEVEL` | `debug` writes more detail to the log. | the usual detail |
 | `TZ` | The time zone schedules imported from version 1 keep to, such as `Europe/London`. Schedules you add take your browser's time zone. | `UTC` |
 | `V1_DATABASE` | Where version 1's database is, to import it. See [upgrading from v1](/v1/upgrading#a-v1-install-outside-docker). | `/config/ultrasonics.db` |
