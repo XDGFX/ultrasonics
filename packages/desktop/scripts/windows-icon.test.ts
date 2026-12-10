@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { ICO_HEADER_BYTES, icoOf } from "./windows-icon.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ICON_SIZES, icoOf } from "./windows-icon.ts";
 
 /** A PNG's signature and IHDR chunk, as far as `icoOf` reads, with `width` and `height`. */
 function pngOf(width: number, height: number): Uint8Array<ArrayBuffer> {
@@ -13,24 +15,39 @@ function pngOf(width: number, height: number): Uint8Array<ArrayBuffer> {
 	return png;
 }
 
-test.each([
-	[180, 180],
-	[256, 0],
-])("a %i px PNG becomes a one-image icon whose entry says %i and holds it", (side, written) => {
-	const png = pngOf(side, side);
+/** Each directory entry's written width and height, and the bytes it points at. */
+function entriesOf(ico: Uint8Array) {
+	const view = new DataView(ico.buffer, ico.byteOffset, ico.byteLength);
+	return Array.from({ length: view.getUint16(4, true) }, (_, index) => {
+		const entry = 6 + 16 * index;
+		const size = view.getUint32(entry + 8, true);
+		const offset = view.getUint32(entry + 12, true);
+		return {
+			side: [view.getUint8(entry), view.getUint8(entry + 1)],
+			image: ico.slice(offset, offset + size),
+		};
+	});
+}
 
-	const ico = icoOf(png);
+test("each PNG becomes one image of the icon, a 256 px side written as 0", () => {
+	const [small, odd, large] = [pngOf(16, 16), pngOf(180, 180), pngOf(256, 256)];
+
+	const ico = icoOf([small, odd, large]);
 	const view = new DataView(ico.buffer);
 
-	expect([view.getUint16(0, true), view.getUint16(2, true), view.getUint16(4, true)]).toEqual([
-		0, 1, 1,
+	expect([view.getUint16(0, true), view.getUint16(2, true)]).toEqual([0, 1]);
+	expect(entriesOf(ico)).toEqual([
+		{ side: [16, 16], image: small },
+		{ side: [180, 180], image: odd },
+		{ side: [0, 0], image: large },
 	]);
-	expect([view.getUint8(6), view.getUint8(7)]).toEqual([written, written]);
-	expect(view.getUint32(14, true)).toBe(png.byteLength);
-	expect(view.getUint32(18, true)).toBe(ICO_HEADER_BYTES);
-	expect(ico.slice(ICO_HEADER_BYTES)).toEqual(png);
 });
 
 test("a PNG larger than an icon can hold is refused", () => {
-	expect(() => icoOf(pngOf(512, 512))).toThrow();
+	expect(() => icoOf([pngOf(512, 512)])).toThrow();
+});
+
+test("the committed icon holds the mark at every size", () => {
+	const ico = readFileSync(join(import.meta.dir, "..", "assets", "ultrasonics.ico"));
+	expect(entriesOf(ico).map(({ side }) => side[0] || 256)).toEqual([...ICON_SIZES]);
 });
