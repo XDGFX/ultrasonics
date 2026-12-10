@@ -301,6 +301,14 @@ describe("the HTTP client against the real server", () => {
 		expect(await api.authSource.get()).toEqual(expected);
 	});
 
+	test("reads network access as null, and a save as not found, from a build that doesn't offer it", async () => {
+		const { api } = await client();
+		expect(await api.networkAccess.get()).toBeNull();
+		expect(
+			await api.networkAccess.save({ open: true }).catch((error: ApiError) => error.status),
+		).toBe(404);
+	});
+
 	test("checks a plugin's stored settings, answering issues or its test's result", async () => {
 		const { api } = await client();
 		expect(await api.settings.check("source")).toEqual({

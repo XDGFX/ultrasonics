@@ -30,6 +30,8 @@ export async function startDesktop(build: DesktopBuild): Promise<void> {
 		registry: build.registry,
 		logger,
 		defaultDataDir: dataFolder,
+		// This computer only until the user opens it to the network (ADR-0045 §6).
+		offersNetworkAccess: true,
 		webRoot: web,
 		migrationsFolder: migrations,
 		executor: new WorkerExecutor({ cap: WORKER_CAP, workerEntry: build.workerEntry }),

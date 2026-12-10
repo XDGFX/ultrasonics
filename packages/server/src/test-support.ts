@@ -19,6 +19,7 @@ import {
 import { loadCatalogue } from "./catalogue.ts";
 import { DATABASE_FILE } from "./configuration.ts";
 import type { Logger } from "./logger.ts";
+import { resolveListenAddress } from "./network-access.ts";
 import type { RunStarter } from "./run-starter.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { UpdateChecker, UpdateCheckOptions } from "./update-check.ts";
@@ -67,6 +68,10 @@ export interface TestAppOptions {
 	trustedProxies?: string[];
 	/** What configuration sets, and so fixes, over the stored settings. */
 	configured?: ConfiguredAuthSource;
+	/** The build offers the network access setting, as the desktop app's does. */
+	offersNetworkAccess?: boolean;
+	/** `HOST`, which sets the listen address over the stored choice. */
+	host?: string;
 	registry?: PluginRegistry;
 	webRoot?: string;
 	pkce?: PkceFlow;
@@ -177,9 +182,15 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 		}
 		const build: TestApp["restart"] = async () => {
 			const queue = createRunQueue();
+			const listen = await resolveListenAddress(db, {
+				offersNetworkAccess: options.offersNetworkAccess ?? false,
+				host: options.host,
+			});
 			const { app, scheduler, runs, updateChecker } = await createApp({
 				configuration: { dataDir, updateCheck: options.updateCheckSetting ?? true },
 				authSource: await openAuthSource(options.configured ?? {}),
+				networkAccess: listen.networkAccess,
+				loopbackOnly: listen.loopbackOnly,
 				db,
 				registry,
 				catalogue: catalogue.catalogue,
