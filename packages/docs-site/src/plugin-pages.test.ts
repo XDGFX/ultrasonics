@@ -351,19 +351,22 @@ describe("the plugins index", () => {
 		});
 
 		const index = await readFile(join(pagesDir, "plugins/index.md"), "utf8");
-		const rows = rowsOf(index);
-		expect(rows.map((row) => row[0])).toEqual([
-			"[Example](/plugins/plex)",
-			"[Example](/plugins/spotify)",
-		]);
-		expect(rows[0]?.[1]).toBe("Reads and writes plex playlists");
-		expect(rows[0]?.[2]).toContain("live-checked");
-		expect(rows[1]?.[2]).not.toContain("live-checked");
+		for (const heading of ["## inputs", "## outputs"]) {
+			const rows = rowsOf(sectionOf(index, heading));
+			expect(rows.map((row) => row[0])).toEqual([
+				"[Example](/plugins/plex)",
+				"[Example](/plugins/spotify)",
+			]);
+			expect(rows[0]?.[1]).toBe("Reads and writes plex playlists");
+		}
+		expect(rowsOf(sectionOf(index, "## inputs"))[0]?.[2]).toContain("live-checked");
+		expect(rowsOf(sectionOf(index, "## inputs"))[1]?.[2]).not.toContain("live-checked");
+		expect(index).not.toContain("## modifiers");
 		expect(index).toContain("{#labels}");
 		expect(index).toContain("{#name-filter}");
 	});
 
-	test("gives the sidebar one entry per generated plugin page", async () => {
+	test("groups the sidebar's entries by direction, a plugin in each group it belongs to", async () => {
 		await generate({
 			repoRoot,
 			pagesDir,
@@ -371,9 +374,13 @@ describe("the plugins index", () => {
 			liveChecks: liveChecksFixture,
 		});
 
-		expect(pluginSidebar(join(pagesDir, "plugins"))).toEqual([
+		const entries = [
 			{ text: "Example", link: "/plugins/plex" },
 			{ text: "Example", link: "/plugins/spotify" },
+		];
+		expect(pluginSidebar(join(pagesDir, "plugins"))).toEqual([
+			{ text: "inputs", items: entries },
+			{ text: "outputs", items: entries },
 		]);
 	});
 
@@ -392,7 +399,7 @@ describe("the plugins index", () => {
 		const page = await readFile(join(pagesDir, "plugins/plex.md"), "utf8");
 		expect(page).not.toContain("{{");
 		// VitePress renders a sidebar entry's text as HTML.
-		const entry = pluginSidebar(join(pagesDir, "plugins"))[0]?.text ?? "";
+		const entry = pluginSidebar(join(pagesDir, "plugins"))[0]?.items[0]?.text ?? "";
 		expect(entry).not.toMatch(/[<>\\]/);
 		const shown = entry.replace(/&#(\d+);/g, (_, code: string) =>
 			String.fromCharCode(Number(code)),
