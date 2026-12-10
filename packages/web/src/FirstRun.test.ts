@@ -17,9 +17,6 @@ const draft: AppletDraft = {
 	},
 };
 
-const steps = (wrapper: Awaited<ReturnType<typeof mountApp>>["wrapper"]) =>
-	wrapper.findAll("ol.steps > li");
-
 describe("first run", () => {
 	test("stands in for the applet list while the account has no applets", async () => {
 		const { router } = await mountApp("/");
@@ -32,28 +29,10 @@ describe("first run", () => {
 		expect(logos.map((logo) => logo.attributes("data-logo"))).toEqual(["mosaic", "lockup"]);
 	});
 
-	test("has one step per service the catalogue uses, then making an applet", async () => {
+	test("offers making an applet as the one next step, with no service to connect first", async () => {
 		const { wrapper } = await mountApp("/welcome", { plugins: [spotify, deduplicate, plex] });
-		expect(steps(wrapper).map((step) => step.attributes("data-step"))).toEqual([
-			"spotify",
-			"plex",
-			"applet",
-		]);
-		expect(steps(wrapper).map((step) => step.get("a").attributes("href"))).toEqual([
-			"/services/spotify",
-			"/services/plex",
-			"/applets/new",
-		]);
-	});
-
-	test("ticks a connected service and highlights the next step, without locking the rest", async () => {
-		const { wrapper } = await mountApp("/welcome", { grants: { spotify: { kind: "connected" } } });
-		const [first, second, third] = steps(wrapper);
-		expect(first?.attributes("data-done")).toBe("true");
-		expect(second?.attributes("data-done")).toBe("false");
-		expect(second?.attributes("aria-current")).toBe("step");
-		expect(first?.attributes("aria-current")).toBeUndefined();
-		expect(third?.get("a").attributes("aria-disabled")).toBeUndefined();
+		expect(wrapper.findAll('a[href^="/services/"]')).toHaveLength(0);
+		expect(wrapper.get("[data-start]").attributes("href")).toBe("/applets/new");
 	});
 
 	test("gives way to the list once an applet exists", async () => {

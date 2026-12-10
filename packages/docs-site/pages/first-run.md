@@ -4,11 +4,7 @@ This page picks up once ultrasonics is running (see [install](/install)).
 
 ## what opens
 
-The app opens ultrasonics in your browser by itself. With Docker Compose, open `http://<your machine>:5200` in a browser, or the port you chose. Until you've saved an applet, ultrasonics opens on **welcome**:
-
-> welcome. this ultrasonics is yours — nothing to log in to.
-
-Below it is a list of steps: a **connect** step for each service a plugin needs, such as `connect spotify · for spotify`, then **make an applet**. Each step links to where you do it, and services you've connected are ticked. You only need to connect the services your applets will use.
+The app opens ultrasonics in your browser by itself. With Docker Compose, open `http://<your machine>:5200` in a browser, or the port you chose. Until you've saved an applet, ultrasonics opens on **welcome**, which has one button: **make your first applet**. You don't connect anything first: the builder asks for a service when a plugin you pick needs one.
 
 Once you've saved an applet, ultrasonics opens on **applets**, the list of your applets, instead.
 
@@ -46,7 +42,7 @@ What you type is encrypted with your key before it's stored. Passwords, tokens a
 
 ## your first applet
 
-1. On **welcome**, choose **new applet** (or, once you have applets, **new applet** on the applets list).
+1. On **welcome**, choose **make your first applet** (or, once you have applets, **new applet** on the applets list).
 2. Replace `new applet` in the **name:** box at the top with a name of your own.
 3. In the **inputs:** column, choose **+ input** and pick a plugin from the panel on the right. Fill in its settings there.
 4. In the **outputs:** column, choose **+ output** and do the same.
