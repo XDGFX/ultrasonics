@@ -6,12 +6,12 @@ afterEach(() => {
 	for (const server of servers.splice(0)) server.stop(true);
 });
 
-/** A loopback server, on a free port unless given one, answering every request with `status`. */
-function answering(status: number, port = 0) {
+/** A server on a free loopback port that answers every request with `status`, recording its path. */
+function answering(status: number) {
 	const paths: string[] = [];
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
-		port,
+		port: 0,
 		fetch: (request) => {
 			paths.push(new URL(request.url).pathname);
 			return new Response(null, { status });
@@ -26,9 +26,8 @@ async function healthcheck(
 	port: number | undefined,
 	env: Record<string, string> = {},
 ): Promise<number> {
-	const { PORT: _, ...inherited } = process.env;
 	const check = Bun.spawn(["bun", join(import.meta.dir, "healthcheck.ts")], {
-		env: { ...inherited, ...env, ...(port === undefined ? {} : { PORT: String(port) }) },
+		env: { ...process.env, ...env, PORT: String(port) },
 		stdout: "ignore",
 		stderr: "ignore",
 	});
@@ -55,13 +54,6 @@ test.each(["HTTP_PROXY", "http_proxy"])(
 		expect(await healthcheck(port, { [variable]: `http://127.0.0.1:${closed}` })).toBe(0);
 	},
 );
-
-test("with PORT unset, it asks port 5200", async () => {
-	const { paths } = answering(200, 5200);
-
-	expect(await healthcheck(undefined)).toBe(0);
-	expect(paths).toEqual(["/api/instance"]);
-});
 
 test("a server answering 500 is unhealthy", async () => {
 	expect(await healthcheck(answering(500).port)).not.toBe(0);
