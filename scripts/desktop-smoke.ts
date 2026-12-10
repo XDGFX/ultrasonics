@@ -1,12 +1,25 @@
 // The single-file build's smoke test (ADR-0044): `bun scripts/desktop-smoke.ts <binary> <version>`,
 // from a checkout with its dependencies installed. Not a `*.test.ts`, because it needs a compiled
-// binary. The binary is copied to an empty folder first, so nothing beside the checkout can help it.
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+// binary. The binary is copied to an empty folder first, so nothing beside the checkout can help it,
+// and started with no `DATA_DIR` and its home in the scratch folder, so it finds its own data folder.
+import {
+	chmodSync,
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import type { z } from "zod";
+import { alreadyRunningLine } from "../packages/desktop/src/start-desktop.ts";
 import { Applet, InstanceInfo, RunNowResult, RunSummary } from "../packages/server/src/api.ts";
+import { LISTENING } from "../packages/server/src/boot.ts";
 
 function argumentsOrUsage(): [binary: string, expectedVersion: string] {
 	const [binary, expectedVersion] = process.argv.slice(2);
@@ -22,7 +35,22 @@ const repoRoot = join(import.meta.dir, "..");
 const fixtures = join(repoRoot, "packages/plugins/local-playlists/test/fixtures/playlists");
 const scratch = mkdtempSync(join(tmpdir(), "ultrasonics-desktop-smoke-"));
 const folder = join(scratch, "app");
-const dataDir = join(scratch, "data");
+const home = join(scratch, "home");
+const localAppData = join(home, "AppData", "Local");
+// Written out per OS, rather than taken from the desktop package, so a wrong folder fails here.
+const dataDir =
+	process.platform === "win32"
+		? join(localAppData, "ultrasonics")
+		: process.platform === "darwin"
+			? join(home, "Library", "Application Support", "ultrasonics")
+			: join(home, ".local", "share", "ultrasonics");
+const logFile = join(dataDir, "logs", "ultrasonics.log");
+const lockFile = join(dataDir, "ultrasonics.lock");
+
+// Ahead of the real `open` and `xdg-open` on the binary's `PATH`, so a run opens no browser and
+// records each address it would have opened. Windows' opener is a system program, so not there.
+const openers = join(scratch, "bin");
+const opened = join(scratch, "opened");
 
 class CheckFailed extends Error {}
 
@@ -66,13 +94,32 @@ async function read<T extends z.ZodType>(
 	return schema.parse(JSON.parse(body));
 }
 
-/** Starts the copied binary on the smoke's data folder and waits for it to answer. */
+/** The binary's environment: its home in the scratch folder, no `DATA_DIR`, and `port`. */
+function environment(port: number): Record<string, string | undefined> {
+	const { DATA_DIR: _, XDG_DATA_HOME: __, ...env } = process.env;
+	return {
+		...env,
+		HOME: home,
+		USERPROFILE: home,
+		LOCALAPPDATA: localAppData,
+		PATH: `${openers}${delimiter}${env.PATH ?? ""}`,
+		PORT: String(port),
+	};
+}
+
+/** Every address the binary has asked the opener for. */
+function openedAddresses(): string[] {
+	return existsSync(opened) ? readFileSync(opened, "utf8").trim().split("\n") : [];
+}
+
+/** Starts the copied binary and waits for it to answer. */
 async function start(copy: string) {
-	const origin = `http://127.0.0.1:${await freePort()}`;
+	const port = await freePort();
+	const origin = `http://127.0.0.1:${port}`;
 	let output = "";
 	const child = Bun.spawn([copy], {
 		cwd: folder,
-		env: { ...process.env, DATA_DIR: dataDir, PORT: new URL(origin).port },
+		env: environment(port),
 		stdout: "pipe",
 		stderr: "pipe",
 	});
@@ -91,6 +138,8 @@ async function start(copy: string) {
 	});
 	return {
 		child,
+		port,
+		origin,
 		output: () => output,
 		get: (path: string) => fetch(`${origin}${path}`),
 		post: (path: string, body?: unknown) =>
@@ -171,6 +220,56 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 		},
 	],
 	[
+		"the data folder holds the log and the lock; a second start opens the browser on the first and exits 0",
+		async (copy) => {
+			const server = await start(copy);
+			const url = `${server.origin}/`;
+			try {
+				expectThat(existsSync(logFile), `no log file at ${logFile}`);
+				const lock = JSON.parse(readFileSync(lockFile, "utf8"));
+				expectThat(
+					lock.pid === server.child.pid && lock.url === url,
+					`the lock file holds ${JSON.stringify(lock)}, not pid ${server.child.pid} and ${url}`,
+				);
+				if (process.platform !== "win32") {
+					await eventually("the browser to open", 5, async () =>
+						openedAddresses().includes(url) ? true : undefined,
+					);
+				}
+
+				const listened = () =>
+					readFileSync(logFile, "utf8")
+						.split("\n")
+						.filter((line) => line.includes(LISTENING)).length;
+				const listenedBefore = listened();
+				const second = Bun.spawn([copy], {
+					cwd: folder,
+					env: environment(server.port),
+					stdout: "ignore",
+					stderr: "ignore",
+				});
+				const exited = await Promise.race([second.exited, Bun.sleep(5_000).then(() => "hung")]);
+				if (exited === "hung") second.kill("SIGKILL");
+				expectThat(exited === 0, `the second start ended with ${exited}, not 0 within 5 s`);
+				const log = readFileSync(logFile, "utf8");
+				expectThat(
+					log.includes(alreadyRunningLine(url)),
+					`the log doesn't say the second start found the first:\n${log}`,
+				);
+				expectThat(listened() === listenedBefore, `a second server listened:\n${log}`);
+				if (process.platform !== "win32") {
+					// The opener can outlive the second start.
+					await eventually("the browser to open again", 5, async () =>
+						openedAddresses().filter((address) => address === url).length === 2 ? true : undefined,
+					);
+				}
+			} finally {
+				await stop(server);
+			}
+			expectThat(!existsSync(lockFile), "the lock file is still there after the stop");
+		},
+	],
+	[
 		"restart on the same data",
 		async (copy) => {
 			const server = await start(copy);
@@ -188,6 +287,11 @@ try {
 	const copy = join(folder, basename(binary));
 	mkdirSync(folder);
 	copyFileSync(binary, copy);
+	mkdirSync(openers);
+	for (const name of ["open", "xdg-open"]) {
+		writeFileSync(join(openers, name), `#!/bin/sh\nprintf '%s\\n' "$1" >> '${opened}'\n`);
+		chmodSync(join(openers, name), 0o755);
+	}
 	for (const [name, check] of checks) {
 		try {
 			await check(copy);
