@@ -2,7 +2,9 @@
 import { computed, onMounted, ref } from "vue";
 import { type RouteLocationRaw, useRoute } from "vue-router";
 import { type InstanceInfo, useApi } from "./api-client.ts";
+import { DOCKER_PULL, type UpdateState, useAppUpdate } from "./app-update.ts";
 import { formatWhen } from "./clock.ts";
+import CopyValue from "./CopyValue.vue";
 import { MARK } from "./logo-assets.ts";
 
 export interface Crumb {
@@ -31,6 +33,15 @@ async function dismissUpdate(version: string) {
 }
 
 const section = computed(() => route.meta.section);
+
+const { state: updating, install } = useAppUpdate(api);
+const updateLabel: Record<UpdateState["kind"], string> = {
+	idle: "update and restart",
+	installing: "downloading…",
+	restarting: "restarting…",
+	failed: "try again",
+	slow: "try again",
+};
 </script>
 
 <template>
@@ -75,12 +86,29 @@ const section = computed(() => route.meta.section);
 						<b data-update="version">{{ instance.update.version }}</b> is out. this install runs
 						<b data-update="running">{{ instance.version }}</b>.
 					</p>
+					<button
+						v-if="instance.updates === 'in-app'"
+						type="button"
+						class="btn primary"
+						data-action="install-update"
+						:disabled="updating.kind === 'installing' || updating.kind === 'restarting'"
+						@click="install(instance.update.version, instance.version)"
+					>
+						{{ updateLabel[updating.kind] }}
+					</button>
 					<a :href="instance.update.url" class="btn" target="_blank" rel="noopener noreferrer" data-action="release-notes"
 						>release notes</a
 					>
 					<button type="button" class="btn" data-action="dismiss-update" @click="dismissUpdate(instance.update.version)">
 						dismiss
 					</button>
+					<div v-if="instance.updates === 'docker'" class="pull" data-update="docker">
+						<span class="muted">to update:</span> <CopyValue :value="DOCKER_PULL" />
+					</div>
+					<p v-if="updating.kind === 'failed'" class="failed" role="alert" data-update="failed">✗ {{ updating.message }}</p>
+					<p v-else-if="updating.kind === 'slow'" class="failed" role="alert" data-update="slow">
+						ultrasonics hasn't come back yet. reload the page in a moment; if it still doesn't answer, open it again.
+					</p>
 				</div>
 			</div>
 			<header class="bar">
@@ -122,6 +150,8 @@ const section = computed(() => route.meta.section);
 /* The basis is where the actions drop beneath the text, on a screen too narrow for both. */
 .banner p, .notice p { flex: 1 1 280px; margin: 0; line-height: 1.5; }
 .notice .btn { white-space: nowrap; }
+.notice .pull { flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
+.notice .failed { flex-basis: 100%; margin: 0; color: var(--bad); }
 .bar { grid-row: 2; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: rgb(17 17 17 / 0.85); }
 .crumbs { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
 .crumbs li + li::before { content: "›"; margin-right: 8px; }

@@ -26,6 +26,7 @@ import type {
 	ServiceStatus,
 	Slot,
 	StoredSettings,
+	UpdateInstallResult,
 	UpdateNotice,
 	V1ImportReport,
 	ValidationIssue,
@@ -58,6 +59,7 @@ export type {
 	ServiceStatus,
 	Slot,
 	StoredSettings,
+	UpdateInstallResult,
 	UpdateNotice,
 	V1ImportReport,
 };
@@ -93,6 +95,8 @@ export interface ApiClient {
 	dismissExposure(): Promise<void>;
 	/** Hides the update notice for `version`, the one it names; a later release shows again. */
 	dismissUpdate(version: string): Promise<void>;
+	/** Asks the desktop app to update to `version`, the one the notice names, and restart (ADR-0047). */
+	installUpdate(version: string): Promise<UpdateInstallResult>;
 	v1Import: {
 		/** The v1 import's report, dismissed or not; `null` when no import ran. */
 		get(): Promise<V1ImportReport | null>;

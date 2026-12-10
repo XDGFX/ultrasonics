@@ -7,3 +7,4 @@ export type { ConfigurationProblem } from "./configuration.ts";
 export { DEFAULT_PORT } from "./default-port.ts";
 export { type GracefulStopOptions, gracefulStop } from "./graceful-stop.ts";
 export { consoleLogger, type Logger } from "./logger.ts";
+export type { InstallableRelease, SelfUpdater } from "./self-updater.ts";

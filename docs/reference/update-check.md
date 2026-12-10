@@ -97,3 +97,19 @@ version and every older one. A version older than the one already dismissed chan
 still answers `204`. It answers `404` on an install that does not check.
 
 A newly found version is also logged once at `info`.
+
+## Updating
+
+`GET /api/instance` also carries `updates`: `in-app` in the desktop app, `docker` in the image
+(which sets `ULTRASONICS_INSTALL=docker`), and `null` otherwise. The notice offers **update and
+restart** for the first and the `docker compose pull` line for the second (ADR-0047).
+
+`POST /api/instance/update/install` with `{ "version": "2.0.1" }` exists only in the desktop app, on
+an install that checks; elsewhere it answers `404`. The version must be the one the stored record
+offers, so the browser can't name another release. The app downloads `SHA256SUMS` and its own file
+from `https://github.com/XDGFX/ultrasonics/releases/download/<tag>/`, with a constant
+`User-Agent: ultrasonics-update` and nothing else about the install. A checksum that doesn't match
+answers `{ ok: false, message }` and changes nothing. Otherwise it renames the new file into place,
+answers `{ ok: true }`, stops as quit does, and starts the new release, which waits for the old
+process to exit, opens no browser tab, and removes the copy set aside. The page polls
+`GET /api/instance` until the version changes, then reloads.

@@ -706,6 +706,22 @@ describe("boot", () => {
 		});
 	});
 
+	test("the image's ULTRASONICS_INSTALL=docker makes its update notice show the pull line", async () => {
+		const result = await bootWith(
+			{
+				ENCRYPTION_KEY: KEY,
+				AUTH_SOURCE: "bootstrapped",
+				ULTRASONICS_VERSION: "2.0.0-beta.1",
+				ULTRASONICS_INSTALL: "docker",
+			},
+			fixtureRegistry,
+			recordingLogger(),
+		);
+		if (!result.ok) throw new Error(JSON.stringify(result.problems));
+		const response = await fetch(new URL("/api/instance", result.server.url));
+		expect(InstanceInfo.parse(await response.json()).updates).toBe("docker");
+	});
+
 	test("a configured boot listens and serves the API, saying which version it is", async () => {
 		const logger = recordingLogger();
 		const result = await bootWith(
@@ -720,6 +736,7 @@ describe("boot", () => {
 			version: "2.0.0-beta.1",
 			updateCheck: true,
 			update: null,
+			updates: null,
 		});
 		expect(logger.lines[0]).toBe("info: ultrasonics 2.0.0-beta.1");
 	});

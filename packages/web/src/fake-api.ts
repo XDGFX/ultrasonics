@@ -27,6 +27,7 @@ import {
 	type RunSummary,
 	type SaveResult,
 	type ServiceStatus,
+	type UpdateInstallResult,
 	type UpdateNotice,
 	type V1ImportReport,
 } from "./api-client.ts";
@@ -66,6 +67,10 @@ export interface FakeSeed {
 	updateCheck?: boolean;
 	/** The newer release the update check found, reported only while `updateCheck` is on. */
 	update?: UpdateNotice;
+	/** How the install takes an update; none when absent. */
+	updates?: "in-app" | "docker";
+	/** What installing the update answers; it succeeds, and the fake restarts on the new version, when absent. */
+	installResult?: UpdateInstallResult;
 	/** The v1 import's report; no import ran when absent. */
 	v1Import?: V1ImportReport;
 	/** The auth source in effect; the server's no-row default when absent. */
@@ -204,6 +209,7 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 	let exposure = seed.exposure;
 	const updateCheck = seed.updateCheck ?? false;
 	let update = updateCheck ? seed.update : undefined;
+	let running = seed.version ?? "0.0.0-dev";
 	const v1Import = seed.v1Import && { ...seed.v1Import };
 	let authSource: AuthSourceSettings = structuredClone(seed.authSource) ?? {
 		source: "bootstrapped",
@@ -327,9 +333,10 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 	return {
 		instance: async () => ({
 			exposure: exposure ?? null,
-			version: seed.version ?? "0.0.0-dev",
+			version: running,
 			updateCheck,
 			update: update ?? null,
+			updates: seed.updates ?? null,
 		}),
 		dismissExposure: async () => {
 			exposure = undefined;
@@ -338,6 +345,18 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 			if (!updateCheck) throw new ApiError(404, "The update check was not found");
 			// The server hides a release no newer than the dismissed one; the fake offers only one.
 			if (update?.version === version) update = undefined;
+		},
+		installUpdate: async (version) => {
+			if (!updateCheck || seed.updates !== "in-app")
+				throw new ApiError(404, "Updating in the app was not found");
+			if (update?.version !== version)
+				return { ok: false, message: "That release is no longer the one on offer." };
+			const result = seed.installResult ?? { ok: true };
+			if (result.ok) {
+				running = update.version;
+				update = undefined;
+			}
+			return result;
 		},
 		v1Import: {
 			get: async () => (v1Import ? { ...v1Import } : null),

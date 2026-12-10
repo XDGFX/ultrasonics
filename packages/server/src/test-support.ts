@@ -22,6 +22,7 @@ import type { Logger } from "./logger.ts";
 import { resolveListenAddress } from "./network-access.ts";
 import type { RunStarter } from "./run-starter.ts";
 import type { Scheduler } from "./scheduler.ts";
+import type { SelfUpdater } from "./self-updater.ts";
 import type { UpdateChecker, UpdateCheckOptions } from "./update-check.ts";
 import { DEV_VERSION } from "./version.ts";
 
@@ -80,6 +81,10 @@ export interface TestAppOptions {
 	version?: string;
 	/** `UPDATE_CHECK`; on when absent. */
 	updateCheckSetting?: boolean;
+	/** `ULTRASONICS_INSTALL=docker`; off when absent. */
+	docker?: boolean;
+	/** The build's way of replacing itself; none when absent, as outside the desktop app. */
+	selfUpdater?: SelfUpdater;
 	/** Where the update check asks: a test's fake, never GitHub. */
 	updateCheck?: UpdateCheckOptions;
 }
@@ -187,7 +192,11 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 				host: options.host,
 			});
 			const { app, scheduler, runs, updateChecker } = await createApp({
-				configuration: { dataDir, updateCheck: options.updateCheckSetting ?? true },
+				configuration: {
+					dataDir,
+					updateCheck: options.updateCheckSetting ?? true,
+					docker: options.docker ?? false,
+				},
 				authSource: await openAuthSource(options.configured ?? {}),
 				networkAccess: listen.networkAccess,
 				loopbackOnly: listen.loopbackOnly,
@@ -203,6 +212,7 @@ export function useTestApp(): (options?: TestAppOptions) => Promise<TestApp> {
 				logger,
 				webRoot: options.webRoot ?? join(dataDir, "no-web-root"),
 				...(options.pkce ? { pkce: options.pkce } : {}),
+				...(options.selfUpdater ? { selfUpdater: options.selfUpdater } : {}),
 				...(options.connectTestTimeoutMs === undefined
 					? {}
 					: { connectTestTimeoutMs: options.connectTestTimeoutMs }),

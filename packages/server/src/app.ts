@@ -6,7 +6,13 @@ import type { PluginExecutor, RunQueue } from "@ultrasonics/core";
 import type { OpenDatabase } from "@ultrasonics/db";
 import type { PluginRegistry } from "@ultrasonics/plugin-sdk";
 import { Hono } from "hono";
-import { type InstanceInfo, UpdateDismissal, type V1ImportReport } from "./api.ts";
+import {
+	type InstanceInfo,
+	UpdateDismissal,
+	UpdateInstallRequest,
+	type UpdateInstallResult,
+	type V1ImportReport,
+} from "./api.ts";
 import type { AppEnv, ClientAddress } from "./app-env.ts";
 import { appletRoutes } from "./applet-routes.ts";
 import { PkceFlow } from "./auth/pkce-flow.ts";
@@ -25,12 +31,14 @@ import { createRunHub } from "./run-hub.ts";
 import { runRoutes } from "./run-routes.ts";
 import { createRunStarter } from "./run-starter.ts";
 import { createScheduler } from "./scheduler.ts";
+import type { SelfUpdater } from "./self-updater.ts";
 import { serviceRoutes } from "./service-routes.ts";
 import { sessionMiddleware } from "./session-middleware.ts";
 import { settingsRoutes } from "./settings-routes.ts";
 import { triggerRoutes } from "./trigger-routes.ts";
 import {
 	createUpdateChecker,
+	installableRelease,
 	type UpdateCheckOptions,
 	updateCheckState,
 	updateNotice,
@@ -42,7 +50,7 @@ import { WEBHOOK_PATH, webhookRoute } from "./webhook-route.ts";
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 export interface AppDeps {
-	configuration: Pick<Configuration, "dataDir" | "updateCheck">;
+	configuration: Pick<Configuration, "dataDir" | "updateCheck" | "docker">;
 	/** The auth source setting boot opened, which every request reads and the API changes. */
 	authSource: AuthSourceSetting;
 	db: OpenDatabase;
@@ -69,6 +77,8 @@ export interface AppDeps {
 	connectTestTimeoutMs?: number;
 	/** Where and when the update check asks; GitHub's release list, daily, when absent. */
 	updateCheck?: UpdateCheckOptions;
+	/** How the build replaces itself with a newer release; only the desktop app has one (ADR-0047). */
+	selfUpdater?: SelfUpdater;
 	/**
 	 * Epoch milliseconds, for the schedule, the scheduler and the run hub's checkpoints and end
 	 * events; `Date.now` when absent.
@@ -136,7 +146,31 @@ export async function createApp(deps: AppDeps) {
 							deps.version,
 						)
 					: null,
+				updates: deps.selfUpdater ? "in-app" : configuration.docker ? "docker" : null,
 			} satisfies InstanceInfo),
+		)
+		.post(
+			"/instance/update/install",
+			// Before the body is read: only a build that can replace itself, and that checks, installs.
+			(_, next) =>
+				checksForUpdates && deps.selfUpdater ? next() : notFound("Updating in the app"),
+			jsonBody(UpdateInstallRequest),
+			async (c) => {
+				// The release the check stored, never one the browser names: its version must agree.
+				const release = installableRelease(await operator.updateCheckRecord(), deps.version);
+				const result: UpdateInstallResult =
+					release === undefined || release.version !== c.req.valid("json").version
+						? {
+								ok: false,
+								message:
+									"That release is no longer the one on offer. Reload to see the current one.",
+							}
+						: ((await deps.selfUpdater?.install(release)) ?? {
+								ok: false,
+								message: "Updating in the app isn't available.",
+							});
+				return c.json(result);
+			},
 		)
 		.post(
 			"/instance/update/dismiss",

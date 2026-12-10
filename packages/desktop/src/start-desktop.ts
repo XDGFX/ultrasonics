@@ -18,6 +18,7 @@ import { FATAL_TITLE, fatalMessage, printFatal, type ShowFatal } from "./fatal-m
 import { logFile } from "./log-file.ts";
 import { macMenuBar, showMacAlert } from "./mac-menu-bar.ts";
 import { openBrowser, type Spawn } from "./open-browser.ts";
+import { desktopSelfUpdater, removeSetAside } from "./self-update.ts";
 import { type InstanceCheck, removeLock, runningInstance, writeLock } from "./single-instance.ts";
 import type { Tray } from "./tray.ts";
 import { windowsMessageBox } from "./windows-message-box.ts";
@@ -56,7 +57,22 @@ export interface DesktopSystem extends InstanceCheck {
 	onCrash(crash: (error: unknown) => void): void;
 	exit(code: number): void;
 	boot(options: BootOptions): Promise<BootResult>;
+	arch: string;
+	/** The running executable's path, which an update replaces. */
+	execPath: string;
+	/** Unpacks a `.zip` into a folder (macOS updates). */
+	unzip(zip: string, into: string): Promise<void>;
+	/** Starts `executable` on its own, to outlive this process, with `env` added to this one's. */
+	relaunch(executable: string, env: Record<string, string>): void;
 }
+
+/** Set on an app an update started: the pid it waits for before starting, and opens no browser. */
+export const RESTARTED_FROM = "ULTRASONICS_RESTARTED_FROM";
+/** How long a restarted app waits for the one it replaced to exit. */
+export const RESTART_WAIT_MS = 60_000;
+const RESTART_POLL_MS = 200;
+/** Lets the install's answer reach the browser before the stop closes the server. */
+const RESTART_DELAY_MS = 500;
 
 export const LOG_FILE = join("logs", "ultrasonics.log");
 export const LOCK_FILE = "ultrasonics.lock";
@@ -143,6 +159,25 @@ function nativeSystem(): DesktopSystem {
 		},
 		exit: (code) => process.exit(code),
 		boot,
+		arch: process.arch,
+		execPath: process.execPath,
+		unzip: async (zip, into) => {
+			const unpacking = Bun.spawn(["ditto", "-x", "-k", zip, into], {
+				stdio: ["ignore", "ignore", "pipe"],
+			});
+			if ((await unpacking.exited) !== 0) {
+				throw new Error(
+					`ditto couldn't unpack the update: ${await new Response(unpacking.stderr).text()}`,
+				);
+			}
+		},
+		relaunch: (executable, env) => {
+			Bun.spawn([executable], {
+				env: { ...process.env, ...env },
+				stdio: ["ignore", "ignore", "ignore"],
+				windowsHide: true,
+			}).unref();
+		},
 	};
 }
 
@@ -190,6 +225,20 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 		return true;
 	};
 
+	// An update started this one: the app it replaced is still stopping, and its page is open.
+	const replacing = Number(env[RESTARTED_FROM]);
+	const restarted = Number.isInteger(replacing) && replacing > 0;
+	delete env[RESTARTED_FROM];
+	if (restarted) {
+		for (
+			let waited = 0;
+			system.isAlive(replacing) && waited < RESTART_WAIT_MS;
+			waited += RESTART_POLL_MS
+		) {
+			await system.sleep(RESTART_POLL_MS);
+		}
+	}
+
 	if (await openRunning()) return;
 
 	let app: Awaited<ReturnType<typeof unpackAppFiles>>;
@@ -209,14 +258,30 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 		webRoot: app.web,
 		migrationsFolder: app.migrations,
 		executor: new WorkerExecutor({ cap: WORKER_CAP, workerEntry: build.workerEntry }),
+		selfUpdater: desktopSelfUpdater({
+			platform,
+			arch: system.arch,
+			execPath: system.execPath,
+			unzip: system.unzip,
+			fetch: system.fetch,
+			logger,
+			restartInto: (executable) => {
+				restartWith = executable;
+				setTimeout(() => void stop("update"), RESTART_DELAY_MS);
+			},
+		}),
 	});
 	let locked = false;
 	let tray: Tray | undefined;
+	/** The new release's executable, started as this one exits. */
+	let restartWith: string | undefined;
 	const stop = gracefulStop({
 		booting,
 		logger,
 		exit: (code) => {
 			if (locked) removeLock(lockPath);
+			if (restartWith !== undefined)
+				system.relaunch(restartWith, { [RESTARTED_FROM]: String(system.pid) });
 			if (tray === undefined) return system.exit(code);
 			void tray.stop().then(() => system.exit(code));
 		},
@@ -240,7 +305,13 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 	const url = `http://127.0.0.1:${result.server.port}/`;
 	writeLock(lockPath, { pid: system.pid, url });
 	locked = true;
-	openBrowser(url, { platform, spawn, logger });
+	if (restarted) {
+		await removeSetAside(platform, system.execPath).catch((error) =>
+			logger.warn(`The copy the update set aside couldn't be removed: ${String(error)}`),
+		);
+	} else {
+		openBrowser(url, { platform, spawn, logger });
+	}
 	tray = system.tray({ trayWorkerEntry: build.trayWorkerEntry, logger });
 	tray?.start({ onOpen: () => openBrowser(url, { platform, spawn, logger }), onExit: stop });
 }

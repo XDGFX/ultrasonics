@@ -17,6 +17,7 @@ import {
 import type { Logger } from "./logger.ts";
 import { resolveListenAddress } from "./network-access.ts";
 import { IDLE_TIMEOUT_SECONDS } from "./run-routes.ts";
+import type { SelfUpdater } from "./self-updater.ts";
 import { UPDATE_CHECK_LINES, type UpdateCheckOptions, updateCheckState } from "./update-check.ts";
 import { runningVersion } from "./version.ts";
 
@@ -38,6 +39,8 @@ export interface BootOptions {
 	executor?: PluginExecutor;
 	/** Where and when the update check asks; GitHub's release list, daily, when absent. */
 	updateCheck?: UpdateCheckOptions;
+	/** How the build replaces itself with a newer release; only the desktop app has one (ADR-0047). */
+	selfUpdater?: SelfUpdater;
 	/** How long `stop` waits for running runs; {@link SHUTDOWN_GRACE_MS} when absent. */
 	shutdownGraceMs?: number;
 	/**
@@ -148,6 +151,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 			...(options.webRoot ? { webRoot: options.webRoot } : {}),
 			...(options.oauth ? { pkce: new PkceFlow(options.oauth) } : {}),
 			...(options.updateCheck ? { updateCheck: options.updateCheck } : {}),
+			...(options.selfUpdater ? { selfUpdater: options.selfUpdater } : {}),
 		});
 		// The first tick is now, which is how a slot missed while the server was down runs once.
 		scheduler.start();

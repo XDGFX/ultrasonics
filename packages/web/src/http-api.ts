@@ -20,6 +20,8 @@ import {
 	ServiceStatus,
 	StoredSettings,
 	type UpdateDismissal,
+	type UpdateInstallRequest,
+	UpdateInstallResult,
 	V1ImportReport,
 	WebhookUrl,
 } from "@ultrasonics/server/api";
@@ -195,6 +197,10 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 		dismissExposure: () => act("DELETE", "/instance/exposure"),
 		dismissUpdate: (version) =>
 			act("POST", "/instance/update/dismiss", { version } satisfies UpdateDismissal),
+		installUpdate: (version) =>
+			read(UpdateInstallResult, "POST", "/instance/update/install", {
+				version,
+			} satisfies UpdateInstallRequest),
 		v1Import: {
 			get: () => read(V1ImportReport.nullable(), "GET", "/instance/v1-import"),
 			dismiss: () => act("POST", "/instance/v1-import/dismiss"),

@@ -39,6 +39,8 @@ export interface Configuration {
 	host?: string;
 	/** `UPDATE_CHECK`: whether the operator lets the install ask GitHub for newer releases. */
 	updateCheck: boolean;
+	/** `ULTRASONICS_INSTALL=docker`, which the image sets: it updates by pulling a new image. */
+	docker: boolean;
 }
 
 /** One setting boot cannot accept, with what the operator should do about it. */
@@ -151,6 +153,7 @@ export async function parseConfiguration(
 			port: port.data,
 			...(host === undefined ? {} : { host }),
 			updateCheck: updateCheck === "on",
+			docker: setting("ULTRASONICS_INSTALL") === "docker",
 		},
 	};
 }

@@ -101,6 +101,7 @@ describe("the HTTP client against the real server", () => {
 			version: "0.0.0-dev",
 			updateCheck: false,
 			update: null,
+			updates: null,
 		});
 		await api.dismissExposure();
 		expect(await api.v1Import.get()).toBeNull();
@@ -147,6 +148,7 @@ describe("the HTTP client against the real server", () => {
 				url: "https://github.com/XDGFX/ultrasonics/releases/tag/v2.0.1",
 				publishedAt: Date.UTC(2026, 10, 1, 10),
 			},
+			updates: null,
 		});
 
 		await api.dismissUpdate("2.0.1");

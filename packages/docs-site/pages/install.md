@@ -98,12 +98,16 @@ While `HOST` is set, **settings** shows **network access** as `set by HOST`.
 
 ### updating it
 
+When a newer version is out, a notice at the top of every screen says so. Choose **update and restart**: ultrasonics downloads the new version, checks it against the release's checksums, lets any running applet finish, and restarts on it. The page reloads by itself once it's back. Your data stays in its folder, and an update made this way doesn't show the warning from [open it the first time](#open-it-the-first-time).
+
+If the update can't be made, the notice says why and nothing changes. You can still update by hand:
+
 1. Stop ultrasonics.
 2. Download the new file, as in [download it](#download-it).
 3. Replace the old file with it. On a Mac, replace `ultrasonics.app` in **Applications**.
 4. Open it.
 
-Your data stays in its folder. Each new download shows the warning from [open it the first time](#open-it-the-first-time) again.
+A file downloaded by hand shows the warning from [open it the first time](#open-it-the-first-time) again.
 
 ## with docker compose
 
@@ -254,6 +258,8 @@ To mount a folder (on Windows, skip steps 1 and 3, which Docker Desktop doesn't 
 `mem_limit: 1g` caps the container at 1 GB of memory, so one plugin can't take all of your machine's memory. A run that needs more makes the container restart, and that run shows as **interrupted**. If one applet's runs keep being interrupted, raise it, such as to `2g`, and run `docker compose up -d`.
 
 ### updating
+
+When a newer version is out, a notice at the top of every screen says so, with the command to update. It runs these two:
 
 ```sh
 docker compose pull

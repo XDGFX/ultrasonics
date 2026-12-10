@@ -86,8 +86,21 @@ export const InstanceInfo = z.object({
 	updateCheck: z.boolean(),
 	/** Null unless the update check found a newer release that has not been dismissed. */
 	update: UpdateNotice.nullable(),
+	/** How this install takes an update (ADR-0047): itself, by pulling its image, or by hand. */
+	updates: z.enum(["in-app", "docker"]).nullable(),
 });
 export type InstanceInfo = z.infer<typeof InstanceInfo>;
+
+/** The body of `POST /api/instance/update/install`: the version the notice named. */
+export const UpdateInstallRequest = z.object({ version: ReleaseVersion });
+export type UpdateInstallRequest = z.infer<typeof UpdateInstallRequest>;
+
+/** Its answer: the app is restarting into the release, or why it couldn't, with nothing changed. */
+export const UpdateInstallResult = z.discriminatedUnion("ok", [
+	z.object({ ok: z.literal(true) }),
+	z.object({ ok: z.literal(false), message: z.string() }),
+]);
+export type UpdateInstallResult = z.infer<typeof UpdateInstallResult>;
 
 /**
  * `GET /api/instance/v1-import`: the v1 import's report, or `null` when none ran. The UI shows its

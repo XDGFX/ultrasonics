@@ -43,6 +43,8 @@ HEALTHCHECK --interval=60s --timeout=5s --start-period=60s --retries=3 \
 
 ARG VERSION=0.0.0-dev
 ENV ULTRASONICS_VERSION=${VERSION}
+# It updates by pulling a new image, so its update notice shows the pull line (ADR-0047 §4).
+ENV ULTRASONICS_INSTALL=docker
 # Else the image carries the base image's label, which is Bun's version.
 LABEL org.opencontainers.image.version="${VERSION}"
 

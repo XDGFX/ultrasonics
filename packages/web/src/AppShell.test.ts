@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mountApp, settle } from "../test/mount-app.ts";
 import type { Applet, UpdateNotice } from "./api-client.ts";
+import { DOCKER_PULL, page } from "./app-update.ts";
 import { formatWhen } from "./clock.ts";
 import { MARK } from "./logo-assets.ts";
 
@@ -80,6 +81,46 @@ describe("the update notice", () => {
 			href: update.url,
 			target: "_blank",
 			rel: "noopener noreferrer",
+		});
+	});
+
+	describe("updating (ADR-0047)", () => {
+		afterEach(() => reload.mockClear());
+		const reload = spyOn(page, "reload").mockImplementation(() => {});
+
+		test("in the desktop app, installs the version it shows and reloads once the new one answers", async () => {
+			const { wrapper, api } = await mountApp("/", { ...behind, updates: "in-app" });
+			const installed = spyOn(api, "installUpdate");
+			expect(wrapper.find('[data-update="docker"]').exists()).toBe(false);
+			await wrapper.get(`${NOTICE} [data-action="install-update"]`).trigger("click");
+			await settle();
+			expect(installed.mock.calls).toEqual([[update.version]]);
+			expect(reload).toHaveBeenCalledTimes(1);
+		});
+
+		test("says why an update failed, and doesn't reload", async () => {
+			const message = "The download didn't match the release's checksum.";
+			const { wrapper } = await mountApp("/", {
+				...behind,
+				updates: "in-app",
+				installResult: { ok: false, message },
+			});
+			await wrapper.get(`${NOTICE} [data-action="install-update"]`).trigger("click");
+			await settle();
+			expect(wrapper.get('[data-update="failed"]').text()).toContain(message);
+			expect(reload).not.toHaveBeenCalled();
+		});
+
+		test("in Docker, shows the pull line in place of the button", async () => {
+			const { wrapper } = await mountApp("/", { ...behind, updates: "docker" });
+			expect(wrapper.get('[data-update="docker"] [data-copy] code').text()).toBe(DOCKER_PULL);
+			expect(wrapper.find('[data-action="install-update"]').exists()).toBe(false);
+		});
+
+		test("otherwise, offers neither", async () => {
+			const { wrapper } = await mountApp("/", behind);
+			expect(wrapper.find('[data-action="install-update"]').exists()).toBe(false);
+			expect(wrapper.find('[data-update="docker"]').exists()).toBe(false);
 		});
 	});
 

@@ -1,4 +1,5 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import { refusalMessage } from "@ultrasonics/server";
 import { dataFolder } from "./data-folder.ts";
 import { FATAL_TITLE, fatalMessage } from "./fatal-message.ts";
 import { openerFor } from "./open-browser.ts";
+import { CHECKSUMS_FILE, RELEASE_DOWNLOADS } from "./self-update.ts";
 import { writeLock } from "./single-instance.ts";
 import {
 	alreadyRunningLine,
@@ -16,8 +18,23 @@ import {
 	LOG_FILE,
 	PORT_RECHECK_MS,
 	portInUseMessage,
+	RESTARTED_FROM,
 	runDesktop,
 } from "./start-desktop.ts";
+
+/** Retries `check` until it passes, for what follows a timer. */
+async function eventually(check: () => void, ms = 2_000) {
+	const until = Date.now() + ms;
+	for (;;) {
+		try {
+			return check();
+		} catch (error) {
+			if (Date.now() > until) throw error;
+			await Bun.sleep(20);
+		}
+	}
+}
+
 import type { TrayHandlers } from "./tray.ts";
 
 let folders: string[] = [];
@@ -71,6 +88,9 @@ function fakeSystem(
 		whileWaiting?: () => void;
 		/** Gives the system a tray, whose stop finishes when `removeTray()` is called. */
 		tray?: boolean;
+		/** What `fetch` answers for these URLs, as a GitHub release's downloads would. */
+		serve?: Record<string, string>;
+		execPath?: string;
 	} = {},
 ) {
 	const outcome = options.outcome ?? { listens: true };
@@ -103,6 +123,8 @@ function fakeSystem(
 		isAlive: (pid) => (options.alive ?? [OUR_PID]).includes(pid),
 		fetch: async (url) => {
 			events.push(`fetch ${url}`);
+			const served = options.serve?.[url];
+			if (served !== undefined) return new Response(served);
 			if (options.answering?.()) return new Response("{}", { status: 200 });
 			throw new TypeError("connection refused");
 		},
@@ -137,6 +159,11 @@ function fakeSystem(
 			crash = handler;
 		},
 		exit: (code) => void exits.push(code),
+		arch: "arm64",
+		execPath: options.execPath ?? "/Applications/ultrasonics.app/Contents/MacOS/ultrasonics",
+		unzip: async () => {},
+		relaunch: (executable, env) =>
+			void events.push(`relaunch ${executable} ${JSON.stringify(env)}`),
 		boot: async (bootOptions) => {
 			booted.push(bootOptions);
 			bootOptions.logger.info("booting");
@@ -324,6 +351,71 @@ test("a stop drains the server, removes the lock file and exits 0", async () => 
 	expect(fake.events.at(-1)).toBe("stopped");
 	expect(existsSync(fake.lockPath)).toBe(false);
 	expect(fake.exits).toEqual([0]);
+});
+
+describe("updating in the app (ADR-0047)", () => {
+	const tag = "v2.0.0-beta.6";
+	const base = `${RELEASE_DOWNLOADS}/${tag}`;
+	const newRelease = "new release";
+	const sha = createHash("sha256").update(newRelease).digest("hex");
+
+	test("an update swaps the file in, stops as quit does, then starts the new one", async () => {
+		const executable = join(tempFolder(), "ultrasonics-linux-arm64");
+		writeFileSync(executable, "old release");
+		const fake = fakeSystem({
+			platform: "linux",
+			execPath: executable,
+			serve: {
+				[`${base}/${CHECKSUMS_FILE}`]: `${sha}  ultrasonics-linux-arm64\n`,
+				[`${base}/ultrasonics-linux-arm64`]: newRelease,
+			},
+		});
+		await run(fake);
+		const updater = fake.booted[0]?.selfUpdater;
+		expect(await updater?.install({ version: "2.0.0-beta.6", tag })).toEqual({ ok: true });
+		expect(readFileSync(executable, "utf8")).toBe(newRelease);
+
+		await eventually(() => expect(fake.exits).toEqual([0]));
+		expect(fake.events.slice(-2)).toEqual([
+			"stopped",
+			`relaunch ${executable} ${JSON.stringify({ [RESTARTED_FROM]: String(OUR_PID) })}`,
+		]);
+		expect(existsSync(fake.lockPath)).toBe(false);
+	});
+
+	test("a download that doesn't match its checksum changes nothing and doesn't stop", async () => {
+		const executable = join(tempFolder(), "ultrasonics-linux-arm64");
+		writeFileSync(executable, "old release");
+		const fake = fakeSystem({
+			platform: "linux",
+			execPath: executable,
+			serve: {
+				[`${base}/${CHECKSUMS_FILE}`]: `${"0".repeat(64)}  ultrasonics-linux-arm64\n`,
+				[`${base}/ultrasonics-linux-arm64`]: newRelease,
+			},
+		});
+		await run(fake);
+		const result = await fake.booted[0]?.selfUpdater?.install({ version: "2.0.0-beta.6", tag });
+		expect(result?.ok).toBe(false);
+		expect(readFileSync(executable, "utf8")).toBe("old release");
+		await Bun.sleep(600);
+		expect(fake.exits).toEqual([]);
+	});
+
+	test("the restarted app waits for the old one to exit, and opens no browser", async () => {
+		const old = 999;
+		const alive = [OUR_PID, old];
+		const fake = fakeSystem({
+			env: { [RESTARTED_FROM]: String(old) },
+			alive,
+			whileWaiting: () => void alive.pop(),
+		});
+		await run(fake);
+		expect(fake.events[0]).toBe("sleep 200");
+		expect(fake.events.some((event) => event.startsWith("spawn open"))).toBe(false);
+		expect(fake.booted[0]?.env).not.toHaveProperty(RESTARTED_FROM);
+		expect(existsSync(fake.lockPath)).toBe(true);
+	});
 });
 
 test("the tray starts once listening, after the browser opens, with the build's tray worker", async () => {

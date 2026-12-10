@@ -40,6 +40,8 @@ export function devSeed(firstRun: boolean): FakeSeed {
 			url: "https://github.com/XDGFX/ultrasonics/releases/tag/v2.0.1",
 			publishedAt: now - 30 * hour,
 		},
+		// As the desktop app, so the notice offers update and restart.
+		updates: "in-app",
 		grants: { plex: { kind: "connected" } },
 		unregisteredClients: ["spotify", "tidal", "youtube"],
 		settings: { plex: { library: "music" } },

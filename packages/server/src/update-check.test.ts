@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type FakeGitHub, release, startFakeGitHub } from "../test/fake-github-releases.ts";
 import recorded from "../test/fixtures/github-releases.json" with { type: "json" };
-import { ErrorBody, InstanceInfo, IssuesBody } from "./api.ts";
+import { ErrorBody, InstanceInfo, IssuesBody, UpdateInstallResult } from "./api.ts";
 import { AuthSource } from "./configuration.ts";
 import { operatorSettings } from "./operator-settings.ts";
+import type { InstallableRelease, SelfUpdater } from "./self-updater.ts";
 import { bodyOf, eventually, type TestAppOptions, useTestApp } from "./test-support.ts";
 import {
 	type GitHubRelease,
@@ -254,6 +255,52 @@ describe("the update check", () => {
 					);
 		await checker.check();
 		expect((await instance()).update?.version).toBe("2.0.1");
+	});
+
+	describe("updating in the app (ADR-0047)", () => {
+		const calls: InstallableRelease[] = [];
+		const selfUpdater: SelfUpdater = {
+			install: async (release) => {
+				calls.push(release);
+				return { ok: true };
+			},
+		};
+		beforeEach(() => {
+			calls.length = 0;
+		});
+		const installRequest = (app: Awaited<ReturnType<typeof install>>, version: string) =>
+			app.call("POST", "/api/instance/update/install", { version });
+
+		test("says how each kind of install updates", async () => {
+			expect((await (await install("2.0.0", { selfUpdater })).instance()).updates).toBe("in-app");
+			expect((await (await install("2.0.0", { docker: true })).instance()).updates).toBe("docker");
+			expect((await (await install("2.0.0")).instance()).updates).toBeNull();
+		});
+
+		test("isn't offered by a build that can't replace itself", async () => {
+			const app = await install("2.0.0");
+			expect((await installRequest(app, "2.0.1")).status).toBe(404);
+		});
+
+		test("installs the release the check stored, by its tag", async () => {
+			const app = await checkingInstall("2.0.0", { selfUpdater });
+			fake.releases = [release("v2.0.1"), ...recorded];
+			await app.checker.check();
+
+			const response = await installRequest(app, "2.0.1");
+			expect(await bodyOf(response, UpdateInstallResult)).toEqual({ ok: true });
+			expect(calls).toEqual([{ version: "2.0.1", tag: "v2.0.1" }]);
+		});
+
+		test("refuses a version other than the one on offer, and installs nothing", async () => {
+			const app = await checkingInstall("2.0.0", { selfUpdater });
+			fake.releases = [release("v2.0.1"), ...recorded];
+			await app.checker.check();
+
+			const result = await bodyOf(await installRequest(app, "2.0.2"), UpdateInstallResult);
+			expect(result.ok).toBe(false);
+			expect(calls).toEqual([]);
+		});
 	});
 
 	test("dismissing hides that version and older ones, and a newer release shows again", async () => {

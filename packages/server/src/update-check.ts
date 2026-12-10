@@ -5,6 +5,7 @@ import { ReleaseVersion, type UpdateNotice } from "./api.ts";
 import type { AuthSource } from "./configuration.ts";
 import type { Logger } from "./logger.ts";
 import type { OperatorSettings, UpdateCheckRecord } from "./operator-settings.ts";
+import type { InstallableRelease } from "./self-updater.ts";
 import { DEV_VERSION } from "./version.ts";
 
 /** GitHub's public release list for this repository: anonymous, and the first page only. */
@@ -170,6 +171,20 @@ export function updateNotice(
 		url: releaseNotesUrl(latest.tag),
 		publishedAt: latest.publishedAt,
 	};
+}
+
+/**
+ * The release an install may update to: the one its own record names, if it is still newer. A
+ * dismissal hides the notice but doesn't stop the user asking for it.
+ */
+export function installableRelease(
+	record: UpdateCheckRecord | undefined,
+	running: string,
+): InstallableRelease | undefined {
+	const latest = ownRecord(record, running)?.latest;
+	return latest && isNewer(latest.version, running)
+		? { version: latest.version, tag: latest.tag }
+		: undefined;
 }
 
 /** Whether `version` is past the dismissed one, so its notice shows and a dismissal of it is kept. */
