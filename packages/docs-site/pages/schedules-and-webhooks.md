@@ -46,7 +46,7 @@ followed by the address and a copy button, and:
 
 Copy it now: ultrasonics can't show you the address again. If you lose it, regenerate it.
 
-The address is built from the one you opened ultrasonics at, such as `http://192.168.1.50:5000/api/hooks/<token>`. Whatever calls it must be able to reach that address.
+The address is built from the one you opened ultrasonics at, such as `http://192.168.1.50:5200/api/hooks/<token>`. Whatever calls it must be able to reach that address.
 
 ### regenerating and removing it
 
@@ -61,13 +61,13 @@ Any of these runs the applet. Replace `<token>` with the token from the address,
 
 ```sh
 # GET, for a tool that can send nothing else
-curl http://192.168.1.50:5000/api/hooks/<token>
+curl http://192.168.1.50:5200/api/hooks/<token>
 
 # POST
-curl -X POST http://192.168.1.50:5000/api/hooks/<token>
+curl -X POST http://192.168.1.50:5200/api/hooks/<token>
 
 # POST, with the token in a header instead of the address
-curl -X POST -H "Authorization: Bearer <token>" http://192.168.1.50:5000/api/hooks
+curl -X POST -H "Authorization: Bearer <token>" http://192.168.1.50:5200/api/hooks
 ```
 
 Any content type is accepted and the body is ignored, so a caller that posts a form, as Plex does, works too.
@@ -87,7 +87,7 @@ A schedule covers every few hours, days or weeks. For anything else, such as wee
 
 ```sh
 # Weekdays at 06:30
-30 6 * * 1-5 curl -fsS -X POST -H "Authorization: Bearer <token>" http://192.168.1.50:5000/api/hooks
+30 6 * * 1-5 curl -fsS -X POST -H "Authorization: Bearer <token>" http://192.168.1.50:5200/api/hooks
 ```
 
 `-f` makes `curl` fail on a `404` or `409` and print the error, which cron mails you if it's set up to. Putting the token in the header keeps it out of the address, which some tools log.

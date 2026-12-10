@@ -1,5 +1,5 @@
 # An example ultrasonics install. `docker compose up -d` pulls the image and starts it; the UI is
-# then on http://<this machine>:5000. Upgrading is `docker compose pull && docker compose up -d`:
+# then on http://<this machine>:5200. Upgrading is `docker compose pull && docker compose up -d`:
 # migrations run at boot, after a copy of the database is kept beside it.
 services:
   ultrasonics:
@@ -10,7 +10,7 @@ services:
     # shows as interrupted.
     mem_limit: 1g
     ports:
-      - "5000:5000"
+      - "5200:5000"
     volumes:
       # The database (ultrasonics-v2.db), its key file and plugin data. Back this directory up.
       # Upgrading from v1 keeps v1's directory here: v2 reads v1's ultrasonics.db and never changes it.
@@ -31,7 +31,7 @@ services:
       # data instead, set 64 hex characters (`openssl rand -hex 32`) and store them safely: without
       # the key, saved connections can't be read.
       # ENCRYPTION_KEY: <the output of openssl rand -hex 32>
-      # There's no login, so whoever reaches port 5000 is the owner: keep it on a network you trust.
+      # There's no login, so whoever reaches port 5200 is the owner: keep it on a network you trust.
       # To put a login in front, see compose.proxy.yaml, or choose the auth source in settings.
       # Set here, it wins, and settings show it as set by AUTH_SOURCE.
       # AUTH_SOURCE: bootstrapped

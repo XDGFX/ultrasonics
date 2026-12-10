@@ -3,6 +3,7 @@ import { type EncryptionKey, resolveEncryptionKey } from "@ultrasonics/db";
 import { z } from "zod";
 import { ProxyUserHeader } from "./api.ts";
 import type { ConfiguredAuthSource } from "./auth-source-setting.ts";
+import { DEFAULT_PORT } from "./default-port.ts";
 import { parseIpRange } from "./ip-range.ts";
 
 /** ADR-0015 §2: `oauth` stays a valid value; Phase 1 refuses to boot with it. */
@@ -112,7 +113,7 @@ export async function parseConfiguration(
 		.int()
 		.min(0)
 		.max(65_535)
-		.safeParse(env.PORT ?? "5000");
+		.safeParse(env.PORT ?? DEFAULT_PORT);
 	if (!port.success) {
 		problems.push({ setting: "PORT", message: `PORT must be a port number, not "${env.PORT}"` });
 	}

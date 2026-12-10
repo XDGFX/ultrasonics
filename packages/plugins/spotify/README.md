@@ -26,15 +26,15 @@ your account, and ultrasonics never asks for a client secret or your password.
 
 Spotify only accepts a redirect URI that uses HTTPS or points at the computer you're on
 (`http://127.0.0.1` or `http://[::1]`). It refuses `localhost` and LAN addresses such as
-`http://192.168.1.50:5000`.
+`http://192.168.1.50:5200`.
 
 So the wizard picks the redirect URI from the address you opened ultrasonics at:
 
 - **An HTTPS address**, such as one [behind a reverse proxy](/reverse-proxy), or
   `http://127.0.0.1` on the machine running it: the redirect URI is that address followed by
   `/services/spotify`. Spotify sends you straight back when you approve.
-- **Any other address**, such as `http://192.168.1.50:5000`: the redirect URI is
-  `http://127.0.0.1:5000/services/spotify` instead. When you approve, Spotify sends your browser
+- **Any other address**, such as `http://192.168.1.50:5200`: the redirect URI is
+  `http://127.0.0.1:5200/services/spotify` instead. When you approve, Spotify sends your browser
   there and the page won't load. That's expected. Copy the address from the address bar, paste it
   into **paste the address you landed on:** in the wizard, and press **finish connecting**.
 

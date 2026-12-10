@@ -86,6 +86,7 @@ services:
 What changed:
 
 - **`image:`** ends in `:beta`, version 2's tag until 2.0.0 is out.
+- **`ports:`** stays as it is. Version 2 still listens on 5000 inside the container, so your existing port keeps working. A new install opens on 5200, but you don't need to change yours.
 - **There's nothing to add for the key or the login.** Version 2 makes a key in your config directory and starts with no login, as version 1 did. See [the encryption key](/install#the-encryption-key).
 - **`PUID` and `PGID`** now do something. Version 1 ignored them and ran as root. Version 2 runs as this user and group, `1000` if they're blank or not set. See below for what to set them to.
 - **The `/plugins` volume** is gone. Version 2 doesn't load plugins from a folder. You can delete that line.

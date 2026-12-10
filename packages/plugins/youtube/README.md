@@ -34,7 +34,7 @@ beyond YouTube.
 Google then sends you to `127.0.0.1` on the machine you're using:
 
 - If you opened ultrasonics at `http://127.0.0.1`, you land back in the wizard, connected.
-- From any other address, such as `http://192.168.1.50:5000` or an HTTPS address, the page won't
+- From any other address, such as `http://192.168.1.50:5200` or an HTTPS address, the page won't
   load. That's expected. Copy the address from the address bar, paste it into **paste the address
   you landed on:** in the wizard, and press **finish connecting**.
 
