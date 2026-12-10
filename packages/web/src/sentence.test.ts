@@ -48,38 +48,32 @@ describe("the sentence", () => {
 	test("reads a daily schedule, an input's service, a modifier and an output", () => {
 		const daily = applet({ schedule: every("day", 1, "2026-11-01T07:00:00") });
 		expect(sentenceText(sentence(daily, catalogue))).toBe(
-			"when every day at 07:00, take discover weekly from spotify, deduplicate it, and put it in plex",
+			"take discover weekly from spotify, deduplicate it, and put it in plex, every day at 07:00",
 		);
 	});
 
 	test("reads an interval of several units from its anchor date", () => {
 		const fortnightly = applet({ schedule: every("week", 2, "2026-11-01T03:00:00") });
-		expect(sentenceText(sentence(fortnightly, catalogue))).toStartWith(
-			"when every 2 weeks from 01 nov at 03:00,",
-		);
+		expect(sentenceText(sentence(fortnightly, catalogue))).toEndWith(", every 2 weeks from 01 nov at 03:00");
 	});
 
 	test("reads a single hour or week from its anchor", () => {
 		expect(
 			sentenceText(sentence(applet({ schedule: every("hour", 1, "2026-11-05T09:30:00") }), [])),
-		).toStartWith("when every hour from 05 nov at 09:30,");
+		).toEndWith(", every hour from 05 nov at 09:30");
 		expect(
 			sentenceText(sentence(applet({ schedule: every("week", 1, "2026-12-25T18:00:00") }), [])),
-		).toStartWith("when every week from 25 dec at 18:00,");
+		).toEndWith(", every week from 25 dec at 18:00");
 	});
 
 	test("reads a webhook alone, and joined to a schedule with 'or'", () => {
-		expect(sentenceText(sentence(applet({ hasWebhook: true }), catalogue))).toStartWith(
-			"when on webhook,",
-		);
+		expect(sentenceText(sentence(applet({ hasWebhook: true }), catalogue))).toEndWith(", on webhook");
 		const both = applet({ hasWebhook: true, schedule: every("day", 1, "2026-11-01T07:00:00") });
-		expect(sentenceText(sentence(both, catalogue))).toStartWith(
-			"when every day at 07:00 or on webhook,",
-		);
+		expect(sentenceText(sentence(both, catalogue))).toEndWith(", every day at 07:00 or on webhook");
 	});
 
 	test("reads an applet with no trigger as manual only", () => {
-		expect(sentenceText(sentence(applet(), catalogue))).toStartWith("manual only: take");
+		expect(sentenceText(sentence(applet(), catalogue))).toEndWith(", manual only");
 	});
 
 	test("joins several plugins in a column with commas and 'and'", () => {
@@ -91,7 +85,7 @@ describe("the sentence", () => {
 			},
 		});
 		expect(sentenceText(sentence(many, catalogue))).toBe(
-			"manual only: take discover weekly, local files and spotify, deduplicate and shuffle it, and put it in plex and local files",
+			"take discover weekly, local files and spotify, deduplicate and shuffle it, and put it in plex and local files, manual only",
 		);
 	});
 
@@ -100,13 +94,13 @@ describe("the sentence", () => {
 			definition: { inputs: [slot("local files")], modifiers: [], outputs: [slot("plex")] },
 		});
 		expect(sentenceText(sentence(plain, catalogue))).toBe(
-			"manual only: take local files, and put it in plex",
+			"take local files, and put it in plex, manual only",
 		);
 	});
 
 	test("holds an empty column's place while the applet is being built", () => {
 		const empty = applet({ definition: { inputs: [], modifiers: [], outputs: [] } });
-		expect(sentenceText(sentence(empty, catalogue))).toBe("manual only: take …, and put it in …");
+		expect(sentenceText(sentence(empty, catalogue))).toBe("take …, and put it in …, manual only");
 	});
 
 	test("tags plugins and triggers so they can be coloured", () => {

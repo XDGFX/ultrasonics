@@ -297,24 +297,6 @@ const { runNow, queued } = useRunNow();
 		</div>
 
 		<div class="flow">
-			<div class="col" data-column="when">
-				<div class="h">when:</div>
-				<div v-if="schedule" class="slot" data-trigger="schedule" :class="{ sel: selected?.kind === 'schedule' }">
-					<button type="button" class="select" @click="selectSchedule">
-						<span class="title">⏱ schedule</span>
-						<span class="summary">{{ describeSchedule(schedule) }}</span>
-					</button>
-				</div>
-				<button v-else type="button" class="slot add" data-add="schedule" @click="addSchedule">+ schedule</button>
-				<div v-if="hasWebhook" class="slot" data-trigger="webhook" :class="{ sel: selected?.kind === 'webhook' }">
-					<button type="button" class="select" @click="selected = { kind: 'webhook' }">
-						<span class="title">⚓ webhook</span>
-						<span class="summary">on webhook</span>
-					</button>
-				</div>
-				<button v-else type="button" class="slot add" data-add="webhook" @click="addWebhook">+ webhook</button>
-			</div>
-
 			<div v-for="column in columns" :key="column" class="col" :data-column="column">
 				<div class="h">{{ column }}:</div>
 				<div
@@ -338,6 +320,25 @@ const { runNow, queued } = useRunNow();
 					</span>
 				</div>
 				<button type="button" class="slot add" data-add @click="selected = { kind: 'add', column }">+ {{ singular[column] }}</button>
+			</div>
+
+			<!-- Last: what goes in and out is decided before when it runs. -->
+			<div class="col" data-column="when">
+				<div class="h">when:</div>
+				<div v-if="schedule" class="slot" data-trigger="schedule" :class="{ sel: selected?.kind === 'schedule' }">
+					<button type="button" class="select" @click="selectSchedule">
+						<span class="title">⏱ schedule</span>
+						<span class="summary">{{ describeSchedule(schedule) }}</span>
+					</button>
+				</div>
+				<button v-else type="button" class="slot add" data-add="schedule" @click="addSchedule">+ schedule</button>
+				<div v-if="hasWebhook" class="slot" data-trigger="webhook" :class="{ sel: selected?.kind === 'webhook' }">
+					<button type="button" class="select" @click="selected = { kind: 'webhook' }">
+						<span class="title">⚓ webhook</span>
+						<span class="summary">on webhook</span>
+					</button>
+				</div>
+				<button v-else type="button" class="slot add" data-add="webhook" @click="addWebhook">+ webhook</button>
 			</div>
 		</div>
 

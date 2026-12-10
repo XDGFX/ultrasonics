@@ -6,16 +6,16 @@ An applet is a saved sync: it reads playlists from somewhere, can change them on
 
 Open an applet from **applets** with **✎**, or make one with **new applet**. The builder has four columns:
 
-- **when:** the applet's **schedule** and **webhook**. Both are optional.
 - **inputs:** the plugins that read playlists. You need at least one.
 - **modifiers:** the plugins that change the playlists, such as merging them. Optional.
 - **outputs:** the plugins that write the playlists. You need at least one.
+- **when:** the applet's **schedule** and **webhook**. Both are optional.
 
 Above the columns, a sentence says what the applet does. The applets list shows it too:
 
-- `when every day at 07:00, take spotify, and put it in plex`
-- `when every day at 03:00 or on webhook, take local-playlists, playlist-merger it, and put it in plex and custom-file`
-- `manual only: take lastfm, and put it in spotify`
+- `take spotify, and put it in plex, every day at 07:00`
+- `take local-playlists, playlist-merger it, and put it in plex and custom-file, every day at 03:00 or on webhook`
+- `take lastfm, and put it in spotify, manual only`
 
 `manual only` means the applet has no schedule or webhook, so it runs only when you run it. [Schedules and webhooks](/schedules-and-webhooks) covers both.
 

@@ -28,7 +28,7 @@ function list(items: string[], kind: SentencePart["kind"], conjunction = "and"):
 
 const text = (value: string): SentencePart => ({ kind: "text", text: value });
 
-/** An applet as "when <trigger>, take <inputs> from <services>, <modifiers> it, and put it in <outputs>". */
+/** An applet as "take <inputs> from <services>, <modifiers> it, and put it in <outputs>, <trigger>". */
 export function sentence(
 	applet: Pick<Applet, "definition" | "schedule" | "hasWebhook">,
 	catalogue: PluginInfo[],
@@ -49,9 +49,7 @@ export function sentence(
 	].filter((service) => !inputNames.includes(service));
 
 	return [
-		...(triggers.length === 0
-			? [{ kind: "trigger" as const, text: "manual only" }, text(": take ")]
-			: [text("when "), ...list(triggers, "trigger", "or"), text(", take ")]),
+		text("take "),
 		...list(inputNames, "plugin"),
 		...(services.length > 0 ? [text(" from "), ...list(services, "text")] : []),
 		...(modifiers.length > 0
@@ -69,6 +67,8 @@ export function sentence(
 			outputs.map((slot) => slot.plugin),
 			"plugin",
 		),
+		text(", "),
+		...(triggers.length === 0 ? [{ kind: "trigger" as const, text: "manual only" }] : list(triggers, "trigger", "or")),
 	];
 }
 

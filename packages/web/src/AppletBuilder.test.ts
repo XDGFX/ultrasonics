@@ -61,10 +61,10 @@ describe("the builder", () => {
 		const expected = (definition: FakeApplet["definition"]) =>
 			sentenceText(writeSentence({ ...applet, definition }, plugins));
 		expect(wrapper.findAll(".col").map((column) => column.attributes("data-column"))).toEqual([
-			"when",
 			"inputs",
 			"modifiers",
 			"outputs",
+			"when",
 		]);
 		expect(sentence(wrapper)).toBe(expected(applet.definition));
 		await click(wrapper, '[data-column="modifiers"] [data-slot] button[title="remove"]');
@@ -188,7 +188,7 @@ describe("the builder", () => {
 			await wrapper.get('.panel input[name="count"]').setValue("2");
 			await wrapper.get('.panel input[name="date"]').setValue("2026-11-01");
 			await wrapper.get('.panel input[name="time"]').setValue("03:00");
-			expect(sentence(wrapper)).toStartWith("when every 2 weeks from 01 nov at 03:00, take");
+			expect(sentence(wrapper)).toEndWith(", every 2 weeks from 01 nov at 03:00");
 			await save(wrapper);
 			expect((await api.applets.get("a1")).schedule).toEqual({
 				kind: "interval",
@@ -240,7 +240,7 @@ describe("the builder", () => {
 					},
 				],
 			});
-			expect(sentence(wrapper)).toStartWith("when every day at 07:00");
+			expect(sentence(wrapper)).toEndWith(", every day at 07:00");
 			await click(wrapper, '[data-column="when"] [data-trigger="schedule"] .select');
 			await click(wrapper, ".panel button", "remove schedule");
 			await save(wrapper);
@@ -256,7 +256,7 @@ describe("the builder", () => {
 			// ADR-0018 §5: the token alone names the applet, so the URL carries no applet id.
 			expect(url).toMatch(/\/api\/hooks\/[\w-]{43}$/);
 			expect(first.wrapper.find(".panel [data-shown-once]").exists()).toBe(true);
-			expect(sentence(first.wrapper)).toStartWith("when on webhook");
+			expect(sentence(first.wrapper)).toEndWith(", on webhook");
 
 			await click(first.wrapper, '[data-column="when"] [data-trigger="webhook"] .select');
 			expect(first.wrapper.find(".panel [data-copy]").exists()).toBe(true);
