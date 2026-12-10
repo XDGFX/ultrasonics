@@ -12,6 +12,7 @@ import AppletBuilder from "./AppletBuilder.vue";
 import AppletList from "./AppletList.vue";
 import type { ApiClient } from "./api-client.ts";
 import FirstRun from "./FirstRun.vue";
+import GuidedApplet from "./GuidedApplet.vue";
 import RunView from "./RunView.vue";
 import ServiceWizard from "./ServiceWizard.vue";
 import SettingsScreen from "./SettingsScreen.vue";
@@ -41,6 +42,12 @@ export function createAppRouter(api: ApiClient, history: RouterHistory = createW
 				beforeEnter: async () => ((await hasApplets()) ? { name: "applets" } : true),
 			},
 			{ path: "/applets/new", name: "new-applet", component: AppletBuilder, meta: applets },
+			{
+				path: "/applets/new/guided",
+				name: "guided-applet",
+				component: GuidedApplet,
+				meta: applets,
+			},
 			{
 				path: "/applets/:id",
 				name: "builder",

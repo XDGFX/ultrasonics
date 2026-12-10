@@ -14,6 +14,18 @@ export interface BuilderDraft {
 	definition: AppletDefinition;
 	schedule: Schedule | null;
 	pendingWebhook: boolean;
+	/** Set when the guided first applet parked it: the step to return to, and its answers beyond the applet. */
+	guided?: GuidedPlace;
+}
+
+export const GUIDED_STEPS = ["input", "modifier", "output", "when", "name"] as const;
+export type GuidedStep = (typeof GUIDED_STEPS)[number];
+export type When = "manual" | "schedule" | "webhook";
+
+export interface GuidedPlace {
+	step: GuidedStep;
+	modifierDecided: boolean;
+	when: When | null;
 }
 
 const KEY = "ultrasonics.builder-draft";
@@ -46,8 +58,10 @@ export function takeDraft(appletId: string | undefined): BuilderDraft | undefine
 	return draft;
 }
 
-/** Where the way back from the wizard leads: the builder the draft was parked from. */
+/** Where the way back from the wizard leads: the builder or guided flow the draft was parked from. */
 export const builderRoute = (draft: BuilderDraft) =>
-	draft.appletId
-		? { name: "builder", params: { id: draft.appletId }, query: { restore: "1" } }
-		: { name: "new-applet", query: { restore: "1" } };
+	draft.guided
+		? { name: "guided-applet", query: { restore: "1" } }
+		: draft.appletId
+			? { name: "builder", params: { id: draft.appletId }, query: { restore: "1" } }
+			: { name: "new-applet", query: { restore: "1" } };

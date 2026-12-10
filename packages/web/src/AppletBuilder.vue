@@ -522,8 +522,4 @@ h3 { font-weight: 400; margin: 0 0 12px; }
 .offer .version { color: var(--accent); font-size: 11px; }
 .warning { padding: 8px 10px; border: 1px solid var(--warn); border-radius: var(--radius); }
 .panel-actions { display: flex; gap: 8px; margin-top: 12px; }
-.scrim { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); }
-.dialog { min-width: 320px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-1); }
-.dialog p { margin: 0 0 8px; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 </style>

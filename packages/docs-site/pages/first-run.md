@@ -44,11 +44,14 @@ What you type is encrypted with your key before it's stored. Passwords, tokens a
 
 ## your first applet
 
-1. On **welcome**, choose **make your first applet** (or, once you have applets, **new applet** on the applets list).
-2. Replace `new applet` in the **name:** box at the top with a name of your own.
-3. In the **inputs:** column, choose **+ input** and pick a plugin from the panel on the right. Fill in its settings there.
-4. In the **outputs:** column, choose **+ output** and do the same.
-5. Choose **save**. The sentence above the columns now reads something like `take local-playlists, and put it in plex, manual only`.
-6. Choose **▶ run now**. ultrasonics opens the run and shows it as it happens.
+On **welcome**, choose **make your first applet**. ultrasonics asks one question at a time, and the sentence above fills in as you answer:
 
-[Building an applet](/applets) explains each column, how to read a run, and how a run can end. To run the applet automatically, add a schedule or a webhook: see [schedules and webhooks](/schedules-and-webhooks).
+1. **where does the music come from?** Pick an input plugin and fill in its settings. If it needs a service you haven't connected, **connect** takes you to its wizard and straight back.
+2. **change anything on the way?** Pick a modifier, or **no, leave it as it is**.
+3. **where should it go?** Pick an output plugin, as for the input.
+4. **when should it run?** When you press run, on a schedule, or when called by a webhook.
+5. **call it something.** Or keep the suggested name, then **save applet**.
+
+Once it's saved, choose **▶ run now**, and ultrasonics opens the run and shows it as it happens. A webhook's address is shown once, here: copy it then.
+
+**← back** returns to an earlier question, and **use the full builder** takes what you've chosen into the builder, which every later applet uses. [Building an applet](/applets) explains the builder's columns, how to read a run, and how a run can end. [Schedules and webhooks](/schedules-and-webhooks) covers both triggers.

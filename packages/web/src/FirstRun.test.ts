@@ -32,7 +32,7 @@ describe("first run", () => {
 	test("offers making an applet as the one next step, with no service to connect first", async () => {
 		const { wrapper } = await mountApp("/welcome", { plugins: [spotify, deduplicate, plex] });
 		expect(wrapper.findAll('a[href^="/services/"]')).toHaveLength(0);
-		expect(wrapper.get("[data-start]").attributes("href")).toBe("/applets/new");
+		expect(wrapper.get("[data-start]").attributes("href")).toBe("/applets/new/guided");
 	});
 
 	test("gives way to the list once an applet exists", async () => {

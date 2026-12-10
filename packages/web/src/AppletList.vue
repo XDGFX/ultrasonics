@@ -152,8 +152,4 @@ async function remove(applet: AppletListing) {
 .acts .del:hover { background: var(--p2); color: #fff; }
 .foot { text-align: center; color: var(--muted); padding: 30px 0; }
 .foot b { color: #fff; font-weight: 400; }
-.scrim { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); }
-.dialog { min-width: 320px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-1); }
-.dialog p { margin: 0 0 8px; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 </style>

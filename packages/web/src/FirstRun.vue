@@ -14,7 +14,7 @@ import V1ImportNotice from "./V1ImportNotice.vue";
 				<p class="muted tagline">do more with your music.</p>
 				<V1ImportNotice />
 				<!-- Services are connected as an applet needs them, so the one next step is an applet. -->
-				<RouterLink :to="{ name: 'new-applet' }" class="btn primary start" data-start>make your first applet</RouterLink>
+				<RouterLink :to="{ name: 'guided-applet' }" class="btn primary start" data-start>make your first applet</RouterLink>
 			</div>
 		</div>
 	</AppShell>
