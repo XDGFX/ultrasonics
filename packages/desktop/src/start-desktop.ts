@@ -16,8 +16,10 @@ import { type AppFiles, unpackAppFiles } from "./app-files.ts";
 import { dataFolder } from "./data-folder.ts";
 import { FATAL_TITLE, fatalMessage, printFatal, type ShowFatal } from "./fatal-message.ts";
 import { logFile } from "./log-file.ts";
+import { showMacAlert, startMacMenuBar } from "./mac-menu-bar.ts";
 import { openBrowser, type Spawn } from "./open-browser.ts";
 import { type InstanceCheck, removeLock, runningInstance, writeLock } from "./single-instance.ts";
+import type { StartTray, Tray } from "./tray.ts";
 
 /** What the generated entry point knows at build time (ADR-0044). */
 export interface DesktopBuild {
@@ -42,6 +44,8 @@ export interface DesktopSystem extends InstanceCheck {
 	/** Where Linux echoes the log. */
 	terminal: Pick<Console, "debug" | "info" | "warn" | "error">;
 	showFatal: ShowFatal;
+	/** The OS's tray or menu bar icon, shown once listening; none on Linux. */
+	startTray: StartTray | undefined;
 	/** Calls `stop` with the signal's name on `SIGINT` and `SIGTERM`. */
 	onStopSignal(stop: (reason: string) => Promise<void>): void;
 	/** Calls `crash` with any uncaught error or unhandled rejection. */
@@ -113,7 +117,8 @@ function nativeSystem(): DesktopSystem {
 		sleep: (ms) => Bun.sleep(ms),
 		now: () => new Date(),
 		terminal: console,
-		showFatal: printFatal,
+		showFatal: process.platform === "darwin" ? showMacAlert : printFatal,
+		startTray: process.platform === "darwin" ? startMacMenuBar : undefined,
 		onStopSignal: (stop) => {
 			process.on("SIGTERM", stop);
 			process.on("SIGINT", stop);
@@ -135,7 +140,7 @@ export function startDesktop(build: DesktopBuild): Promise<void> {
 /**
  * The app's start, in the desktop spec's order: the data folder, the log, a running instance (which
  * gets the browser instead), the unpack, boot, then the lock file and the browser once listening.
- * Every stop path drains through `gracefulStop` and removes the lock file.
+ * Every stop path drains through `gracefulStop` and removes the lock file and the icon.
  */
 export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Promise<void> {
 	// Resolved here and passed to boot as its default, so everything names one folder.
@@ -192,16 +197,17 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 		executor: new WorkerExecutor({ cap: WORKER_CAP, workerEntry: build.workerEntry }),
 	});
 	let locked = false;
-	system.onStopSignal(
-		gracefulStop({
-			booting,
-			logger,
-			exit: (code) => {
-				if (locked) removeLock(lockPath);
-				system.exit(code);
-			},
-		}),
-	);
+	let tray: Tray | undefined;
+	const stop = gracefulStop({
+		booting,
+		logger,
+		exit: (code) => {
+			if (locked) removeLock(lockPath);
+			tray?.remove();
+			system.exit(code);
+		},
+	});
+	system.onStopSignal(stop);
 
 	let result: BootResult;
 	try {
@@ -221,4 +227,5 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 	writeLock(lockPath, { pid: system.pid, url });
 	locked = true;
 	openBrowser(url, { platform, spawn, logger });
+	tray = system.startTray?.({ open: () => openBrowser(url, { platform, spawn, logger }), stop });
 }

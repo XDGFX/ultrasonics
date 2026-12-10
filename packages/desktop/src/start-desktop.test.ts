@@ -18,6 +18,7 @@ import {
 	portInUseMessage,
 	runDesktop,
 } from "./start-desktop.ts";
+import type { TrayActions } from "./tray.ts";
 
 let folders: string[] = [];
 afterEach(() => {
@@ -75,6 +76,7 @@ function fakeSystem(
 	const printed: string[] = [];
 	const booted: Parameters<DesktopSystem["boot"]>[0][] = [];
 	let stopSignal: ((reason: string) => Promise<void>) | undefined;
+	let trayActions: TrayActions | undefined;
 	let crash: ((error: unknown) => void) | undefined;
 	let listen: () => void = () => {};
 	const listening = new Promise<void>((done) => {
@@ -107,6 +109,11 @@ function fakeSystem(
 		now: () => new Date("2026-12-10T09:30:00.000Z"),
 		terminal: { debug: line, info: line, warn: line, error: line },
 		showFatal: (title, message) => void fatals.push([title, message]),
+		startTray: (actions) => {
+			events.push("tray");
+			trayActions = actions;
+			return { remove: () => void events.push("tray removed") };
+		},
 		onStopSignal: (stop) => {
 			stopSignal = stop;
 		},
@@ -144,6 +151,7 @@ function fakeSystem(
 		listen,
 		bootCalled,
 		stop: (reason: string) => stopSignal?.(reason),
+		tray: () => trayActions,
 		crash: (error: unknown) => crash?.(error),
 	};
 }
@@ -179,8 +187,35 @@ test("with no lock file, the browser opens on 127.0.0.1 only once the server lis
 		"boot",
 		"listening",
 		`spawn ${openerFor("darwin", OUR_URL).join(" ")}`,
+		"tray",
 	]);
 	expect(fake.exits).toEqual([]);
+});
+
+test("the tray's Open opens the browser on the running server", async () => {
+	const fake = fakeSystem();
+	await run(fake);
+	fake.events.length = 0;
+
+	fake.tray()?.open();
+
+	expect(fake.events).toEqual([`spawn ${openerFor("darwin", OUR_URL).join(" ")}`]);
+});
+
+test("the tray's stop drains, removes the lock file and the icon, and exits 0, once", async () => {
+	const fake = fakeSystem();
+	await run(fake);
+
+	const reason = "the tray's quit";
+
+	await Promise.all([fake.tray()?.stop(reason), fake.stop("SIGTERM")]);
+
+	expect(fake.events.slice(-2)).toEqual(["stopped", "tray removed"]);
+	expect(existsSync(fake.lockPath)).toBe(false);
+	expect(fake.exits).toEqual([0]);
+	// The first stop is the one that ran; the signal's found it already stopping.
+	expect(log(fake)).toContain(reason);
+	expect(log(fake)).not.toContain("SIGTERM");
 });
 
 test("once listening, the lock file holds this process's pid and URL", async () => {
@@ -270,7 +305,7 @@ test("a boot refusal shows the problems list and the log's path, logs it, and ex
 	expect(fake.fatals[0]?.[1]).toEndWith(`\n\nThe log is at ${fake.logPath}.`);
 	expect(fake.exits).toEqual([1]);
 	expect(log(fake)).toContain(problems[0]?.message ?? "");
-	expect(fake.events).not.toContain(expect.stringMatching(/^spawn/));
+	expect(fake.events).not.toContain(expect.stringMatching(/^spawn|^tray/));
 });
 
 test("a boot that throws shows its message, logs its stack, and exits 1", async () => {
@@ -296,7 +331,7 @@ test("a stop drains the server, removes the lock file and exits 0", async () => 
 	const fake = fakeSystem();
 	await run(fake);
 	await fake.stop("SIGTERM");
-	expect(fake.events.at(-1)).toBe("stopped");
+	expect(fake.events.slice(-2)).toEqual(["stopped", "tray removed"]);
 	expect(existsSync(fake.lockPath)).toBe(false);
 	expect(fake.exits).toEqual([0]);
 });

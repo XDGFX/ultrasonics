@@ -10,6 +10,7 @@
 	"scripts": {
 		"check": "biome check --write && bun run type-check",
 		"compile": "bun packages/desktop/scripts/compile.ts",
+		"app-bundle": "bun packages/desktop/scripts/app-bundle.ts",
 		"check:ci": "bun run lint:check && bun run format:check && bun run type-check && bun run cycle-check && bun run native-check",
 		"cycle-check": "bun scripts/cycle-check.ts",
 		"native-check": "bun scripts/native-check.ts",
