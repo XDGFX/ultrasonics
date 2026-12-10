@@ -173,6 +173,21 @@ async function encryptedUnderKey() {
 
 const PROXIED = { AUTH_SOURCE: "proxy", TRUSTED_PROXIES: "172.30.0.2" };
 
+test("a port in use fails boot, and nothing it started touches the closed database", async () => {
+	const taken = Bun.serve({ port: 0, fetch: () => new Response() });
+	const logger = recordingLogger();
+	try {
+		await expect(
+			bootWith({ ENCRYPTION_KEY: KEY, PORT: String(taken.port) }, fixtureRegistry, logger),
+		).rejects.toThrow();
+		// The scheduler's first tick is immediate; give it time to reach the database.
+		await Bun.sleep(100);
+		expect(logger.lines.filter((line) => line.startsWith("error:"))).toEqual([]);
+	} finally {
+		await taken.stop(true);
+	}
+});
+
 describe("configuration", () => {
 	test("an empty environment boots on bootstrapped, with a key file it made", async () => {
 		const result = await bootWith({});

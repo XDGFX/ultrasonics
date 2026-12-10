@@ -151,12 +151,20 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 		});
 		// The first tick is now, which is how a slot missed while the server was down runs once.
 		scheduler.start();
-		const server = Bun.serve({
-			port: configuration.port,
-			...(listen.hostname === undefined ? {} : { hostname: listen.hostname }),
-			fetch: app.fetch,
-			idleTimeout: IDLE_TIMEOUT_SECONDS,
-		});
+		let server: Bun.Server<undefined>;
+		try {
+			server = Bun.serve({
+				port: configuration.port,
+				...(listen.hostname === undefined ? {} : { hostname: listen.hostname }),
+				fetch: app.fetch,
+				idleTimeout: IDLE_TIMEOUT_SECONDS,
+			});
+		} catch (error) {
+			// A port in use: stop what has started, before the database closes under it.
+			await scheduler.stop();
+			await runs.drain(0);
+			throw error;
+		}
 		logger.info(
 			`${LISTENING} ${server.url} (auth source ${source}${fixed.source ? ", set by AUTH_SOURCE" : ""})`,
 		);
