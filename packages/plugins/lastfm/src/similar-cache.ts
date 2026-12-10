@@ -127,7 +127,7 @@ export class SimilarCache {
 			}
 			return new SimilarCache(db, now, log);
 		} catch (error) {
-			db.close();
+			db.close(true);
 			throw error;
 		}
 	}
@@ -166,7 +166,7 @@ export class SimilarCache {
 				[cacheCapacity],
 			),
 		);
-		this.#db.close();
+		this.#db.close(true);
 	}
 
 	/**

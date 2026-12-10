@@ -423,7 +423,7 @@ describe("the index", () => {
 		]);
 	});
 
-	test("is deleted and rebuilt, with a warning, when the file is damaged", async () => {
+	test("is set aside and rebuilt, with a warning, when the file is damaged", async () => {
 		const options = seed();
 		mkdirSync(options.configDir);
 		writeFileSync(

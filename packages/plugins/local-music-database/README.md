@@ -29,6 +29,8 @@ every song that doesn't have one yet:
 - If the folder holds no music files but the index does, the run fails and the index is kept.
   This usually means the folder isn't mounted.
 - The index is kept in the config directory. Deleting it is safe: the next run rebuilds it.
+- A damaged index is kept as `library.db.damaged` beside the new one, replacing any older damaged
+  copy, and the index is rebuilt.
 
 ## Coming from v1
 

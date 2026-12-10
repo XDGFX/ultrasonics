@@ -14,17 +14,31 @@ import {
 } from "@ultrasonics/db";
 import { authStore } from "@ultrasonics/db/auth-store";
 
-/** A fresh temporary directory per test, removed afterwards. */
-export function useTempDir(): () => string {
+export interface TempDir {
+	(): string;
+	/** Closes `database` after the test, before the directory is removed. */
+	closeFirst(database: { close(): void }): void;
+}
+
+/**
+ * A fresh temporary directory per test, removed afterwards. Windows won't remove an open database
+ * file, so whatever {@link TempDir.closeFirst} was given is closed before.
+ */
+export function useTempDir(): TempDir {
 	let dir: string | undefined;
+	const open: { close(): void }[] = [];
 	afterEach(() => {
+		for (const database of open.splice(0)) database.close();
 		if (dir) rmSync(dir, { recursive: true, force: true });
 		dir = undefined;
 	});
-	return () => {
+	const tempDir = () => {
 		dir ??= mkdtempSync(join(tmpdir(), "ultrasonics-db-"));
 		return dir;
 	};
+	return Object.assign(tempDir, {
+		closeFirst: (database: { close(): void }) => void open.push(database),
+	});
 }
 
 export async function keyFrom(hex: string): Promise<EncryptionKey> {
@@ -58,16 +72,11 @@ export interface TwoAccounts {
 }
 
 /** An open database holding the install's account and a second one, closed after each test. */
-export function useTwoAccounts(tempDir: () => string): () => Promise<TwoAccounts> {
-	let open: OpenDatabase | undefined;
-	afterEach(() => {
-		open?.close();
-		open = undefined;
-	});
+export function useTwoAccounts(tempDir: TempDir): () => Promise<TwoAccounts> {
 	return async () => {
 		const path = join(tempDir(), "ultrasonics.db");
 		const db = await openDatabase({ path, encryptionKey: await keyFrom(TEST_KEY_HEX) });
-		open = db;
+		tempDir.closeFirst(db);
 		const theirs = Bun.randomUUIDv7();
 		seed(path, "INSERT INTO accounts (id, created_at) VALUES (?, ?)", theirs, Date.now());
 		return { path, db, mine: await authStore(db).installAccount(), theirs };

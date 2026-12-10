@@ -28,21 +28,21 @@ async function waitFor(stdout: ReadableStream<Uint8Array>, text: string): Promis
 	throw new Error(`the server exited without printing "${text}":\n${seen}`);
 }
 
-test.each(["SIGTERM", "SIGINT"] as const)(
-	"the server stops cleanly and exits 0 on %s",
-	async (signal) => {
-		const server = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], {
-			env: unconfigured(),
-			stdout: "pipe",
-			stderr: "inherit",
-		});
-		await waitFor(server.stdout, LISTENING);
+// Windows has no SIGTERM: kill() there terminates outright, and the tray's Exit is the graceful stop.
+const signals: NodeJS.Signals[] = process.platform === "win32" ? ["SIGINT"] : ["SIGTERM", "SIGINT"];
 
-		server.kill(signal);
+test.each(signals)("the server stops cleanly and exits 0 on %s", async (signal) => {
+	const server = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], {
+		env: unconfigured(),
+		stdout: "pipe",
+		stderr: "inherit",
+	});
+	await waitFor(server.stdout, LISTENING);
 
-		expect(await server.exited).toBe(0);
-	},
-);
+	server.kill(signal);
+
+	expect(await server.exited).toBe(0);
+});
 
 test("a refusal prints the problems list and nothing before it", async () => {
 	const server = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], {

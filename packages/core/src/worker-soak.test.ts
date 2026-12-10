@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { platform } from "node:os";
+import { fileURLToPath } from "node:url";
 import type { HostPort, RunPayload } from "@ultrasonics/plugin-sdk";
 import { IN_FETCH } from "../test/worker-plugins/fetch-forever.ts";
 import { songs } from "../test/worker-plugins/probe.ts";
@@ -50,7 +51,10 @@ let servers: { hang: string; stream: string; stats: string; stop(): void };
 
 beforeAll(async () => {
 	const child = Bun.spawn(
-		[process.execPath, new URL("../test/never-answering-servers.ts", import.meta.url).pathname],
+		[
+			process.execPath,
+			fileURLToPath(new URL("../test/never-answering-servers.ts", import.meta.url)),
+		],
 		{ stdout: "pipe", stderr: "inherit" },
 	);
 	const reader = child.stdout.getReader();

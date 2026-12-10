@@ -318,14 +318,18 @@ describe("a file that can't be read", () => {
 		);
 	});
 
-	test.skipIf(process.getuid?.() === 0)("a file it may not open", async () => {
-		scratch = new Scratch();
-		const file = scratch.fixture("one-playlist.xml");
-		chmodSync(file, 0o000);
-		await expect(readInputs({ file })).rejects.toThrow(
-			`Couldn't open the library file ${file} (EACCES).`,
-		);
-	});
+	// Skipped as root, which reads anything, and on Windows, where chmod can't stop a file being read.
+	test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
+		"a file it may not open",
+		async () => {
+			scratch = new Scratch();
+			const file = scratch.fixture("one-playlist.xml");
+			chmodSync(file, 0o000);
+			await expect(readInputs({ file })).rejects.toThrow(
+				`Couldn't open the library file ${file} (EACCES).`,
+			);
+		},
+	);
 
 	test("a library cut off mid-track", async () => {
 		scratch = new Scratch();

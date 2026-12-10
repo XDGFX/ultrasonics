@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Its CRLF line endings are what the test reads.
+packages/plugins/local-playlists/test/fixtures/playlists/windows.m3u -text

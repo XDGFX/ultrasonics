@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { z } from "zod";
 import { readManifest as readManifestAt } from "./workspace-cycles.ts";
 
@@ -131,7 +131,8 @@ async function resolve(root: string, from: string, name: string): Promise<string
 async function inspect(dir: string, manifest: Manifest): Promise<Evidence[]> {
 	const evidence: Evidence[] = manifest.gypfile ? [{ kind: "gypfile" }] : [];
 	for (const file of await packageFiles(dir)) {
-		const path = relative(dir, file);
+		// With `/` on every OS, so a report reads the same and the patterns match on Windows.
+		const path = relative(dir, file).split(sep).join("/");
 		if (nativeFile.test(path)) evidence.push({ kind: "file", file: path });
 		if (sourceFile.test(path) && !declarationFile.test(path)) {
 			const text = await Bun.file(file).text();

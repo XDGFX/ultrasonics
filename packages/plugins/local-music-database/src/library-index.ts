@@ -1,11 +1,14 @@
 import { Database, SQLiteError } from "bun:sqlite";
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { coreTitle } from "@ultrasonics/matcher";
 import { type Log, Song, type SongInput, toFileUri } from "@ultrasonics/plugin-sdk";
 
 /** The index's file in the plugin's `configDir` (spec #179, "The index"). */
 export const INDEX_FILE = "library.db";
+
+/** Appended to a damaged index's name when it is set aside to be rebuilt. */
+export const DAMAGED_SUFFIX = ".damaged";
 
 /** Bumped whenever the tables change: the index is a cache, rebuilt rather than migrated. */
 const SCHEMA_VERSION = "2";
@@ -104,8 +107,15 @@ export class LibraryIndex {
 			return LibraryIndex.prepare(path, musicDir, log);
 		} catch (error) {
 			if (!isDamaged(error)) throw error;
-			log.warn(`The music index ${path} was damaged, so it was deleted and is being rebuilt.`);
-			for (const suffix of ["", "-wal", "-shm"]) rmSync(`${path}${suffix}`, { force: true });
+			const kept = `${path}${DAMAGED_SUFFIX}`;
+			log.warn(
+				`The music index ${path} was damaged, so it was kept as ${kept} and is being rebuilt.`,
+			);
+			for (const suffix of ["", "-wal", "-shm"]) {
+				// An older damaged copy's journal must not end up paired with this one's file.
+				if (existsSync(`${path}${suffix}`)) renameSync(`${path}${suffix}`, `${kept}${suffix}`);
+				else rmSync(`${kept}${suffix}`, { force: true });
+			}
 			return LibraryIndex.prepare(path, musicDir, log);
 		}
 	}
@@ -142,7 +152,7 @@ export class LibraryIndex {
 			}).immediate();
 			return new LibraryIndex(db);
 		} catch (error) {
-			db.close();
+			db.close(true);
 			throw error;
 		}
 	}
@@ -236,7 +246,7 @@ export class LibraryIndex {
 	}
 
 	close(): void {
-		this.db.close();
+		this.db.close(true);
 	}
 }
 
