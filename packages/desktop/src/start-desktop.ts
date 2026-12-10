@@ -16,10 +16,12 @@ import { type AppFiles, unpackAppFiles } from "./app-files.ts";
 import { dataFolder } from "./data-folder.ts";
 import { FATAL_TITLE, fatalMessage, printFatal, type ShowFatal } from "./fatal-message.ts";
 import { logFile } from "./log-file.ts";
-import { showMacAlert, startMacMenuBar } from "./mac-menu-bar.ts";
+import { macMenuBar, showMacAlert } from "./mac-menu-bar.ts";
 import { openBrowser, type Spawn } from "./open-browser.ts";
 import { type InstanceCheck, removeLock, runningInstance, writeLock } from "./single-instance.ts";
-import type { StartTray, Tray } from "./tray.ts";
+import type { Tray } from "./tray.ts";
+import { windowsMessageBox } from "./windows-message-box.ts";
+import { windowsTray } from "./windows-tray.ts";
 
 /** What the generated entry point knows at build time (ADR-0044). */
 export interface DesktopBuild {
@@ -27,6 +29,8 @@ export interface DesktopBuild {
 	registry: PluginRegistry;
 	/** The module URL of the bundled plugin worker. */
 	workerEntry: string;
+	/** The module URL of the bundled Windows notification-area icon worker. */
+	trayWorkerEntry: string;
 	app: AppFiles;
 	/** The release this build was stamped with; an unstamped build reports the dev version. */
 	version: string | undefined;
@@ -44,8 +48,8 @@ export interface DesktopSystem extends InstanceCheck {
 	/** Where Linux echoes the log. */
 	terminal: Pick<Console, "debug" | "info" | "warn" | "error">;
 	showFatal: ShowFatal;
-	/** The OS's tray or menu bar icon, shown once listening; none on Linux. */
-	startTray: StartTray | undefined;
+	/** The OS's icon for the running app, or none (Linux). */
+	tray(options: { trayWorkerEntry: string; logger: Logger }): Tray | undefined;
 	/** Calls `stop` with the signal's name on `SIGINT` and `SIGTERM`. */
 	onStopSignal(stop: (reason: string) => Promise<void>): void;
 	/** Calls `crash` with any uncaught error or unhandled rejection. */
@@ -117,8 +121,18 @@ function nativeSystem(): DesktopSystem {
 		sleep: (ms) => Bun.sleep(ms),
 		now: () => new Date(),
 		terminal: console,
-		showFatal: process.platform === "darwin" ? showMacAlert : printFatal,
-		startTray: process.platform === "darwin" ? startMacMenuBar : undefined,
+		showFatal:
+			process.platform === "win32"
+				? windowsMessageBox
+				: process.platform === "darwin"
+					? showMacAlert
+					: printFatal,
+		tray: ({ trayWorkerEntry, logger }) =>
+			process.platform === "win32"
+				? windowsTray({ workerEntry: trayWorkerEntry, logger })
+				: process.platform === "darwin"
+					? macMenuBar()
+					: undefined,
 		onStopSignal: (stop) => {
 			process.on("SIGTERM", stop);
 			process.on("SIGINT", stop);
@@ -139,8 +153,8 @@ export function startDesktop(build: DesktopBuild): Promise<void> {
 
 /**
  * The app's start, in the desktop spec's order: the data folder, the log, a running instance (which
- * gets the browser instead), the unpack, boot, then the lock file and the browser once listening.
- * Every stop path drains through `gracefulStop` and removes the lock file and the icon.
+ * gets the browser instead), the unpack, boot, then the lock file, the browser and the tray once
+ * listening. Every stop path drains through `gracefulStop`, then removes the lock file and the tray.
  */
 export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Promise<void> {
 	// Resolved here and passed to boot as its default, so everything names one folder.
@@ -203,8 +217,8 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 		logger,
 		exit: (code) => {
 			if (locked) removeLock(lockPath);
-			tray?.remove();
-			system.exit(code);
+			if (tray === undefined) return system.exit(code);
+			void tray.stop().then(() => system.exit(code));
 		},
 	});
 	system.onStopSignal(stop);
@@ -227,5 +241,6 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 	writeLock(lockPath, { pid: system.pid, url });
 	locked = true;
 	openBrowser(url, { platform, spawn, logger });
-	tray = system.startTray?.({ open: () => openBrowser(url, { platform, spawn, logger }), stop });
+	tray = system.tray({ trayWorkerEntry: build.trayWorkerEntry, logger });
+	tray?.start({ onOpen: () => openBrowser(url, { platform, spawn, logger }), onExit: stop });
 }

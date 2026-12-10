@@ -3,6 +3,8 @@
 // binary. The binary is copied to an empty folder first, so nothing beside the checkout can help it,
 // and started with no `DATA_DIR` and its home in the scratch folder, so it finds its own data folder.
 // On macOS `<binary>` is `ultrasonics.app`: the checks run its binary, then launch the app itself.
+
+import { dlopen, ptr } from "bun:ffi";
 import {
 	chmodSync,
 	copyFileSync,
@@ -21,6 +23,12 @@ import type { z } from "zod";
 import { BUNDLE_ID, EXECUTABLE } from "../packages/desktop/scripts/info-plist.ts";
 import { QUIT_EVENT_REASON } from "../packages/desktop/src/mac-menu-bar.ts";
 import { alreadyRunningLine } from "../packages/desktop/src/start-desktop.ts";
+import {
+	MENU_EXIT,
+	TRAY_ICON_ADDED,
+	TRAY_WINDOW_CLASS,
+	WM,
+} from "../packages/desktop/src/windows-tray-action.ts";
 import { Applet, InstanceInfo, RunNowResult, RunSummary } from "../packages/server/src/api.ts";
 import { LISTENING } from "../packages/server/src/boot.ts";
 import { DEFAULT_PORT } from "../packages/server/src/default-port.ts";
@@ -167,13 +175,40 @@ function client(origin: string) {
 }
 type Client = ReturnType<typeof client>;
 
-/** Sends `SIGTERM` and checks the binary drains and exits 0. */
+/** How the binary is stopped: Windows has no `SIGTERM`, so there it's the tray's Exit. */
+const STOP = process.platform === "win32" ? "Exit ultrasonics" : "SIGTERM";
+
+/** Posts the tray's Exit to its window, found by class name, as a click on the menu would. */
+function exitFromTray() {
+	const user32 = dlopen("user32.dll", {
+		FindWindowW: { args: ["ptr", "ptr"], returns: "ptr" },
+		PostMessageW: { args: ["ptr", "u32", "u64", "i64"], returns: "i32" },
+	}).symbols;
+	const window = user32.FindWindowW(ptr(Buffer.from(`${TRAY_WINDOW_CLASS}\0`, "utf16le")), null);
+	expectThat(window !== null, `no window of class ${TRAY_WINDOW_CLASS}`);
+	expectThat(user32.PostMessageW(window, WM.COMMAND, MENU_EXIT, 0) !== 0, "PostMessageW failed");
+}
+
+/** Stops the binary as `STOP` says and checks it drains and exits 0. */
 async function stop(server: Started) {
-	server.child.kill("SIGTERM");
+	if (process.platform === "win32") exitFromTray();
+	else server.child.kill("SIGTERM");
 	const exited = await Promise.race([server.child.exited, Bun.sleep(15_000).then(() => "hung")]);
 	if (exited === "hung") server.child.kill("SIGKILL");
-	expectThat(exited === 0, `SIGTERM ended the binary with ${exited}:\n${server.output()}`);
+	expectThat(exited === 0, `${STOP} ended the binary with ${exited}:\n${server.output()}`);
 }
+
+/** The PE header's subsystem: 2 is a GUI program, which Windows starts with no console. */
+function peSubsystem(file: string): number {
+	const bytes = readFileSync(file);
+	const pe = bytes.readUInt32LE(0x3c);
+	expectThat(bytes.readUInt32LE(pe) === 0x4550, `${file} has no PE header`);
+	// The optional header follows the 4-byte signature and the 20-byte file header.
+	return bytes.readUInt16LE(pe + 24 + 68);
+}
+
+/** The run the first start finished, which the restart after its stop must not mark `interrupted`. */
+let finishedRun: string | undefined;
 
 async function serves(server: Started) {
 	const instance = await read(await server.get("/api/instance"), InstanceInfo);
@@ -225,8 +260,25 @@ function runEnds(server: Client, runId: string) {
 }
 
 async function runsAnApplet(server: Started) {
-	const status = await runEnds(server, await startsARun(server));
+	const runId = await startsARun(server);
+	const status = await runEnds(server, runId);
 	expectThat(status === "succeeded", `the run ended ${status}:\n${server.output()}`);
+	finishedRun = runId;
+}
+
+/** ADR-0045 §8: the stop drained, so the restart found no run to mark `interrupted`. */
+async function nothingInterrupted(server: Started) {
+	expectThat(finishedRun, "no run finished before the restart");
+	const run = await read(await server.get(`/api/runs/${finishedRun}`), RunSummary);
+	expectThat(run.status === "succeeded", `after the restart the run is ${run.status}`);
+}
+
+/** On Windows, the tray's icon is up: the worker logs it once `Shell_NotifyIconW` adds it. */
+async function trayIconIsUp() {
+	if (process.platform !== "win32") return;
+	await eventually("the tray icon", 10, async () =>
+		readFileSync(logFile, "utf8").includes(TRAY_ICON_ADDED) ? true : undefined,
+	);
 }
 
 /** The runner's address on its network, which only a server open to the network answers on. */
@@ -260,10 +312,11 @@ async function keepsToThisComputer(server: Started) {
 
 const checks: [string, (copy: string) => Promise<void>][] = [
 	[
-		"first start: serves the API and the UI on 127.0.0.1:5200 only, runs an applet in a plugin worker, stops on SIGTERM",
+		`first start: serves the API and the UI on 127.0.0.1:5200 only, runs an applet in a plugin worker, stops on ${STOP}`,
 		async (copy) => {
 			const server = await start(copy);
 			try {
+				await trayIconIsUp();
 				await serves(server);
 				await keepsToThisComputer(server);
 				await runsAnApplet(server);
@@ -275,13 +328,14 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 		},
 	],
 	[
-		"the data folder holds the log and the lock; a second start opens the browser on the first and exits 0",
+		"restart: no run interrupted, the data folder holds the log and the lock; a second start opens the browser on the first and exits 0",
 		async (copy) => {
 			// The first check opened the same address, on the same default port.
 			rmSync(opened, { force: true });
 			const server = await start(copy);
 			const url = `${server.origin}/`;
 			try {
+				await nothingInterrupted(server);
 				expectThat(existsSync(logFile), `no log file at ${logFile}`);
 				const lock = JSON.parse(readFileSync(lockFile, "utf8"));
 				expectThat(
@@ -459,6 +513,10 @@ try {
 		Bun.spawnSync(["ditto", binary, app]);
 		copy = join(app, "Contents", "MacOS", EXECUTABLE);
 	} else copyFileSync(binary, copy);
+	if (process.platform === "win32") {
+		const subsystem = peSubsystem(copy);
+		expectThat(subsystem === 2, `the exe's PE subsystem is ${subsystem}, not 2 (GUI)`);
+	}
 	mkdirSync(openers);
 	for (const name of ["open", "xdg-open"]) {
 		writeFileSync(join(openers, name), `#!/bin/sh\nprintf '%s\\n' "$1" >> '${opened}'\n`);

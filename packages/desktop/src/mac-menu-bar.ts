@@ -20,7 +20,7 @@ import {
 	sendVoid,
 	withAutoreleasePool,
 } from "./objc.ts";
-import type { Tray, TrayActions } from "./tray.ts";
+import type { Tray, TrayHandlers } from "./tray.ts";
 
 export const OPEN_TITLE = "Open ultrasonics";
 export const QUIT_TITLE = "Quit ultrasonics";
@@ -62,12 +62,12 @@ export interface MenuBarDelegate {
  * run loop on the main thread, where Bun's event loop can't run, so the stop it waits for never
  * finishes. A quit Apple event is held instead, and answered as the app exits.
  */
-export function menuBarDelegate(actions: TrayActions, appKit: AppKitQuit): MenuBarDelegate {
+export function menuBarDelegate(handlers: TrayHandlers, appKit: AppKitQuit): MenuBarDelegate {
 	let reason = QUIT_REASON;
 	return {
-		openItem: () => actions.open(),
+		openItem: () => handlers.onOpen(),
 		reopen: () => {
-			actions.open();
+			handlers.onOpen();
 			// Nothing for AppKit to do: there's no window to show.
 			return false;
 		},
@@ -81,7 +81,7 @@ export function menuBarDelegate(actions: TrayActions, appKit: AppKitQuit): MenuB
 			}
 		},
 		shouldTerminate: () => {
-			void actions.stop(reason);
+			handlers.onExit(reason);
 			return TERMINATE_CANCEL;
 		},
 	};
@@ -230,22 +230,35 @@ function templateImage(): Id {
 }
 
 /** A menu bar icon that is showing, with what the FFI tests look at. */
-export interface MacMenuBar extends Tray {
+export interface MacMenuBar {
 	statusItem: Id;
 	menu: Id;
 	application: Id;
 	delegate: Id;
+	/** Takes the icon down and answers any held quit event, as the app exits. */
+	remove(): void;
+}
+
+/** The macOS menu bar icon, as the `Tray` the app starts once listening. */
+export function macMenuBar(): Tray {
+	let shown: MacMenuBar | undefined;
+	return {
+		start: (handlers) => {
+			shown = startMacMenuBar(handlers);
+		},
+		stop: async () => shown?.remove(),
+	};
 }
 
 /**
  * The menu bar icon with **Open ultrasonics**, a separator and **Quit ultrasonics**, and AppKit's
  * events pumped every `PUMP_MS` from Bun's event loop, since `[NSApp run]` would never return.
  */
-export function startMacMenuBar(actions: TrayActions): MacMenuBar {
+export function startMacMenuBar(handlers: TrayHandlers): MacMenuBar {
 	const shell = application();
 	const { app, delegate, eventManager } = shell;
 	const held: Id[] = [];
-	shell.current = menuBarDelegate(actions, {
+	shell.current = menuBarDelegate(handlers, {
 		holdQuitEvent: () => held.push(getObject(eventManager, "suspendCurrentAppleEvent")),
 		terminate: () => sendObject(app, "terminate:", null),
 	});

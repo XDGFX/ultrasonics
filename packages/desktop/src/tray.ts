@@ -1,16 +1,14 @@
-/** What a tray or menu bar icon asks of the running app. */
-export interface TrayActions {
+/** What the icon's menu, and the OS's own quit and sign-out paths, ask the app to do. */
+export interface TrayHandlers {
 	/** Opens the browser on the running server. */
-	open(): void;
-	/** The app's one graceful stop (`gracefulStop`): drains runs and exits, once however often called. */
-	stop(reason: string): Promise<void>;
+	onOpen(): void;
+	/** Stops the app through `gracefulStop`, which drains runs; `reason` is logged. */
+	onExit(reason: string): void;
 }
 
-/** A tray or menu bar icon that is showing. */
+/** The app's icon in the Windows notification area or the macOS menu bar (ADR-0045 §7). */
 export interface Tray {
-	/** Takes the icon down, as the app exits. */
-	remove(): void;
+	start(handlers: TrayHandlers): void;
+	/** Removes the icon. Never rejects, so the app always gets to exit. */
+	stop(): Promise<void>;
 }
-
-/** Shows the OS's icon for the app once the server listens (ADR-0045 §7). */
-export type StartTray = (actions: TrayActions) => Tray;

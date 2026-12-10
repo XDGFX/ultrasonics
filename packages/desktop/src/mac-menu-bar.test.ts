@@ -25,16 +25,16 @@ import {
 	sendObject,
 } from "./objc.ts";
 
-/** Actions that record what the menu bar asked for. */
+/** Handlers that record what the menu bar asked for. */
 function recordingActions() {
 	const calls: string[] = [];
 	return {
 		calls,
 		actions: {
-			open: () => {
+			onOpen: () => {
 				calls.push("open");
 			},
-			stop: async (reason: string) => {
+			onExit: (reason: string) => {
 				calls.push(`stop: ${reason}`);
 			},
 		},

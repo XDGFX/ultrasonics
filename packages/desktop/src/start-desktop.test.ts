@@ -18,7 +18,7 @@ import {
 	portInUseMessage,
 	runDesktop,
 } from "./start-desktop.ts";
-import type { TrayActions } from "./tray.ts";
+import type { TrayHandlers } from "./tray.ts";
 
 let folders: string[] = [];
 afterEach(() => {
@@ -38,11 +38,13 @@ function build(): DesktopBuild {
 	return {
 		registry: {},
 		workerEntry: "file:///plugin-worker.js",
+		trayWorkerEntry: TRAY_WORKER,
 		app: { hash: "abc", files: [["web/index.html", embedded]] },
 		version: "1.2.3",
 	};
 }
 
+const TRAY_WORKER = "file:///tray-worker.js";
 const PORT = 5200;
 const OUR_URL = `http://127.0.0.1:${PORT}/`;
 const OUR_PID = 1000;
@@ -67,6 +69,8 @@ function fakeSystem(
 		answering?: () => boolean;
 		/** Runs while the port-in-use path waits. */
 		whileWaiting?: () => void;
+		/** Gives the system a tray, whose stop finishes when `removeTray()` is called. */
+		tray?: boolean;
 	} = {},
 ) {
 	const outcome = options.outcome ?? { listens: true };
@@ -76,9 +80,13 @@ function fakeSystem(
 	const printed: string[] = [];
 	const booted: Parameters<DesktopSystem["boot"]>[0][] = [];
 	let stopSignal: ((reason: string) => Promise<void>) | undefined;
-	let trayActions: TrayActions | undefined;
 	let crash: ((error: unknown) => void) | undefined;
 	let listen: () => void = () => {};
+	let trayHandlers: TrayHandlers | undefined;
+	let removeTray: () => void = () => {};
+	const trayRemoved = new Promise<void>((done) => {
+		removeTray = done;
+	});
 	const listening = new Promise<void>((done) => {
 		listen = done;
 	});
@@ -109,11 +117,19 @@ function fakeSystem(
 		now: () => new Date("2026-12-10T09:30:00.000Z"),
 		terminal: { debug: line, info: line, warn: line, error: line },
 		showFatal: (title, message) => void fatals.push([title, message]),
-		startTray: (actions) => {
-			events.push("tray");
-			trayActions = actions;
-			return { remove: () => void events.push("tray removed") };
-		},
+		tray: ({ trayWorkerEntry }) =>
+			options.tray
+				? {
+						start: (handlers) => {
+							events.push(`tray start ${trayWorkerEntry}`);
+							trayHandlers = handlers;
+						},
+						stop: () => {
+							events.push("tray stop");
+							return trayRemoved;
+						},
+					}
+				: undefined,
 		onStopSignal: (stop) => {
 			stopSignal = stop;
 		},
@@ -151,8 +167,9 @@ function fakeSystem(
 		listen,
 		bootCalled,
 		stop: (reason: string) => stopSignal?.(reason),
-		tray: () => trayActions,
 		crash: (error: unknown) => crash?.(error),
+		trayHandlers: () => trayHandlers,
+		removeTray,
 	};
 }
 
@@ -187,35 +204,8 @@ test("with no lock file, the browser opens on 127.0.0.1 only once the server lis
 		"boot",
 		"listening",
 		`spawn ${openerFor("darwin", OUR_URL).join(" ")}`,
-		"tray",
 	]);
 	expect(fake.exits).toEqual([]);
-});
-
-test("the tray's Open opens the browser on the running server", async () => {
-	const fake = fakeSystem();
-	await run(fake);
-	fake.events.length = 0;
-
-	fake.tray()?.open();
-
-	expect(fake.events).toEqual([`spawn ${openerFor("darwin", OUR_URL).join(" ")}`]);
-});
-
-test("the tray's stop drains, removes the lock file and the icon, and exits 0, once", async () => {
-	const fake = fakeSystem();
-	await run(fake);
-
-	const reason = "the tray's quit";
-
-	await Promise.all([fake.tray()?.stop(reason), fake.stop("SIGTERM")]);
-
-	expect(fake.events.slice(-2)).toEqual(["stopped", "tray removed"]);
-	expect(existsSync(fake.lockPath)).toBe(false);
-	expect(fake.exits).toEqual([0]);
-	// The first stop is the one that ran; the signal's found it already stopping.
-	expect(log(fake)).toContain(reason);
-	expect(log(fake)).not.toContain("SIGTERM");
 });
 
 test("once listening, the lock file holds this process's pid and URL", async () => {
@@ -305,7 +295,7 @@ test("a boot refusal shows the problems list and the log's path, logs it, and ex
 	expect(fake.fatals[0]?.[1]).toEndWith(`\n\nThe log is at ${fake.logPath}.`);
 	expect(fake.exits).toEqual([1]);
 	expect(log(fake)).toContain(problems[0]?.message ?? "");
-	expect(fake.events).not.toContain(expect.stringMatching(/^spawn|^tray/));
+	expect(fake.events).not.toContain(expect.stringMatching(/^spawn/));
 });
 
 test("a boot that throws shows its message, logs its stack, and exits 1", async () => {
@@ -331,9 +321,44 @@ test("a stop drains the server, removes the lock file and exits 0", async () => 
 	const fake = fakeSystem();
 	await run(fake);
 	await fake.stop("SIGTERM");
-	expect(fake.events.slice(-2)).toEqual(["stopped", "tray removed"]);
+	expect(fake.events.at(-1)).toBe("stopped");
 	expect(existsSync(fake.lockPath)).toBe(false);
 	expect(fake.exits).toEqual([0]);
+});
+
+test("the tray starts once listening, after the browser opens, with the build's tray worker", async () => {
+	const fake = fakeSystem({ tray: true });
+	await run(fake);
+	expect(fake.events).toEqual([
+		"boot",
+		"listening",
+		`spawn ${openerFor("darwin", OUR_URL).join(" ")}`,
+		`tray start ${TRAY_WORKER}`,
+	]);
+});
+
+test("the tray's Open opens the browser on the running server", async () => {
+	const fake = fakeSystem({ tray: true });
+	await run(fake);
+	fake.trayHandlers()?.onOpen();
+	expect(fake.events.at(-1)).toBe(`spawn ${openerFor("darwin", OUR_URL).join(" ")}`);
+});
+
+test("the tray's Exit, chosen twice, drains once, then removes the lock file and the tray before exiting 0", async () => {
+	const fake = fakeSystem({ tray: true });
+	await run(fake);
+	const handlers = fake.trayHandlers();
+	handlers?.onExit("Exit ultrasonics");
+	handlers?.onExit("Exit ultrasonics");
+	await Bun.sleep(0);
+	expect(fake.events.slice(-2)).toEqual(["stopped", "tray stop"]);
+	expect(existsSync(fake.lockPath)).toBe(false);
+	expect(fake.exits).toEqual([]);
+
+	fake.removeTray();
+	await Bun.sleep(0);
+	expect(fake.exits).toEqual([0]);
+	expect(log(fake)).toContain("Received Exit ultrasonics; stopping");
 });
 
 test("an uncaught error is logged and exits 1", async () => {
