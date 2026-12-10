@@ -50,6 +50,11 @@ const atDeadline: DeadlineTimer = (deadlineMs, signal) =>
 export interface WorkerExecutorOptions {
 	/** The most workers running at once. A call beyond it waits for a slot, in arrival order. */
 	cap?: number;
+	/**
+	 * The module URL each worker starts from: `plugin-worker.ts` beside this file when absent. A
+	 * compiled build passes its bundled copy, the only one inside the binary (ADR-0044).
+	 */
+	workerEntry?: string;
 	/** When a call's deadline arrives; replaceable, to stop a call at a moment the caller picks. */
 	deadline?: DeadlineTimer;
 }
@@ -69,13 +74,19 @@ const TIMED_OUT: ExecutionResult = {
 export class WorkerExecutor implements PluginExecutor {
 	readonly #cap: number;
 	readonly #deadline: DeadlineTimer;
+	readonly #workerEntry: string;
 	#running = 0;
 	/** Calls waiting for a slot, oldest first. */
 	readonly #waiting: (() => void)[] = [];
 
-	constructor({ cap = WORKER_CAP, deadline = atDeadline }: WorkerExecutorOptions = {}) {
+	constructor({
+		cap = WORKER_CAP,
+		deadline = atDeadline,
+		workerEntry = pluginWorker,
+	}: WorkerExecutorOptions = {}) {
 		this.#cap = cap;
 		this.#deadline = deadline;
+		this.#workerEntry = workerEntry;
 	}
 
 	run(entry: RegistryEntry, payload: RunPayload, host: HostPort): Promise<ExecutionResult> {
@@ -122,7 +133,7 @@ export class WorkerExecutor implements PluginExecutor {
 				holdsSlot = true;
 				if (Date.now() >= payload.deadlineMs) return settle(TIMED_OUT);
 				try {
-					worker = new Worker(pluginWorker, { ref: false });
+					worker = new Worker(this.#workerEntry, { ref: false });
 				} catch (error) {
 					return fail(`Could not start the plugin's worker: ${describeError(error)}`);
 				}

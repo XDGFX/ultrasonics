@@ -32,6 +32,16 @@
         "drizzle-kit": "0.31.11",
       },
     },
+    "packages/desktop": {
+      "name": "@ultrasonics/desktop",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ultrasonics/core": "workspace:*",
+        "@ultrasonics/plugin-sdk": "workspace:*",
+        "@ultrasonics/registry": "workspace:*",
+        "@ultrasonics/server": "workspace:*",
+      },
+    },
     "packages/docs-site": {
       "name": "@ultrasonics/docs-site",
       "version": "0.0.0",
@@ -607,6 +617,8 @@
     "@ultrasonics/core": ["@ultrasonics/core@workspace:packages/core"],
 
     "@ultrasonics/db": ["@ultrasonics/db@workspace:packages/db"],
+
+    "@ultrasonics/desktop": ["@ultrasonics/desktop@workspace:packages/desktop"],
 
     "@ultrasonics/docs-site": ["@ultrasonics/docs-site@workspace:packages/docs-site"],
 

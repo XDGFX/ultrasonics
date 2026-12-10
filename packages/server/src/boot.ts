@@ -26,6 +26,8 @@ export interface BootOptions {
 	/** Where data lives when `DATA_DIR` is unset: `/config` in the image, `./data` outside it. */
 	defaultDataDir?: string;
 	webRoot?: string;
+	/** The database's migrations: `@ultrasonics/db`'s own when absent (ADR-0044). */
+	migrationsFolder?: string;
 	/** Where `oauth2-pkce` services authorise; the real services' when absent. */
 	oauth?: PkceFlowOptions;
 	/**
@@ -77,6 +79,7 @@ export async function boot(options: BootOptions): Promise<BootResult> {
 		db = await openDatabase({
 			path: configuration.databasePath,
 			encryptionKey: configuration.encryptionKey,
+			migrationsFolder: options.migrationsFolder,
 		});
 	} catch (error) {
 		if (!(error instanceof V1DatabaseError)) throw error;

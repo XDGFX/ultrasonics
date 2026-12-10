@@ -75,6 +75,7 @@ The decisions are ADR-0014; this is how they run. The one-liners every session n
 | `bun run check:ci` | `lint:check` · `format:check` · `type-check` · `cycle-check` · `native-check` | CI; read-only, fails rather than repairs |
 | `bun run native-check` | Fails if any plugin's installed runtime dependencies ship a native add-on or Wasm (ADR-0031, mitigation 4) | Both |
 | `bun run test` | `bun test` for the package you touched | Both |
+| `bun run compile -- --target <bun target> [--version <v>]` | Builds the UI, then the server as one file in `dist/desktop/` (ADR-0044); `scripts/desktop-smoke.ts <binary> <version>` checks it | Both; `desktop.yml` compiles `bun-linux-x64` |
 
 CI triggers on PRs **and** direct pushes to `revival`, since sequential work commits straight to the
 branch (`AGENTS.md` § Branching), and to `master`, which is the trunk once `revival` is merged.

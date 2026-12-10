@@ -17,7 +17,10 @@ const MIGRATIONS_FOLDER = fileURLToPath(new URL("../migrations", import.meta.url
 export interface OpenOptions {
 	path: string;
 	encryptionKey: EncryptionKey;
-	/** Tests only: a folder of drizzle-kit migrations to apply instead of the package's own. */
+	/**
+	 * The folder of drizzle-kit migrations to apply: the package's own when absent. A compiled build
+	 * passes the copy it unpacked, since the binary has no package folder (ADR-0044).
+	 */
 	migrationsFolder?: string;
 }
 

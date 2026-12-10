@@ -1,8 +1,17 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { InProcessExecutor } from "@ultrasonics/core";
 import {
 	type AccountStore,
@@ -282,6 +291,39 @@ describe("configuration", () => {
 });
 
 describe("boot", () => {
+	test("migrates from the migrations folder it is given", async () => {
+		const settings = env({ ENCRYPTION_KEY: KEY, AUTH_SOURCE: "bootstrapped" });
+		const migrationsFolder = join(dataDir, "migrations");
+		cpSync(fileURLToPath(new URL("../../db/migrations", import.meta.url)), migrationsFolder, {
+			recursive: true,
+		});
+		const journalPath = join(migrationsFolder, "meta", "_journal.json");
+		const journal = JSON.parse(readFileSync(journalPath, "utf8"));
+		const last = journal.entries.at(-1);
+		journal.entries.push({ ...last, idx: last.idx + 1, when: last.when + 1, tag: "9999_given" });
+		writeFileSync(journalPath, JSON.stringify(journal));
+		writeFileSync(join(migrationsFolder, "9999_given.sql"), "CREATE TABLE `given` (`id` text);");
+
+		booted = await boot({
+			env: settings,
+			registry: fixtureRegistry,
+			logger: recordingLogger(),
+			migrationsFolder,
+		});
+
+		if (!booted.ok) throw new Error(JSON.stringify(booted.problems));
+		const sqlite = new Database(join(dataDir, DATABASE_FILE), { readonly: true });
+		try {
+			expect(
+				sqlite
+					.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'given'")
+					.all(),
+			).toEqual([{ name: "given" }]);
+		} finally {
+			sqlite.close();
+		}
+	});
+
 	test("a run left running by the last process is interrupted, and the count logged", async () => {
 		env({});
 		const runId = await withStore(async (store) => {

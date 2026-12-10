@@ -85,6 +85,18 @@ describe("WorkerExecutor: what crosses back", () => {
 	});
 });
 
+describe("WorkerExecutor: the worker entry", () => {
+	test("a call runs through the entry it is given", async () => {
+		const workerEntry = new URL("../test/announcing-worker.ts", import.meta.url).href;
+		const { port, lines } = host();
+
+		const result = await new WorkerExecutor({ workerEntry }).run(probe, input("songs", 2), port);
+
+		expect(lines).toEqual([{ level: "info", message: workerEntry }]);
+		expect(result).toEqual(await new InProcessExecutor().run(probe, input("songs", 2), port));
+	});
+});
+
 describe("WorkerExecutor: a plugin that breaks fails only its own call", () => {
 	const executor = new WorkerExecutor();
 	const missingHandler: RunPayload = {

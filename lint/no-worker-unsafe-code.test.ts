@@ -138,6 +138,8 @@ describe("the no-worker-unsafe-code rule (ADR-0010 constraint 9, ADR-0031 mitiga
 
 	test.each(banned)("leaves $what alone outside packages/plugins", ({ source }) => {
 		expect(lint("packages/plugin-sdk", source).exitCode).toBe(0);
+		// The desktop app reaches the OS through bun:ffi; it isn't a plugin and runs in no Worker.
+		expect(lint("packages/desktop", source).exitCode).toBe(0);
 	});
 
 	test.each([

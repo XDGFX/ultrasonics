@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./plugin-worker": "./src/plugin-worker.ts",
 		"./run-events": "./src/run-events.ts"
 	},
 	"dependencies": {
