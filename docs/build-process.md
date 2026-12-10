@@ -75,7 +75,8 @@ The decisions are ADR-0014; this is how they run. The one-liners every session n
 | `bun run check:ci` | `lint:check` · `format:check` · `type-check` · `cycle-check` · `native-check` | CI; read-only, fails rather than repairs |
 | `bun run native-check` | Fails if any plugin's installed runtime dependencies ship a native add-on or Wasm (ADR-0031, mitigation 4) | Both |
 | `bun run test` | `bun test` for the package you touched | Both |
-| `bun run compile -- --target <bun target> [--version <v>]` | Builds the UI, then the server as one file in `dist/desktop/` (ADR-0044); `scripts/desktop-smoke.ts <binary> <version>` checks it | Both; `desktop.yml` compiles `bun-linux-x64` |
+| `bun run compile -- --target <bun target> [--version <v>]` | Builds the UI, then the server as one file in `dist/desktop/` (ADR-0044); `scripts/desktop-smoke.ts <file> <version>` checks it | Both; `desktop.yml` compiles every target |
+| `bun run app-bundle -- --binary <darwin binary> --version <v>` | Wraps a macOS binary as `ultrasonics.app`, signed ad hoc, and zips it (ADR-0045) | macOS only |
 
 CI triggers on PRs **and** direct pushes to `revival`, since sequential work commits straight to the
 branch (`AGENTS.md` § Branching), and to `master`, which is the trunk once `revival` is merged.
@@ -88,6 +89,34 @@ tags `scripts/image-tags.ts` allows for it (ADR-0033); publishing a release is C
 `lint/workflows.test.ts` fails a workflow whose job logs in to a registry or pushes to one on any
 other event, as far as it can tell from the job's text, and one that runs an action from a tag
 instead of a commit: pin a new action to its full commit SHA, with the version in a comment.
+
+### The desktop workflow
+
+`.github/workflows/desktop.yml` builds the five desktop files (ADR-0045 §1) on the same triggers
+and a published release, each where it has to be built, and smoke-tests each with
+`scripts/desktop-smoke.ts` on its own OS and architecture:
+
+| File | Built on | Smoke-tested on |
+| --- | --- | --- |
+| `ultrasonics-windows-x64.exe` | `windows-latest`, where `--windows-icon` applies | `windows-latest` |
+| `ultrasonics-mac-arm64.zip` | `macos-latest` | `macos-latest` |
+| `ultrasonics-mac-x64.zip` | `macos-latest` | `macos-15-intel` |
+| `ultrasonics-linux-x64` | `ubuntu-24.04` | `ubuntu-24.04` |
+| `ultrasonics-linux-arm64` | `ubuntu-24.04`, cross-compiled | `ubuntu-24.04-arm` |
+
+Each smoke job refuses to run under emulation, Rosetta included. When GitHub retires its last Intel
+macOS runner, the x64 app can only be smoke-tested under Rosetta, which tests the translation as
+much as the app: say so where the runner changes.
+
+`scripts/desktop-version.ts` decides the stamp. A published release whose tag
+`scripts/image-tags.ts` accepts as 2.x stamps its version into every file; any other event builds
+them unstamped, reporting `0.0.0-dev`; a release before 2.x fails the run, naming the rule, and
+attaches nothing. The smoke test checks `/api/instance` reports the stamp.
+
+On every run, once every smoke test passes, `checksums` writes `SHA256SUMS`. On a release alone,
+`attach` checks the files against it and attaches all six with `gh release upload`. It is the only
+job with `contents: write`, and checks out no code. `lint/workflows.test.ts` fails any other job
+that writes contents or changes a release. Publishing the release stays Cal's.
 
 ### The two import-cycle gates
 
@@ -167,7 +196,11 @@ the pin's.
    `oven/bun:<host version>`, so the host's Bun is the version under test.
 3. The upgrade passes only if no run crashes, no server socket or host descriptor survives the
    soak, and the memory series grows no more than 1 MB per 100 runs over its second half.
-4. Record the results in a comment on the upgrade's ticket. A failure blocks the upgrade, and goes
+4. The desktop app's Windows tray and macOS menu bar call the OS through `bun:ffi`, which Bun also
+   calls experimental (ADR-0045). Push the new pin on a branch and open a pull request: every
+   smoke test in `desktop.yml`, tray and menu bar included, must pass on the new version before
+   the pin moves on `revival`.
+5. Record the results in a comment on the upgrade's ticket. A failure blocks the upgrade, and goes
    to Cal.
 
 The method and the 1.4.2 baseline are in `docs/research/worker-executor-preflight.md`.
