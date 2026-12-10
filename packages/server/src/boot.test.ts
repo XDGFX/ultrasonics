@@ -31,7 +31,12 @@ import {
 } from "./api.ts";
 import { PROXY_NEEDS_TRUSTED_PROXIES, UNREADABLE_AUTH_SOURCE } from "./auth-source-setting.ts";
 import { type BootResult, boot, LISTENING } from "./boot.ts";
-import { DATABASE_FILE, HOSTED_LOGIN_REFUSAL, V1_DATABASE_FILE } from "./configuration.ts";
+import {
+	DATABASE_FILE,
+	HOSTED_LOGIN_REFUSAL,
+	parseConfiguration,
+	V1_DATABASE_FILE,
+} from "./configuration.ts";
 import {
 	eventually,
 	installAccountOf,
@@ -178,6 +183,17 @@ describe("configuration", () => {
 		const listening = (logger: typeof set) => logger.lines.find((line) => line.includes(LISTENING));
 		expect(listening(unset)).toEndWith("(auth source bootstrapped)");
 		expect(listening(set)).toEndWith("(auth source bootstrapped, set by AUTH_SOURCE)");
+	});
+
+	test.each([
+		["5200 when PORT is unset", undefined, 5200],
+		["PORT when it is set", "5000", 5000],
+	])("the server listens on %s", async (_, port, expected) => {
+		const result = await parseConfiguration(env({ ENCRYPTION_KEY: KEY, PORT: port }), {
+			dataDir: "unused",
+		});
+
+		expect(result.ok && result.configuration.port).toBe(expected);
 	});
 
 	test("a lost key refuses boot, naming the key file and printing no key", async () => {

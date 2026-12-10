@@ -4,7 +4,7 @@ This page picks up once the container is running (see [install with docker compo
 
 ## what opens
 
-Open `http://<your machine>:5000` in a browser, or the port you chose. Until you've saved an applet, ultrasonics opens on **welcome**:
+Open `http://<your machine>:5200` in a browser, or the port you chose. Until you've saved an applet, ultrasonics opens on **welcome**:
 
 > welcome. this ultrasonics is yours — nothing to log in to.
 
@@ -14,7 +14,7 @@ Once you've saved an applet, ultrasonics opens on **applets**, the list of your 
 
 ## why there is no login
 
-ultrasonics starts with no login. This means whoever can reach port 5000 is the owner of this install, and nobody is asked to log in. An install has one account, created the first time it starts.
+ultrasonics starts with no login. This means whoever can reach port 5200 is the owner of this install, and nobody is asked to log in. An install has one account, created the first time it starts.
 
 That's fine on a network you trust, such as your home network. If anyone you don't trust can reach the port, put a reverse proxy with a login in front of ultrasonics and switch the auth source to `proxy` in settings: see [behind a reverse proxy](/reverse-proxy). Your applets and connections are kept when you switch.
 

@@ -15,13 +15,13 @@ services:
     restart: unless-stopped
     mem_limit: 1g
     ports:
-      - "5000:5000"
+      - "5200:5000"
     volumes:
       - ./config:/config
 ```
 
-Save that as `compose.yaml`, run `docker compose up -d`, and open `http://<your server>:5000`.
-There's no login, so keep port 5000 on a network you trust.
+Save that as `compose.yaml`, run `docker compose up -d`, and open `http://<your server>:5200`.
+There's no login, so keep port 5200 on a network you trust.
 Everything else is in the docs: **https://xdgfx.github.io/ultrasonics/**
 
 > [!IMPORTANT]

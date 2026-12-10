@@ -1,6 +1,8 @@
 // The image's `HEALTHCHECK`: exits 0 when the server answers on its own port. Boot listens last
 // (ADR-0015 §3), so any answer below 500 means it booted, proxy mode's 401 with no session included.
-const port = process.env.PORT ?? "5000";
+import { DEFAULT_PORT } from "./default-port.ts";
+
+const port = process.env.PORT ?? DEFAULT_PORT;
 
 // A proxy the container's environment names is for plugins to reach their services through, and
 // `fetch` would ask it for this loopback address too.
