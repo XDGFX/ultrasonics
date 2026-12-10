@@ -2,7 +2,7 @@
 //   bun run app-bundle -- --binary dist/desktop/ultrasonics-darwin-<arch> --version <version>
 // Writes dist/desktop/mac-<arch>/ultrasonics.app, signed ad hoc (ADR-0045 §2), zips it as
 // dist/desktop/ultrasonics-mac-<arch>.zip, and puts it in dist/desktop/ultrasonics-mac-<arch>.dmg.
-import { chmodSync, copyFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { EXECUTABLE, ICON_FILE, infoPlist } from "./info-plist.ts";
@@ -61,25 +61,30 @@ run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app]);
 run(["ditto", "-c", "-k", "--keepParent", app, zip]);
 console.log(`${relative(repo, zip)}: ${(Bun.file(zip).size / 1_000_000).toFixed(1)} MB`);
 
-// The disk image people download: the app beside a link to Applications, to drag it onto. The zip
-// stays, as what the app updates itself from.
-const staging = join(outDir, `dmg-${arch}`);
-rmSync(staging, { recursive: true, force: true });
+// The disk image people download: the app beside a link to Applications, to drag it onto, over
+// dmg-background.html's picture. The zip stays, as what the app updates itself from. dmgbuild
+// writes Finder's layout itself, so no Finder runs (`pip install -r scripts/dmg-requirements.txt`).
+const assets = join(import.meta.dir, "..", "assets");
+const background = join(outDir, "dmg-background.tiff");
 rmSync(dmg, { force: true });
-mkdirSync(staging);
-run(["ditto", app, join(staging, "ultrasonics.app")]);
-symlinkSync("/Applications", join(staging, "Applications"));
+// One TIFF holding both sizes, so Finder draws the 2x one on a Retina screen.
 run([
-	"hdiutil",
-	"create",
-	"-volname",
+	"tiffutil",
+	"-cathidpicheck",
+	join(assets, "dmg-background.png"),
+	join(assets, "dmg-background@2x.png"),
+	"-out",
+	background,
+]);
+run([
+	process.env.DMGBUILD ?? "dmgbuild",
+	"-s",
+	join(import.meta.dir, "dmg-settings.py"),
+	"-D",
+	`app=${app}`,
+	"-D",
+	`background=${background}`,
 	"ultrasonics",
-	"-srcfolder",
-	staging,
-	"-format",
-	"UDZO",
-	"-ov",
 	dmg,
 ]);
-rmSync(staging, { recursive: true, force: true });
 console.log(`${relative(repo, dmg)}: ${(Bun.file(dmg).size / 1_000_000).toFixed(1)} MB`);

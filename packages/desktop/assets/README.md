@@ -8,3 +8,7 @@ The Mac app's icons, drawn from the ADR-0027 mark (`packages/web/public/mark.svg
   face in black on clear, at 16 and 32 px.
 
 Run it again only when the mark changes, and commit what it writes.
+
+The Mac disk image's background, `dmg-background.png` and `dmg-background@2x.png`, are screenshots of
+`dmg-background.html` at 1x and 2x: its comment says how. `app-bundle.ts` joins them into one TIFF,
+and `scripts/dmg-settings.py` puts the two icons where the picture expects them.

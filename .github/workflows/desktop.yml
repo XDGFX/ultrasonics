@@ -115,7 +115,15 @@ jobs:
           bun run compile -- --target "$TARGET" "${stamp[@]}"
 
       # Its Info.plist carries the version the binary reports, stamped or not.
-      - name: Assemble, sign and zip the app
+      # In a venv of its own, from pinned hashes: the runner's Python is managed by Homebrew.
+      - name: Install dmgbuild
+        if: runner.os == 'macOS'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmgbuild"
+          "$RUNNER_TEMP/dmgbuild/bin/pip" install --require-hashes --no-deps -r packages/desktop/scripts/dmg-requirements.txt
+          echo "DMGBUILD=$RUNNER_TEMP/dmgbuild/bin/dmgbuild" >> "$GITHUB_ENV"
+
+      - name: Assemble, sign and zip the app, and make its disk image
         if: runner.os == 'macOS'
         run: bun run app-bundle -- --binary "dist/desktop/ultrasonics-${TARGET#bun-}" --version "$VERSION"
 
@@ -169,13 +177,16 @@ jobs:
       - name: Smoke test
         run: bun scripts/desktop-smoke.ts "$RUNNER_TEMP/desktop/$FILE" "$VERSION"
 
-      # The disk image holds the same bundle, signature intact, beside a link to Applications.
+      # The disk image holds the same bundle, signature intact, beside a link to Applications, with
+      # Finder's layout and its background.
       - name: Check the disk image
         if: runner.os == 'macOS'
         run: |
           volume=$(hdiutil attach -nobrowse -readonly "$RUNNER_TEMP/desktop/${FILE%.zip}.dmg" | tail -1 | cut -f3)
           test "$(readlink "$volume/Applications")" = /Applications
           codesign --verify --deep --strict "$volume/ultrasonics.app"
+          test -f "$volume/.DS_Store"
+          test -f "$volume/.background.tiff"
           hdiutil detach "$volume"
 
   checksums:
