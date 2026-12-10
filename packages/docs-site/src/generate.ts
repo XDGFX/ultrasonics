@@ -16,6 +16,7 @@ import { type Direction, readLiveChecks } from "./live-checks.ts";
 import { directionOf, type PluginDoc, pluginPage } from "./plugin-page.ts";
 import { pluginsIndex } from "./plugins-index.ts";
 import { readmeProblems, splitReadme } from "./readme.ts";
+import { DIRECTIONS_FILE } from "./sidebar.ts";
 
 // Each is published under its own file name, from the one copy the repository keeps.
 const publishedAssets = [
@@ -137,6 +138,10 @@ export async function generate(options: GenerateOptions): Promise<void> {
 		await writeFile(join(pluginsDir, `${doc.plugin.name}.md`), pluginPage(doc, labelOf));
 	}
 	await writeFile(join(pluginsDir, "index.md"), pluginsIndex(docs, labelOf));
+	await writeFile(
+		join(pluginsDir, DIRECTIONS_FILE),
+		`${JSON.stringify(Object.fromEntries(components), null, "\t")}\n`,
+	);
 }
 
 if (import.meta.main) {

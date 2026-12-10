@@ -1,12 +1,14 @@
 import type { LabelOf } from "./live-checks.ts";
 import { directionOf, labelText, type PluginDoc } from "./plugin-page.ts";
 import { inline } from "./settings-reference.ts";
+import { directionGroups } from "./sidebar.ts";
 
 const intro = `# plugins
 
 A plugin is one piece of an applet: an input reads playlists or songs, a modifier changes them, and
 an output writes them. Each plugin's page says what it reads or writes, how to connect it, its
-limits and every setting, with the label the form shows.`;
+limits and every setting, with the label the form shows. A plugin that does more than one of these,
+such as reading and writing playlists, is listed under each.`;
 
 // Each plugin's README links to these two anchors, so they don't change.
 const explanations = `## live-checked and experimental {#labels}
@@ -39,22 +41,25 @@ the same way:
 | \`mix ?\` | \`Mix 1\`, \`mix A\` | \`Mix 10\` |
 | \`Workout, Run*\` | \`Workout\`, \`Running\` | \`Workout 2\` |`;
 
-/** The plugins index: every plugin, its components and their labels, and what the labels mean. */
+/**
+ * The plugins index: a table each for inputs, modifiers and outputs, listing every plugin with that
+ * component and its label, then what the labels mean. A plugin with several components is in each.
+ */
 export function pluginsIndex(docs: PluginDoc[], labelOf: LabelOf): string {
-	const rows = docs.map(({ plugin, title }) => {
-		const components = plugin.components
-			.map((component) => {
-				const direction = directionOf[component];
-				return `${direction}: ${labelText(labelOf(plugin.name, direction))}`;
-			})
-			.join("<br>");
-		return `| [${inline(title)}](/plugins/${plugin.name}) | ${inline(plugin.description)} | ${components} |`;
+	const sorted = docs.toSorted((a, b) => a.plugin.name.localeCompare(b.plugin.name));
+	const tables = directionGroups.flatMap(([direction, heading]) => {
+		const rows = sorted
+			.filter(({ plugin }) => plugin.components.some((c) => directionOf[c] === direction))
+			.map(
+				({ plugin, title }) =>
+					`| [${inline(title)}](/plugins/${plugin.name}) | ${inline(plugin.description)} | ${labelText(labelOf(plugin.name, direction))} |`,
+			);
+		if (rows.length === 0) return [];
+		return [
+			[`## ${heading}`, "", "| plugin | what it does | label |", "|---|---|---|", ...rows].join(
+				"\n",
+			),
+		];
 	});
-	return [
-		intro,
-		["| plugin | what it does | components |", "|---|---|---|", ...rows].join("\n"),
-		explanations,
-	]
-		.join("\n\n")
-		.concat("\n");
+	return [intro, ...tables, explanations].join("\n\n").concat("\n");
 }
