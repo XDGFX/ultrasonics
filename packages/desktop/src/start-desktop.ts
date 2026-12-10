@@ -20,6 +20,7 @@ import { macMenuBar, showMacAlert } from "./mac-menu-bar.ts";
 import { openBrowser, type Spawn } from "./open-browser.ts";
 import { desktopSelfUpdater, removeSetAside } from "./self-update.ts";
 import { type InstanceCheck, removeLock, runningInstance, writeLock } from "./single-instance.ts";
+import { originalPath } from "./translocation.ts";
 import type { Tray } from "./tray.ts";
 import { windowsMessageBox } from "./windows-message-box.ts";
 import { windowsTray } from "./windows-tray.ts";
@@ -160,7 +161,8 @@ function nativeSystem(): DesktopSystem {
 		exit: (code) => process.exit(code),
 		boot,
 		arch: process.arch,
-		execPath: process.execPath,
+		// Where the app really is: an update replaces that, never the read-only translocated copy.
+		execPath: originalPath(process.execPath),
 		unzip: async (zip, into) => {
 			const unpacking = Bun.spawn(["ditto", "-x", "-k", zip, into], {
 				stdio: ["ignore", "ignore", "pipe"],

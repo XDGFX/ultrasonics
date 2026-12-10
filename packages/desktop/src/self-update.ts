@@ -127,6 +127,10 @@ export interface SelfUpdateSystem extends SwapSystem {
 
 const failed = (message: string) => ({ ok: false as const, message });
 
+/** A read-only volume, as a mounted disk image is, or a folder this user can't write to. */
+const cantWriteThere = (error: unknown) =>
+	["EROFS", "EACCES", "EPERM"].includes((error as NodeJS.ErrnoException | undefined)?.code ?? "");
+
 /** The desktop app's updater: download, check, swap, restart (ADR-0047). */
 export function desktopSelfUpdater(system: SelfUpdateSystem): SelfUpdater {
 	let busy = false;
@@ -180,7 +184,9 @@ export function desktopSelfUpdater(system: SelfUpdateSystem): SelfUpdater {
 						`The update to ${release.version} couldn't replace ${installed}: ${String(error)}`,
 					);
 					return failed(
-						`ultrasonics couldn't replace itself at ${installed}. Download ${release.version} from the release page instead.`,
+						cantWriteThere(error)
+							? `ultrasonics is running from somewhere it can't change, such as its disk image. Drag it into Applications, open it from there, and update again.`
+							: `ultrasonics couldn't replace itself at ${installed}. Download ${release.version} from the release page instead.`,
 					);
 				}
 				system.logger.info(`Updated to ${release.version}; restarting.`);

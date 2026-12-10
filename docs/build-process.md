@@ -92,15 +92,15 @@ instead of a commit: pin a new action to its full commit SHA, with the version i
 
 ### The desktop workflow
 
-`.github/workflows/desktop.yml` builds the five desktop files (ADR-0045 §1) on the same triggers
+`.github/workflows/desktop.yml` builds the five desktop programs (ADR-0045 §1), and a disk image beside each Mac zip, on the same triggers
 and a published release, each where it has to be built, and smoke-tests each with
 `scripts/desktop-smoke.ts` on its own OS and architecture:
 
 | File | Built on | Smoke-tested on |
 | --- | --- | --- |
 | `ultrasonics-windows-x64.exe` | `windows-latest`, where `--windows-icon` applies | `windows-latest` |
-| `ultrasonics-mac-arm64.zip` | `macos-latest` | `macos-latest` |
-| `ultrasonics-mac-x64.zip` | `macos-latest` | `macos-15-intel` |
+| `ultrasonics-mac-arm64.zip` and `.dmg` | `macos-latest` | `macos-latest` |
+| `ultrasonics-mac-x64.zip` and `.dmg` | `macos-latest` | `macos-15-intel` |
 | `ultrasonics-linux-x64` | `ubuntu-24.04` | `ubuntu-24.04` |
 | `ultrasonics-linux-arm64` | `ubuntu-24.04`, cross-compiled | `ubuntu-24.04-arm` |
 

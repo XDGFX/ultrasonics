@@ -126,7 +126,10 @@ an install that checks; elsewhere it answers `404`. The version must be the one 
 offers, so the browser can't name another release. The app downloads `SHA256SUMS` and its own file
 from `https://github.com/XDGFX/ultrasonics/releases/download/<tag>/`, with a constant
 `User-Agent: ultrasonics-update` and nothing else about the install. A checksum that doesn't match
-answers `{ ok: false, message }` and changes nothing. Otherwise it renames the new file into place,
+answers `{ ok: false, message }` and changes nothing. A Mac app opened where it was downloaded runs
+from a read-only copy macOS made (App Translocation); the app asks the Security framework where the
+original is and replaces that. One on a read-only volume, such as its disk image, is told to move
+to Applications first. Otherwise it renames the new file into place,
 answers `{ ok: true }`, stops as quit does, and starts the new release, which waits for the old
 process to exit, opens no browser tab, and removes the copy set aside. The page polls
 `GET /api/instance` until the version changes, then reloads.

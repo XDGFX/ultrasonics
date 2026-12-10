@@ -35,7 +35,7 @@ const noUnzip = async () => {
 };
 
 describe("the release file", () => {
-	test("is one of the files desktop.yml publishes, for every platform the app ships on", () => {
+	test("is one of the files desktop.yml publishes, for every platform the app ships on, and never the disk image", () => {
 		const workflow = readFileSync(
 			join(import.meta.dir, "../../../.github/workflows/desktop.yml"),
 			"utf8",
@@ -48,7 +48,9 @@ describe("the release file", () => {
 			releaseFileName("linux", "x64"),
 			releaseFileName("linux", "arm64"),
 		];
-		expect(named.sort()).toEqual([...(published ?? [])].sort());
+		// The disk images are for people; the app updates from the zips.
+		expect(named.sort()).toEqual([...(published ?? [])].filter((f) => !f.endsWith(".dmg")).sort());
+		expect(published).toContain("ultrasonics-mac-arm64.dmg");
 		expect(releaseFileName("win32", "arm64")).toBeUndefined();
 	});
 

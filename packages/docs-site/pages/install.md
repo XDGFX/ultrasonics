@@ -18,8 +18,8 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
 Download the file for your computer from the newest 2.x release on the [releases page](https://github.com/XDGFX/ultrasonics/releases), under **Assets**:
 
 - Windows: `ultrasonics-windows-x64.exe`.
-- Mac with Apple silicon (M1 or later): `ultrasonics-mac-arm64.zip`.
-- Mac with an Intel processor: `ultrasonics-mac-x64.zip`.
+- Mac with Apple silicon (M1 or later): `ultrasonics-mac-arm64.dmg`.
+- Mac with an Intel processor: `ultrasonics-mac-x64.dmg`.
 - Linux on a PC: `ultrasonics-linux-x64`.
 - Linux on an ARM computer, such as a Raspberry Pi with a 64-bit system: `ultrasonics-linux-arm64`.
 
@@ -30,7 +30,7 @@ On a Mac, **Apple menu > About This Mac** says which you have.
 The app isn't signed, so your computer warns you the first time you open it.
 
 - **Windows:** double-click the file. If **Windows protected your PC** appears, choose **More info**, then **Run anyway**.
-- **Mac:** open the zip if your browser didn't, drag `ultrasonics.app` to **Applications**, and open it from there. When macOS says it can't verify ultrasonics, choose **Done**. Then open **System Settings > Privacy & Security**, scroll down, choose **Open Anyway** beside ultrasonics, and confirm.
+- **Mac:** open the `.dmg`, drag **ultrasonics** onto **Applications** beside it, and open it from Applications, not from the disk image: from there it can update itself. When macOS says it can't verify ultrasonics, choose **Done**. Then open **System Settings > Privacy & Security**, scroll down, choose **Open Anyway** beside ultrasonics, and confirm.
 - **Linux:** in a terminal, in the folder you downloaded it to:
 
   ```sh

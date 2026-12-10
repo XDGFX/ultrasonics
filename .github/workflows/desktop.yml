@@ -28,6 +28,8 @@ env:
     ultrasonics-windows-x64.exe
     ultrasonics-mac-arm64.zip
     ultrasonics-mac-x64.zip
+    ultrasonics-mac-arm64.dmg
+    ultrasonics-mac-x64.dmg
     ultrasonics-linux-x64
     ultrasonics-linux-arm64
 
@@ -120,7 +122,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.file }}
-          path: dist/desktop/${{ matrix.file }}
+          # A Mac's disk image travels with its zip: built from the same bundle, smoke-tested with it.
+          path: |
+            dist/desktop/${{ matrix.file }}
+            dist/desktop/ultrasonics-mac-*.dmg
           if-no-files-found: error
           retention-days: 7
 
@@ -164,8 +169,17 @@ jobs:
       - name: Smoke test
         run: bun scripts/desktop-smoke.ts "$RUNNER_TEMP/desktop/$FILE" "$VERSION"
 
+      # The disk image holds the same bundle, signature intact, beside a link to Applications.
+      - name: Check the disk image
+        if: runner.os == 'macOS'
+        run: |
+          volume=$(hdiutil attach -nobrowse -readonly "$RUNNER_TEMP/desktop/${FILE%.zip}.dmg" | tail -1 | cut -f3)
+          test "$(readlink "$volume/Applications")" = /Applications
+          codesign --verify --deep --strict "$volume/ultrasonics.app"
+          hdiutil detach "$volume"
+
   checksums:
-    name: Sum the five files
+    name: Sum the seven files
     needs: smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -176,7 +190,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/desktop
 
-      - name: Check the files are the five, and sum them
+      - name: Check the files are the seven, and sum them
         working-directory: ${{ runner.temp }}/desktop
         run: |
           diff <(ls -1 | sort) <(printf '%s\n' $FILES | sort)

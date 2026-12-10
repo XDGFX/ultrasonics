@@ -1,8 +1,8 @@
 // Wraps a compiled macOS binary as ultrasonics.app, on macOS, from the repository root:
 //   bun run app-bundle -- --binary dist/desktop/ultrasonics-darwin-<arch> --version <version>
-// Writes dist/desktop/mac-<arch>/ultrasonics.app, signed ad hoc (ADR-0045 §2), and zips it as
-// dist/desktop/ultrasonics-mac-<arch>.zip.
-import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+// Writes dist/desktop/mac-<arch>/ultrasonics.app, signed ad hoc (ADR-0045 §2), zips it as
+// dist/desktop/ultrasonics-mac-<arch>.zip, and puts it in dist/desktop/ultrasonics-mac-<arch>.dmg.
+import { chmodSync, copyFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { EXECUTABLE, ICON_FILE, infoPlist } from "./info-plist.ts";
@@ -31,6 +31,7 @@ const repo = resolve(import.meta.dir, "..", "..", "..");
 const outDir = join(repo, "dist", "desktop");
 const app = join(outDir, `mac-${arch}`, "ultrasonics.app");
 const zip = join(outDir, `ultrasonics-mac-${arch}.zip`);
+const dmg = join(outDir, `ultrasonics-mac-${arch}.dmg`);
 
 /** Runs `command`, and stops if it fails. */
 function run(command: string[]): void {
@@ -59,3 +60,26 @@ run(["codesign", "--force", "--deep", "--sign", "-", app]);
 run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app]);
 run(["ditto", "-c", "-k", "--keepParent", app, zip]);
 console.log(`${relative(repo, zip)}: ${(Bun.file(zip).size / 1_000_000).toFixed(1)} MB`);
+
+// The disk image people download: the app beside a link to Applications, to drag it onto. The zip
+// stays, as what the app updates itself from.
+const staging = join(outDir, `dmg-${arch}`);
+rmSync(staging, { recursive: true, force: true });
+rmSync(dmg, { force: true });
+mkdirSync(staging);
+run(["ditto", app, join(staging, "ultrasonics.app")]);
+symlinkSync("/Applications", join(staging, "Applications"));
+run([
+	"hdiutil",
+	"create",
+	"-volname",
+	"ultrasonics",
+	"-srcfolder",
+	staging,
+	"-format",
+	"UDZO",
+	"-ov",
+	dmg,
+]);
+rmSync(staging, { recursive: true, force: true });
+console.log(`${relative(repo, dmg)}: ${(Bun.file(dmg).size / 1_000_000).toFixed(1)} MB`);

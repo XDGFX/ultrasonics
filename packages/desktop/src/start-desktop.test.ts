@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConfigurationProblem } from "@ultrasonics/server";
@@ -401,6 +409,36 @@ describe("updating in the app (ADR-0047)", () => {
 		await Bun.sleep(600);
 		expect(fake.exits).toEqual([]);
 	});
+
+	// Windows ignores a folder's read-only mode.
+	test.skipIf(process.platform === "win32")(
+		"an app in a folder it can't write to says to move it to Applications",
+		async () => {
+			const folder = tempFolder();
+			const executable = join(folder, "ultrasonics-linux-arm64");
+			writeFileSync(executable, "old release");
+			chmodSync(folder, 0o555);
+			try {
+				const fake = fakeSystem({
+					platform: "linux",
+					execPath: executable,
+					serve: {
+						[`${base}/${CHECKSUMS_FILE}`]: `${sha}  ultrasonics-linux-arm64\n`,
+						[`${base}/ultrasonics-linux-arm64`]: newRelease,
+					},
+				});
+				await run(fake);
+				const result = await fake.booted[0]?.selfUpdater?.install({ version: "2.0.0-beta.6", tag });
+				expect(result).toMatchObject({
+					ok: false,
+					message: expect.stringContaining("Applications"),
+				});
+				expect(readFileSync(executable, "utf8")).toBe("old release");
+			} finally {
+				chmodSync(folder, 0o755);
+			}
+		},
+	);
 
 	test("the restarted app waits for the old one to exit, and opens no browser", async () => {
 		const old = 999;
