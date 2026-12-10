@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mountApp, settle } from "../test/mount-app.ts";
-import type { AuthSourceSettings } from "./api-client.ts";
+import type { AuthSourceSettings, NetworkAccess } from "./api-client.ts";
 import { catalogue, playlistFolder, plex, READABLE_FOLDER } from "./fake-catalogue.ts";
+import {
+	NETWORK_ACCESS_SETTING,
+	networkAccessChoices,
+	SAVED_FOR_NEXT_START,
+} from "./network-access.ts";
 import { wizardAction } from "./service-status.ts";
 
 afterEach(() => {
@@ -280,6 +285,105 @@ describe("the auth source", () => {
 		expect(form.findAll("[data-fixed-by]").map((note) => note.attributes("data-fixed-by"))).toEqual(
 			["TRUSTED_PROXIES"],
 		);
+	});
+});
+
+describe("network access", () => {
+	const closed: NetworkAccess = { open: false, listeningOpen: false, fixed: false };
+	const row = (wrapper: Wrapper) => wrapper.get("[data-network-access]");
+	const open = async (wrapper: Wrapper) => {
+		await row(wrapper).get("button").trigger("click");
+		await settle();
+		return wrapper.get(".panel form");
+	};
+	const [thisComputer, yourNetwork] = networkAccessChoices;
+
+	test("has no row when the build doesn't offer it", async () => {
+		const { wrapper } = await mountApp("/settings");
+		expect(wrapper.find("[data-network-access]").exists()).toBe(false);
+		expect(wrapper.text()).not.toContain("network access:");
+	});
+
+	test.each([
+		[closed, thisComputer.label],
+		[{ ...closed, open: true, listeningOpen: true }, yourNetwork.label],
+	])("the row after the auth source names the choice: %o", async (networkAccess, label) => {
+		const { wrapper } = await mountApp("/settings", { networkAccess });
+		expect(row(wrapper).get("b").text()).toBe(label);
+		expect(row(wrapper).find("[data-fixed-by]").exists()).toBe(false);
+		expect(row(wrapper).find("[data-next-start]").exists()).toBe(false);
+		expect(
+			wrapper.get("[data-auth-source]").element.compareDocumentPosition(row(wrapper).element),
+		).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+	});
+
+	test("the row says HOST sets it, and that a saved choice waits for the next start", async () => {
+		const { wrapper } = await mountApp("/settings", {
+			networkAccess: { open: true, listeningOpen: false, fixed: true },
+		});
+		expect(row(wrapper).get("[data-fixed-by]").attributes("data-fixed-by")).toBe(
+			NETWORK_ACCESS_SETTING,
+		);
+		expect(row(wrapper).find("[data-next-start]").exists()).toBe(true);
+	});
+
+	test("the panel offers both choices, with the one in effect chosen", async () => {
+		const { wrapper } = await mountApp("/settings", { networkAccess: closed });
+		const form = await open(wrapper);
+		expect(wrapper.get(".panel h3").text()).toBe("network access");
+		const cards = form.findAll(".choice-card");
+		expect(cards.map((card) => [card.get("b").text(), card.get(".help").text()])).toEqual(
+			networkAccessChoices.map((choice) => [choice.label, choice.help]),
+		);
+		expect(
+			form.findAll<HTMLInputElement>('input[name="open"]').map((input) => input.element.checked),
+		).toEqual([true, false]);
+		expect(form.get("fieldset").attributes("disabled")).toBeUndefined();
+	});
+
+	test("disables a choice HOST fixes, saying so", async () => {
+		const { wrapper } = await mountApp("/settings", { networkAccess: { ...closed, fixed: true } });
+		const form = await open(wrapper);
+		expect(form.get("fieldset").attributes("disabled")).toBeDefined();
+		expect(form.get("[data-fixed-by]").attributes("data-fixed-by")).toBe(NETWORK_ACCESS_SETTING);
+	});
+
+	test("a save that differs from what it listens on says to open it again", async () => {
+		const { wrapper, api } = await mountApp("/settings", { networkAccess: closed });
+		const form = await open(wrapper);
+		await form.findAll('input[name="open"]')[1]?.setValue(true);
+		await form.trigger("submit");
+		await settle();
+
+		expect(await api.networkAccess.get()).toEqual({ ...closed, open: true });
+		expect(wrapper.get(".panel [data-saved]").text()).toBe(SAVED_FOR_NEXT_START);
+		expect(row(wrapper).find("[data-next-start]").exists()).toBe(true);
+	});
+
+	test("a save back to what it listens on says saved", async () => {
+		const { wrapper } = await mountApp("/settings", {
+			networkAccess: { ...closed, open: true },
+		});
+		const form = await open(wrapper);
+		await form.findAll('input[name="open"]')[0]?.setValue(true);
+		await form.trigger("submit");
+		await settle();
+
+		expect(wrapper.get(".panel [data-saved]").text()).toBe("saved.");
+		expect(row(wrapper).find("[data-next-start]").exists()).toBe(false);
+	});
+
+	test("shows a refusal at the choice", async () => {
+		const issues = [{ path: ["open"], message: "the open issue" }];
+		const { wrapper } = await mountApp("/settings", {
+			networkAccess: closed,
+			networkAccessRefusal: issues,
+		});
+		const form = await open(wrapper);
+		await form.trigger("submit");
+		await settle();
+		expect(form.get("fieldset .issue").text()).toBe("the open issue");
+		expect(wrapper.find(".panel [data-saved]").exists()).toBe(false);
 	});
 });
 

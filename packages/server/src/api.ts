@@ -146,6 +146,22 @@ export const AuthSourceChange = z.strictObject({
 });
 export type AuthSourceChange = z.infer<typeof AuthSourceChange>;
 
+/**
+ * `GET /api/instance/network-access`, or `null` when the build doesn't offer it (ADR-0045 §6).
+ * `open` is the choice in effect from the next start, `listeningOpen` what this process listens on.
+ */
+export const NetworkAccess = z.object({
+	open: z.boolean(),
+	listeningOpen: z.boolean(),
+	/** `HOST` sets it, so the API refuses to change it. */
+	fixed: z.boolean(),
+});
+export type NetworkAccess = z.infer<typeof NetworkAccess>;
+
+/** The body of `PUT /api/instance/network-access`. */
+export const NetworkAccessChange = z.strictObject({ open: z.boolean() });
+export type NetworkAccessChange = z.infer<typeof NetworkAccessChange>;
+
 export const PluginInfo = z.object({
 	name: z.string(),
 	description: z.string(),

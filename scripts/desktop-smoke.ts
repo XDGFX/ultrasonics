@@ -14,12 +14,14 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import type { z } from "zod";
 import { alreadyRunningLine } from "../packages/desktop/src/start-desktop.ts";
 import { Applet, InstanceInfo, RunNowResult, RunSummary } from "../packages/server/src/api.ts";
 import { LISTENING } from "../packages/server/src/boot.ts";
+import { DEFAULT_PORT } from "../packages/server/src/default-port.ts";
+import { FOREIGN_HOST_MESSAGE } from "../packages/server/src/host-check.ts";
 
 function argumentsOrUsage(): [binary: string, expectedVersion: string] {
 	const [binary, expectedVersion] = process.argv.slice(2);
@@ -94,16 +96,19 @@ async function read<T extends z.ZodType>(
 	return schema.parse(JSON.parse(body));
 }
 
-/** The binary's environment: its home in the scratch folder, no `DATA_DIR`, and `port`. */
-function environment(port: number): Record<string, string | undefined> {
-	const { DATA_DIR: _, XDG_DATA_HOME: __, ...env } = process.env;
+/**
+ * The binary's environment: its home in the scratch folder, no `DATA_DIR` and no `PORT`, so it
+ * finds its own data folder and port, then `env`.
+ */
+function environment(env: Record<string, string> = {}): Record<string, string | undefined> {
+	const { DATA_DIR: _, XDG_DATA_HOME: __, PORT: ___, ...inherited } = process.env;
 	return {
-		...env,
+		...inherited,
 		HOME: home,
 		USERPROFILE: home,
 		LOCALAPPDATA: localAppData,
-		PATH: `${openers}${delimiter}${env.PATH ?? ""}`,
-		PORT: String(port),
+		PATH: `${openers}${delimiter}${inherited.PATH ?? ""}`,
+		...env,
 	};
 }
 
@@ -112,14 +117,17 @@ function openedAddresses(): string[] {
 	return existsSync(opened) ? readFileSync(opened, "utf8").trim().split("\n") : [];
 }
 
-/** Starts the copied binary and waits for it to answer. */
-async function start(copy: string) {
-	const port = await freePort();
+/**
+ * Starts the copied binary and waits for it to answer: on its own default port, 5200, unless `env`
+ * sets `PORT`.
+ */
+async function start(copy: string, env: Record<string, string> = {}) {
+	const port = Number(env.PORT ?? DEFAULT_PORT);
 	const origin = `http://127.0.0.1:${port}`;
 	let output = "";
 	const child = Bun.spawn([copy], {
 		cwd: folder,
-		env: environment(port),
+		env: environment(env),
 		stdout: "pipe",
 		stderr: "pipe",
 	});
@@ -141,7 +149,8 @@ async function start(copy: string) {
 		port,
 		origin,
 		output: () => output,
-		get: (path: string) => fetch(`${origin}${path}`),
+		get: (path: string, headers?: Record<string, string>) =>
+			fetch(`${origin}${path}`, headers ? { headers } : {}),
 		post: (path: string, body?: unknown) =>
 			fetch(`${origin}${path}`, {
 				method: "POST",
@@ -204,13 +213,43 @@ async function runsAnApplet(server: Started) {
 	expectThat(status === "succeeded", `the run ended ${status}:\n${server.output()}`);
 }
 
+/** The runner's address on its network, which only a server open to the network answers on. */
+function networkAddress(): string {
+	const address = Object.values(networkInterfaces())
+		.flat()
+		.find((entry) => entry && !entry.internal && entry.family === "IPv4")?.address;
+	expectThat(address, "the runner has no network address to try");
+	return address;
+}
+
+/** The status `/api/instance` answers on the runner's network address, or `refused`. */
+function statusOnNetwork(server: Started): Promise<number | "refused"> {
+	return fetch(`http://${networkAddress()}:${server.port}/api/instance`).then(
+		(response) => response.status,
+		() => "refused",
+	);
+}
+
+/** ADR-0045 §6: listening on this computer only, it refuses a foreign `Host` and the network. */
+async function keepsToThisComputer(server: Started) {
+	const foreign = await server.get("/api/instance", { Host: "evil.example" });
+	const body = await foreign.text();
+	expectThat(
+		foreign.status === 403 && body === FOREIGN_HOST_MESSAGE,
+		`a foreign Host answered ${foreign.status} ${body}, not 403`,
+	);
+	const onNetwork = await statusOnNetwork(server);
+	expectThat(onNetwork === "refused", `the network address answered ${onNetwork}`);
+}
+
 const checks: [string, (copy: string) => Promise<void>][] = [
 	[
-		"first start: serves the API and the UI, runs an applet in a plugin worker, stops on SIGTERM",
+		"first start: serves the API and the UI on 127.0.0.1:5200 only, runs an applet in a plugin worker, stops on SIGTERM",
 		async (copy) => {
 			const server = await start(copy);
 			try {
 				await serves(server);
+				await keepsToThisComputer(server);
 				await runsAnApplet(server);
 			} finally {
 				await stop(server);
@@ -244,7 +283,7 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 				const listenedBefore = listened();
 				const second = Bun.spawn([copy], {
 					cwd: folder,
-					env: environment(server.port),
+					env: environment(),
 					stdout: "ignore",
 					stderr: "ignore",
 				});
@@ -270,11 +309,13 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 		},
 	],
 	[
-		"restart on the same data",
+		"restart on the same data with HOST=0.0.0.0: answers on the network",
 		async (copy) => {
-			const server = await start(copy);
+			const server = await start(copy, { HOST: "0.0.0.0", PORT: String(await freePort()) });
 			try {
 				await serves(server);
+				const onNetwork = await statusOnNetwork(server);
+				expectThat(onNetwork === 200, `the network address answered ${onNetwork}, not 200`);
 			} finally {
 				await stop(server);
 			}

@@ -185,6 +185,8 @@ export async function runDesktop(build: DesktopBuild, system: DesktopSystem): Pr
 		registry: build.registry,
 		logger,
 		defaultDataDir: folder,
+		// This computer only until the user opens it to the network (ADR-0045 §6).
+		offersNetworkAccess: true,
 		webRoot: app.web,
 		migrationsFolder: app.migrations,
 		executor: new WorkerExecutor({ cap: WORKER_CAP, workerEntry: build.workerEntry }),
