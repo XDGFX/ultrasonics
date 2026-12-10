@@ -1,6 +1,6 @@
 # ADR-0045 — The desktop app is unsigned, keeps to its own computer by default, and stops from a tray or menu bar icon
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-10)
 **Date:** 2026-12-10
 **Builds:** ADR-0043 §3 (a desktop build listens only on its own computer by default)
 **Builds on:** ADR-0044 (the single-file build), ADR-0018 §4 (interrupted runs), ADR-0038 (the update check)
@@ -59,5 +59,5 @@ Code signing costs a yearly fee on each OS, and on Windows doesn't remove the wa
 - `bun:ffi`'s experimental label is the main risk. The desktop smoke tests, tray and menu bar included, gate every Bun upgrade beside ADR-0031's soak. The server doesn't depend on `bun:ffi`, so a regression loses the icon, not the data.
 - Every Windows release starts with no SmartScreen reputation, so each update shows "Windows protected your PC" again.
 - An ad-hoc signature changes with each build, so macOS may ask again for any folder access a local plugin needed.
-- On Windows the key file's `0600` mode means little. The user's profile folder protects it.
+- On Windows the key file's `0600` mode does nothing. The user's profile folder, which other users can't open, protects it instead, and nothing more is done (#382).
 - A runner can't click a tray. Each release's icons, warnings and logout behaviour are checked by a person, at least once, before the install page promises them.

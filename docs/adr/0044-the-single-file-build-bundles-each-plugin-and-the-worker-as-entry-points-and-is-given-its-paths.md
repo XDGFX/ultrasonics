@@ -1,6 +1,6 @@
 # ADR-0044 — The single-file build bundles each plugin and the worker as entry points, and is given its paths
 
-**Status:** Proposed
+**Status:** Accepted (Cal, 2026-12-10)
 **Date:** 2026-12-10
 **Amends:** ADR-0031's "the executor is given the plugin's resolved module path" (where the path comes from) and its consequence on a compiled `packages/cli`
 **Research:** `docs/research/bare-metal-and-single-file-builds.md` §5
