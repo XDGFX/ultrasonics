@@ -31,8 +31,10 @@ COPY --from=build /app ./
 
 # Holds `ultrasonics-v2.db`, its pre-migration copies, the `auto` key file and plugin config dirs,
 # beside any v1 `ultrasonics.db`, which v2 never changes.
-ENV DATA_DIR=/config PORT=5000
+ENV DATA_DIR=/config
 VOLUME ["/config"]
+# Not the server's 5200: v1 installs map 5000, and a tag-only upgrade must keep working (ADR-0043).
+ENV PORT=5000
 EXPOSE 5000
 
 # Passes on any answer below 500, so it needs no route outside the session middleware.

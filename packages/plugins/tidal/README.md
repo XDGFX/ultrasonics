@@ -40,8 +40,8 @@ The wizard picks the redirect URI from the address you opened ultrasonics at:
 - **An HTTPS address**, such as one [behind a reverse proxy](/reverse-proxy), or
   `http://127.0.0.1` on the machine running it: the redirect URI is that address followed by
   `/services/tidal`. Tidal sends you straight back when you approve.
-- **Any other address**, such as `http://192.168.1.50:5000`: the redirect URI is
-  `http://127.0.0.1:5000/services/tidal` instead. When you approve, Tidal sends your browser there
+- **Any other address**, such as `http://192.168.1.50:5200`: the redirect URI is
+  `http://127.0.0.1:5200/services/tidal` instead. When you approve, Tidal sends your browser there
   and the page won't load. That's expected. Copy the address from the address bar, paste it into
   **paste the address you landed on:** in the wizard, and press **finish connecting**.
 

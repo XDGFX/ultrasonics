@@ -17,7 +17,7 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
 
    <<< @/../../../compose.yaml
 
-   If port 5000 is already in use on your machine, change the number on the left of `"5000:5000"` under `ports:`. For port 8080, write `"8080:5000"`, and open port 8080 below instead of 5000.
+   If port 5200 is already in use on your machine, change the number on the left of `"5200:5000"` under `ports:`. For port 8080, write `"8080:5000"`, and open port 8080 below instead of 5200. Leave the `5000` on the right as it is: that's the port inside the container.
 
 3. If you want the local plugins to read or write files on your machine, mount those folders now: do steps 1 to 3 of [your music and playlist folders](#your-music-and-playlist-folders), then come back here. You can also do it later.
 
@@ -29,7 +29,7 @@ Running version 1? Follow [upgrading from v1](/v1/upgrading) instead.
 
    Compose pulls the image, makes a `config` directory beside `compose.yaml`, and starts ultrasonics.
 
-5. Open `http://<your machine>:5000` in a browser, using the port you chose. `<your machine>` is the name or IP address of the machine running Docker, or `localhost` on that machine itself. [First run](/first-run) picks up from there.
+5. Open `http://<your machine>:5200` in a browser, using the port you chose. `<your machine>` is the name or IP address of the machine running Docker, or `localhost` on that machine itself. [First run](/first-run) picks up from there.
 
 If the page doesn't open, read the log:
 
