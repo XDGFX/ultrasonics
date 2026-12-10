@@ -67,6 +67,7 @@ describe("store.runs", () => {
 		expect(listed[1]).not.toHaveProperty("results");
 	});
 
+	// Over 200 commits, each flushed to disk, which take Windows several seconds.
 	test("finishing a run keeps the newest finished runs and never deletes a running one", async () => {
 		const { store, appletId } = await withApplet();
 		const running = await startRun(store.runs, appletId);
@@ -89,7 +90,7 @@ describe("store.runs", () => {
 		expect(kept).toContain(last);
 		expect(kept).not.toContain(finished[0]);
 		expect(await store.runs.listForApplet(other.id)).toHaveLength(1);
-	});
+	}, 30_000);
 
 	test("deleting an applet deletes its runs", async () => {
 		const { store, appletId } = await withApplet();

@@ -43,8 +43,14 @@ const ignored: Pick<HostPort, "credentials"> = {
 	credentials: () => Promise.reject(new Error("not used")),
 };
 
-/** Open descriptors in this process, sockets included. */
-const descriptors = () => readdirSync(platform() === "linux" ? "/proc/self/fd" : "/dev/fd").length;
+/**
+ * Open descriptors in this process, sockets included. Windows lists none, so there the server's
+ * count of open sockets is the only check.
+ */
+const descriptors =
+	platform() === "win32"
+		? undefined
+		: () => readdirSync(platform() === "linux" ? "/proc/self/fd" : "/dev/fd").length;
 
 type Mode = "hang" | "stream";
 let servers: { hang: string; stream: string; stats: string; stop(): void };
@@ -125,7 +131,7 @@ test(
 		};
 
 		await openSockets(); // Its keep-alive connection is part of the baseline.
-		const baseline = descriptors();
+		const baseline = descriptors?.();
 		const started = performance.now();
 		const results: ExecutionResult[] = [];
 		for (let i = 0; i < SEQUENTIAL; i++) results.push(await call(i % 2 ? "hang" : "stream"));
@@ -145,7 +151,9 @@ test(
 		expect(results.filter((result) => result.ok || !result.timedOut)).toEqual([]);
 		expect(await fallsTo(openSockets, 0)).toBe(0);
 		// At most the baseline: test files before this one share the process and may close theirs.
-		expect(await fallsTo(descriptors, baseline)).toBeLessThanOrEqual(baseline);
+		if (descriptors && baseline !== undefined) {
+			expect(await fallsTo(descriptors, baseline)).toBeLessThanOrEqual(baseline);
+		}
 		const fresh = await executor.run(
 			entry("probe"),
 			{ ...base, deadlineMs: far + calls, instance: { act: "songs", count: 1 } },

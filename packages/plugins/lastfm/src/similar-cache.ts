@@ -104,6 +104,8 @@ export class SimilarCache {
 		try {
 			db.run(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
 			db.run("PRAGMA journal_mode = WAL");
+			// A cache can lose its last answers to a power cut, so no put waits for the disk.
+			db.run("PRAGMA synchronous = NORMAL");
 			const expired = db
 				.transaction(() => {
 					const version = db.query<{ user_version: number }, []>("PRAGMA user_version").get();

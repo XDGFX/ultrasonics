@@ -40,10 +40,11 @@ describe("a damaged index", () => {
 			`The music index ${path} was damaged, so it was kept as ${kept} and is being rebuilt.`,
 		]);
 		expect(readFileSync(kept, "utf8")).toBe(DAMAGED);
-		// SQLite may already have reset the journal while finding the file damaged, so only its move
-		// over the older copy is certain.
+		// SQLite may reset or delete a journal while finding the file damaged, so all that's certain
+		// is that the older copy's journal is gone.
 		for (const suffix of ["-wal", "-shm"]) {
-			expect(readFileSync(`${kept}${suffix}`, "utf8")).not.toBe(`older${suffix}`);
+			const journal = `${kept}${suffix}`;
+			if (existsSync(journal)) expect(readFileSync(journal, "utf8")).not.toBe(`older${suffix}`);
 		}
 		expect(index?.stamps()).toEqual(new Map());
 	});
