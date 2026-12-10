@@ -68,7 +68,9 @@ export function sentence(
 			"plugin",
 		),
 		text(", "),
-		...(triggers.length === 0 ? [{ kind: "trigger" as const, text: "manual only" }] : list(triggers, "trigger", "or")),
+		...(triggers.length === 0
+			? [{ kind: "trigger" as const, text: "manual only" }]
+			: list(triggers, "trigger", "or")),
 	];
 }
 

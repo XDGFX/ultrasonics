@@ -267,6 +267,36 @@ describe("the builder", () => {
 			expect(first.wrapper.find(".panel [data-copy]").exists()).toBe(false);
 		});
 
+		const newWithInputAndOutput = async () => {
+			const mounted = await mountApp("/applets/new");
+			await click(mounted.wrapper, '[data-column="inputs"] [data-add]');
+			await click(mounted.wrapper, ".panel [data-offer]");
+			await click(mounted.wrapper, '[data-column="outputs"] [data-add]');
+			await click(mounted.wrapper, ".panel [data-offer]");
+			return mounted;
+		};
+
+		test("added before the first save, is created by it and its url shown", async () => {
+			const { wrapper, api } = await newWithInputAndOutput();
+			await click(wrapper, '[data-column="when"] [data-add="webhook"]');
+			expect(wrapper.find(".panel [data-pending-webhook]").exists()).toBe(true);
+			expect(sentence(wrapper)).toEndWith(", on webhook");
+
+			await save(wrapper);
+			const [created] = await api.applets.list();
+			expect(created?.hasWebhook).toBe(true);
+			expect(wrapper.get(".panel [data-copy] code").text()).toMatch(/\/api\/hooks\/[\w-]{43}$/);
+		});
+
+		test("removed before the first save, creates nothing", async () => {
+			const { wrapper, api } = await newWithInputAndOutput();
+			await click(wrapper, '[data-column="when"] [data-add="webhook"]');
+			await click(wrapper, ".panel button", "remove webhook");
+			await save(wrapper);
+			const [created] = await api.applets.list();
+			expect(created?.hasWebhook).toBe(false);
+		});
+
 		test("can be regenerated, showing a new token, or removed", async () => {
 			const { wrapper, api } = await open({ applets: [{ ...applet, hasWebhook: true }] });
 			await click(wrapper, '[data-column="when"] [data-trigger="webhook"] .select');

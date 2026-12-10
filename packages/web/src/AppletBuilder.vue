@@ -51,6 +51,9 @@ const schedule = shallowRef<Schedule | null>(null);
 const scheduleProblem = ref<ValidationIssue[] | null>(null);
 const showScheduleIssues = ref(false);
 const hasWebhook = ref(false);
+/** A webhook added before the applet exists, created by its first save. */
+const pendingWebhook = ref(false);
+const showsWebhook = computed(() => hasWebhook.value || pendingWebhook.value);
 /** The hook URL, held only by the builder that generated it (ADR-0018 §5). */
 const revealedUrl = ref<string | null>(null);
 const issues = ref<ValidationIssue[]>([]);
@@ -74,7 +77,13 @@ const definition = (): AppletDefinition => ({
 });
 
 const state = () =>
-	JSON.stringify({ name: name.value, enabled: enabled.value, definition: definition(), schedule: schedule.value });
+	JSON.stringify({
+		name: name.value,
+		enabled: enabled.value,
+		definition: definition(),
+		schedule: schedule.value,
+		pendingWebhook: pendingWebhook.value,
+	});
 const dirty = computed(() => loaded.value && (state() !== savedState.value || scheduleProblem.value !== null));
 
 onMounted(async () => {
@@ -102,7 +111,7 @@ function markSaved() {
 }
 
 const sentenceParts = computed(() =>
-	sentence({ definition: definition(), schedule: schedule.value, hasWebhook: hasWebhook.value }, catalogue.value),
+	sentence({ definition: definition(), schedule: schedule.value, hasWebhook: showsWebhook.value }, catalogue.value),
 );
 
 const pluginOf = (name: string) => catalogue.value.find((plugin) => plugin.name === name);
@@ -198,6 +207,12 @@ function removeSchedule() {
 async function addWebhook() {
 	selected.value = { kind: "webhook" };
 	if (appletId.value) await generateWebhook(appletId.value);
+	else pendingWebhook.value = true;
+}
+
+function dropPendingWebhook() {
+	pendingWebhook.value = false;
+	selected.value = null;
 }
 
 async function generateWebhook(id: string) {
@@ -229,6 +244,11 @@ async function save() {
 	issues.value = [];
 	const isNew = appletId.value === undefined;
 	appletId.value = result.value.id;
+	if (pendingWebhook.value) {
+		await generateWebhook(result.value.id);
+		pendingWebhook.value = false;
+		selected.value = { kind: "webhook" };
+	}
 	const scheduled =
 		JSON.stringify(schedule.value) === savedSchedule.value
 			? undefined
@@ -332,10 +352,10 @@ const { runNow, queued } = useRunNow();
 					</button>
 				</div>
 				<button v-else type="button" class="slot add" data-add="schedule" @click="addSchedule">+ schedule</button>
-				<div v-if="hasWebhook" class="slot" data-trigger="webhook" :class="{ sel: selected?.kind === 'webhook' }">
+				<div v-if="showsWebhook" class="slot" data-trigger="webhook" :class="{ sel: selected?.kind === 'webhook' }">
 					<button type="button" class="select" @click="selected = { kind: 'webhook' }">
 						<span class="title">⚓ webhook</span>
-						<span class="summary">on webhook</span>
+						<span class="summary">{{ pendingWebhook ? "created when you save" : "on webhook" }}</span>
 					</button>
 				</div>
 				<button v-else type="button" class="slot add" data-add="webhook" @click="addWebhook">+ webhook</button>
@@ -409,7 +429,12 @@ const { runNow, queued } = useRunNow();
 
 			<template v-else-if="selected?.kind === 'webhook'">
 				<h3><span class="key">when:</span> webhook</h3>
-				<p v-if="!appletId" class="muted">save the applet first, then add its webhook.</p>
+				<template v-if="!appletId">
+					<p class="muted" data-pending-webhook>the webhook is created when you save, and its url is shown then.</p>
+					<div class="panel-actions">
+						<button type="button" class="btn danger" @click="dropPendingWebhook">remove webhook</button>
+					</div>
+				</template>
 				<template v-else>
 					<template v-if="revealedUrl">
 						<p>call this url to run the applet:</p>

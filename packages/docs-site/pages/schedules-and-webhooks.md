@@ -36,7 +36,7 @@ To send a run's playlists to another tool instead, use the [webhook output](/plu
 
 ### adding one
 
-Save the applet first, then choose **+ webhook** in the **when:** column. The panel shows:
+Choose **+ webhook** in the **when:** column. On an applet you haven't saved yet, the webhook is created when you save. The panel then shows:
 
 > call this url to run the applet:
 

@@ -54,7 +54,9 @@ describe("the sentence", () => {
 
 	test("reads an interval of several units from its anchor date", () => {
 		const fortnightly = applet({ schedule: every("week", 2, "2026-11-01T03:00:00") });
-		expect(sentenceText(sentence(fortnightly, catalogue))).toEndWith(", every 2 weeks from 01 nov at 03:00");
+		expect(sentenceText(sentence(fortnightly, catalogue))).toEndWith(
+			", every 2 weeks from 01 nov at 03:00",
+		);
 	});
 
 	test("reads a single hour or week from its anchor", () => {
@@ -67,7 +69,9 @@ describe("the sentence", () => {
 	});
 
 	test("reads a webhook alone, and joined to a schedule with 'or'", () => {
-		expect(sentenceText(sentence(applet({ hasWebhook: true }), catalogue))).toEndWith(", on webhook");
+		expect(sentenceText(sentence(applet({ hasWebhook: true }), catalogue))).toEndWith(
+			", on webhook",
+		);
 		const both = applet({ hasWebhook: true, schedule: every("day", 1, "2026-11-01T07:00:00") });
 		expect(sentenceText(sentence(both, catalogue))).toEndWith(", every day at 07:00 or on webhook");
 	});
