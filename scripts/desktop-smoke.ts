@@ -568,6 +568,11 @@ try {
 		}
 	}
 } finally {
-	rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+	try {
+		rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+	} catch (error) {
+		// On Windows the real browser the app opened keeps its profile, in the scratch home, open.
+		console.warn(`Left ${scratch} behind: ${error instanceof Error ? error.message : error}`);
+	}
 }
 process.exit(failed ? 1 : 0);
