@@ -40,7 +40,7 @@ const ON_A_RELEASE_ALONE = "github.event_name == 'release'";
 /** A command or an action, in a job's JSON, that logs in to a registry, pushes an image or writes a tag. */
 const REACHES_A_REGISTRY =
 	/docker login|docker push|login-action|build-push-action|push=true|"push":"?true|--push\b|type=registry|imagetools create/;
-/** A command or an action, in a job's JSON, that uploads to, creates or edits a GitHub release. */
+/** A command or an action, in a job's JSON, that changes a GitHub release or its files. */
 const CHANGES_A_RELEASE =
 	/gh release (upload|create|edit|delete)|action-gh-release|upload-release-asset/;
 
