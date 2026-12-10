@@ -15,7 +15,6 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { COMPILED_REGISTRY_MODULE, writeCompiledRegistry } from "@ultrasonics/registry/compiled";
-import { icoOf } from "./windows-icon.ts";
 
 const USAGE = "Usage: bun run compile -- --target <bun target> [--version <version>]";
 
@@ -74,6 +73,11 @@ writeFileSync(
 	join(staging, "plugin-worker.ts"),
 	`import ${JSON.stringify(fromStaging(worker))};\n`,
 );
+const trayWorker = join(import.meta.dir, "..", "src", "windows-tray-worker.ts");
+writeFileSync(
+	join(staging, "tray-worker.ts"),
+	`import ${JSON.stringify(fromStaging(trayWorker))};\n`,
+);
 
 // Copied into the staging folder: an embedded file outside it moves Bun's embedded root up to the
 // common folder, and the worker is no longer where the entry point looks for it.
@@ -103,6 +107,7 @@ const main = [
 	"\tregistry: compiledPlugins,",
 	// Bun reaches a bundled entry point only by its `.js` name, beside the main one.
 	'\tworkerEntry: new URL("./plugin-worker.js", import.meta.url).href,',
+	'\ttrayWorkerEntry: new URL("./tray-worker.js", import.meta.url).href,',
 	"\tapp: {",
 	`\t\thash: ${JSON.stringify(hash.digest("hex").slice(0, 16))},`,
 	"\t\tfiles: [",
@@ -118,15 +123,9 @@ writeFileSync(join(staging, "main.ts"), main);
 const windowsFlags: string[] = [];
 if (windows) {
 	windowsFlags.push("--windows-hide-console");
-	// Bun sets an executable's icon only when it builds on Windows.
-	if (process.platform === "win32") {
-		const icon = join(staging, "ultrasonics.ico");
-		writeFileSync(
-			icon,
-			icoOf(readFileSync(join(repo, "packages", "web", "public", "apple-touch-icon.png"))),
-		);
-		windowsFlags.push(`--windows-icon=${icon}`);
-	}
+	// Bun sets an executable's icon only when it builds on Windows. The tray shows the same icon.
+	if (process.platform === "win32")
+		windowsFlags.push(`--windows-icon=${join(import.meta.dir, "..", "assets", "ultrasonics.ico")}`);
 }
 
 // Relative entry points, from inside the staging folder: Bun roots its embedded file system at
@@ -140,6 +139,7 @@ run(
 		...windowsFlags,
 		"./main.ts",
 		"./plugin-worker.ts",
+		"./tray-worker.ts",
 		...pluginEntryPoints.map((entry) => `./${entry}`),
 		"--outfile",
 		outfile,
