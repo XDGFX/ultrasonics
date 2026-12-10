@@ -1,6 +1,6 @@
 # ADR-0045 — The desktop app is unsigned, keeps to its own computer by default, and stops from a tray or menu bar icon
 
-**Status:** Accepted (Cal, 2026-12-10)
+**Status:** Accepted (Cal, 2026-12-10). §10 superseded for the auto-updater by ADR-0047
 **Date:** 2026-12-10
 **Builds:** ADR-0043 §3 (a desktop build listens only on its own computer by default)
 **Builds on:** ADR-0044 (the single-file build), ADR-0018 §4 (interrupted runs), ADR-0038 (the update check)
