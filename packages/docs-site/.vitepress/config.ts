@@ -41,8 +41,10 @@ export default defineConfig({
 				text: "plugins",
 				// `build` and `dev` run `generate` first, so the pages are there to read.
 				items: [
-					{ text: "plugins", link: "/plugins/" },
-					...pluginSidebar(fileURLToPath(new URL("../pages/plugins", import.meta.url))),
+					{ text: "all plugins", link: "/plugins/" },
+					...pluginSidebar(fileURLToPath(new URL("../pages/plugins", import.meta.url))).map(
+						(group) => ({ ...group, collapsed: false }),
+					),
 				],
 			},
 			{
