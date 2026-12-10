@@ -35,28 +35,51 @@ export type Verdict =
 /** `vX.Y.Z` or `vX.Y.Z-beta.N`: `beta.N` is the only pre-release form ADR-0033 names. */
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-beta\.(0|[1-9]\d*))?$/;
 
+export type VersionRule = Extract<Rule, "tag-form" | "major-below-2">;
+
+export type ReleaseVersion =
+	| { kind: "version"; version: string; major: string; minor: string; isBeta: boolean }
+	| { kind: "refuse"; rule: VersionRule; reason: string };
+
+/**
+ * The 2.x version a release's tag names, or why it names none. The image's tags and the desktop
+ * files (spec #369) share this rule, so a v1 release gets neither.
+ */
+export function releaseVersion(tagName: string): ReleaseVersion {
+	const parts = TAG.exec(tagName);
+	if (!parts) {
+		return {
+			kind: "refuse",
+			rule: "tag-form",
+			reason: `The tag ${JSON.stringify(tagName)} is neither vX.Y.Z nor vX.Y.Z-beta.N, the only forms a release may take.`,
+		};
+	}
+	const [, major = "", minor = "", , betaSuffix] = parts;
+	if (Number(major) < 2) {
+		return {
+			kind: "refuse",
+			rule: "major-below-2",
+			reason: `The tag ${tagName} is below version 2. This workflow publishes version 2 and later; version 1 is released from the v1 branch by its own workflow.`,
+		};
+	}
+	return {
+		kind: "version",
+		version: tagName.slice(1),
+		major,
+		minor,
+		isBeta: betaSuffix !== undefined,
+	};
+}
+
 /** The version and tags to publish a release under, or why it must not be published. */
 export function imageTags(release: Release): Verdict {
 	const { tagName, prerelease, branches } = release;
 	const refuse = (rule: Rule, reason: string): Verdict => ({ kind: "refuse", rule, reason });
 
-	const parts = TAG.exec(tagName);
-	if (!parts) {
-		return refuse(
-			"tag-form",
-			`The tag ${JSON.stringify(tagName)} is neither vX.Y.Z nor vX.Y.Z-beta.N, the only forms a release may take.`,
-		);
-	}
-	const [, major = "", minor = "", , betaSuffix] = parts;
-	const version = tagName.slice(1);
-	const isBeta = betaSuffix !== undefined;
+	const named = releaseVersion(tagName);
+	if (named.kind === "refuse") return named;
+	const { version, major, minor, isBeta } = named;
 
-	if (Number(major) < 2) {
-		return refuse(
-			"major-below-2",
-			`The tag ${tagName} is below version 2. This workflow publishes version 2 and later; version 1 is released from the v1 branch by its own workflow.`,
-		);
-	}
 	if (isBeta !== prerelease) {
 		return refuse(
 			"flag-disagrees",
@@ -153,10 +176,15 @@ function releaseFromRunner(root: string, eventPath: string): Release {
 	};
 }
 
-/** Ends the job with an error on the run's page; a workflow command's text is one escaped line. */
+/** An error on the run's page, as a workflow command: its text is one escaped line. */
+export function workflowError(title: string, message: string): string {
+	const escaped = message.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+	return `::error title=${title}::${escaped}`;
+}
+
+/** Ends the job with an error on the run's page. */
 function failJob(why: Rule | "unreadable", reason: string): never {
-	const escaped = reason.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
-	console.error(`::error title=Release refused (${why})::${escaped}`);
+	console.error(workflowError(`Release refused (${why})`, reason));
 	process.exit(1);
 }
 

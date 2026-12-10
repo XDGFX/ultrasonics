@@ -2,7 +2,8 @@
 // from a checkout with its dependencies installed. Not a `*.test.ts`, because it needs a compiled
 // binary. The binary is copied to an empty folder first, so nothing beside the checkout can help it,
 // and started with no `DATA_DIR` and its home in the scratch folder, so it finds its own data folder.
-// On macOS `<binary>` is `ultrasonics.app`: the checks run its binary, then launch the app itself.
+// On macOS `<binary>` is `ultrasonics.app`, or the zip a release attaches: the checks run its
+// binary, then launch the app itself.
 
 import { dlopen, ptr } from "bun:ffi";
 import {
@@ -207,6 +208,23 @@ function peSubsystem(file: string): number {
 	return bytes.readUInt16LE(pe + 24 + 68);
 }
 
+/**
+ * How many of the app's icon's images the exe doesn't hold. Only `--windows-icon` puts them there,
+ * and the tray takes its icon from the exe.
+ */
+function iconImagesMissing(file: string): number {
+	const exe = readFileSync(file);
+	const ico = readFileSync(join(repoRoot, "packages/desktop/assets/ultrasonics.ico"));
+	let missing = 0;
+	for (let index = 0; index < ico.readUInt16LE(4); index++) {
+		// The 6-byte header, then a 16-byte entry per image: its size at 8, its offset at 12.
+		const entry = 6 + 16 * index;
+		const start = ico.readUInt32LE(entry + 12);
+		if (exe.indexOf(ico.subarray(start, start + ico.readUInt32LE(entry + 8))) === -1) missing++;
+	}
+	return missing;
+}
+
 /** The run the first start finished, which the restart after its stop must not mark `interrupted`. */
 let finishedRun: string | undefined;
 
@@ -395,8 +413,12 @@ const checks: [string, (copy: string) => Promise<void>][] = [
 	],
 ];
 
-/** The copied `ultrasonics.app`, when the smoke test was given one. */
-const app = binary.endsWith(".app") ? join(folder, basename(binary)) : undefined;
+const zipped = binary.endsWith(".zip");
+/** The copied or unzipped `ultrasonics.app`, when the smoke test was given one. */
+const app =
+	zipped || binary.endsWith(".app")
+		? join(folder, zipped ? "ultrasonics.app" : basename(binary))
+		: undefined;
 
 function isRunning(pid: number): boolean {
 	try {
@@ -509,13 +531,25 @@ try {
 	mkdirSync(folder);
 	let copy = join(folder, basename(binary));
 	if (app) {
-		// ditto keeps the bundle's signature intact.
-		Bun.spawnSync(["ditto", binary, app]);
+		// ditto keeps the bundle's signature intact, and unzips as Archive Utility does.
+		const ditto = Bun.spawnSync([
+			"ditto",
+			...(zipped ? ["-x", "-k"] : []),
+			binary,
+			zipped ? folder : app,
+		]);
+		expectThat(ditto.exitCode === 0 && existsSync(app), `ditto gave no ${app} from ${binary}`);
 		copy = join(app, "Contents", "MacOS", EXECUTABLE);
-	} else copyFileSync(binary, copy);
+	} else {
+		copyFileSync(binary, copy);
+		// A downloaded file has no execute bit; whoever downloads it sets one too.
+		chmodSync(copy, 0o755);
+	}
 	if (process.platform === "win32") {
 		const subsystem = peSubsystem(copy);
 		expectThat(subsystem === 2, `the exe's PE subsystem is ${subsystem}, not 2 (GUI)`);
+		const missing = iconImagesMissing(copy);
+		expectThat(missing === 0, `the exe lacks ${missing} of the icon's images`);
 	}
 	mkdirSync(openers);
 	for (const name of ["open", "xdg-open"]) {
@@ -534,6 +568,11 @@ try {
 		}
 	}
 } finally {
-	rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+	try {
+		rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+	} catch (error) {
+		// On Windows the real browser the app opened keeps its profile, in the scratch home, open.
+		console.warn(`Left ${scratch} behind: ${error instanceof Error ? error.message : error}`);
+	}
 }
 process.exit(failed ? 1 : 0);

@@ -1,84 +1,225 @@
 name: Desktop
 
-# The single-file build (ADR-0044): compiled and smoke-tested on every pull request, and on the trunk.
+# The desktop files (ADR-0044, ADR-0045, spec #369): each built where it has to be and smoke-tested
+# on its own OS and architecture, on every run. Only a published 2.x release, stamped with its
+# version, has them attached to it.
 on:
   pull_request:
   push:
     branches: [revival, master]
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
+# A release waits for the one before it, so two cannot race to attach.
+concurrency:
+  group: desktop-${{ github.event_name == 'release' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Named without a version, so a page can link `releases/latest/download/<file>` (decision 23).
+  FILES: >-
+    ultrasonics-windows-x64.exe
+    ultrasonics-mac-arm64.zip
+    ultrasonics-mac-x64.zip
+    ultrasonics-linux-x64
+    ultrasonics-linux-arm64
+
 jobs:
-  linux:
-    name: Linux x64
+  plan:
+    name: Decide the version to stamp
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      stamped: ${{ steps.version.outputs.stamped }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - &setup-bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
 
-      - name: Install (frozen lockfile)
+      - &install
+        name: Install (frozen lockfile)
         run: bun install --frozen-lockfile
 
-      # Stamped, so the smoke test sees the version reach `/api/instance`.
+      # A release's version, or unstamped; fails the run, naming the rule, for a release before 2.x.
+      - name: Decide the version
+        id: version
+        run: bun scripts/desktop-version.ts
+
+  build:
+    name: Build ${{ matrix.file }}
+    needs: plan
+    strategy: &files
+      fail-fast: false
+      matrix:
+        include:
+          # On Windows, so `--windows-icon` applies; compile adds it and `--windows-hide-console`.
+          - file: ultrasonics-windows-x64.exe
+            target: bun-windows-x64
+            builder: windows-latest
+            runner: windows-latest
+            machine: x86_64
+          # Both Macs build on one, which has `codesign` and `ditto`.
+          - file: ultrasonics-mac-arm64.zip
+            target: bun-darwin-arm64
+            builder: macos-latest
+            runner: macos-latest
+            machine: arm64
+          - file: ultrasonics-mac-x64.zip
+            target: bun-darwin-x64
+            builder: macos-latest
+            runner: macos-15-intel
+            machine: x86_64
+          - file: ultrasonics-linux-x64
+            target: bun-linux-x64
+            builder: ubuntu-24.04
+            runner: ubuntu-24.04
+            machine: x86_64
+          - file: ultrasonics-linux-arm64
+            target: bun-linux-arm64
+            builder: ubuntu-24.04
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.builder }}
+    timeout-minutes: 20
+    env:
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      STAMPED: ${{ needs.plan.outputs.stamped }}
+    steps:
+      - *checkout
+
+      - *setup-bun
+
+      - *install
+
       - name: Compile
-        run: bun run compile -- --target bun-linux-x64 --version 0.0.0-smoke
+        run: |
+          stamp=()
+          if [[ "$STAMPED" == true ]]; then stamp=(--version "$VERSION"); fi
+          bun run compile -- --target "$TARGET" "${stamp[@]}"
 
-      - name: Smoke test
-        run: bun scripts/desktop-smoke.ts dist/desktop/ultrasonics-linux-x64 0.0.0-smoke
+      # Its Info.plist carries the version the binary reports, stamped or not.
+      - name: Assemble, sign and zip the app
+        if: runner.os == 'macOS'
+        run: bun run app-bundle -- --binary "dist/desktop/ultrasonics-${TARGET#bun-}" --version "$VERSION"
 
-  windows:
-    name: Windows x64
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          bun-version-file: package.json
+          name: ${{ matrix.file }}
+          path: dist/desktop/${{ matrix.file }}
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Install (frozen lockfile)
-        run: bun install --frozen-lockfile
-
-      # On Windows, so `--windows-icon` applies; compile adds it and `--windows-hide-console`.
-      - name: Compile
-        run: bun run compile -- --target bun-windows-x64 --version 0.0.0-smoke
-
-      - name: Smoke test
-        run: bun scripts/desktop-smoke.ts dist/desktop/ultrasonics-windows-x64.exe 0.0.0-smoke
-
-  macos:
-    name: macOS arm64
-    runs-on: macos-latest
+  smoke:
+    name: Smoke test ${{ matrix.file }}
+    needs: [plan, build]
+    strategy: *files
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      FILE: ${{ matrix.file }}
+      MACHINE: ${{ matrix.machine }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *checkout
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
+      - *setup-bun
 
-      - name: Install (frozen lockfile)
-        run: bun install --frozen-lockfile
+      # The smoke test imports the server's API schemas and the desktop package's constants.
+      - *install
 
-      # The menu bar's FFI half, which runs only on macOS: the status item, both items reaching JS,
-      # and the stall while its menu is open, printed.
+      # Under emulation the smoke test would test the emulator: Rosetta reports `x86_64` too.
+      - name: Check the runner is a native ${{ matrix.machine }} machine
+        run: |
+          echo "This runner is $(uname -m)."
+          test "$(uname -m)" = "$MACHINE"
+          if [[ "$RUNNER_OS" == macOS ]]; then test "$(sysctl -in sysctl.proc_translated)" != 1; fi
+
+      # The menu bar's FFI half: the status item, both items reaching JS, and the stall while its
+      # menu is open, printed.
       - name: Desktop tests
+        if: runner.os == 'macOS'
         run: bun test packages/desktop
 
-      - name: Compile
-        run: bun run compile -- --target bun-darwin-arm64 --version 0.0.0-smoke
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ runner.temp }}/desktop
 
-      - name: Assemble, sign and zip the app
-        run: bun run app-bundle -- --binary dist/desktop/ultrasonics-darwin-arm64 --version 0.0.0-smoke
-
-      # Unzipped to an empty folder, as a download would be.
-      - name: Unzip
-        run: |
-          mkdir "$RUNNER_TEMP/app"
-          ditto -x -k dist/desktop/ultrasonics-mac-arm64.zip "$RUNNER_TEMP/app"
-
+      # The file as it will be attached: the smoke test unzips the app and sets the execute bit.
       - name: Smoke test
-        run: bun scripts/desktop-smoke.ts "$RUNNER_TEMP/app/ultrasonics.app" 0.0.0-smoke
+        run: bun scripts/desktop-smoke.ts "$RUNNER_TEMP/desktop/$FILE" "$VERSION"
+
+  checksums:
+    name: Sum the five files
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ultrasonics-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/desktop
+
+      - name: Check the files are the five, and sum them
+        working-directory: ${{ runner.temp }}/desktop
+        run: |
+          diff <(ls -1 | sort) <(printf '%s\n' $FILES | sort)
+          sha256sum $FILES > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SHA256SUMS
+          path: ${{ runner.temp }}/desktop/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that can change a release, and so the only one with `contents: write`. It checks
+  # out nothing: it runs `gh` alone.
+  attach:
+    name: Attach the files to the release
+    if: github.event_name == 'release'
+    needs: [plan, checksums]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ultrasonics-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/desktop
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SHA256SUMS
+          path: ${{ runner.temp }}/desktop
+
+      - name: Check each file is the one summed
+        working-directory: ${{ runner.temp }}/desktop
+        run: sha256sum --check SHA256SUMS
+
+      # `--clobber`, so a re-run of this job after a failed upload replaces what it half attached.
+      - name: Attach
+        working-directory: ${{ runner.temp }}/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" $FILES SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber

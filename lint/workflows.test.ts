@@ -1,5 +1,6 @@
-// Rules every workflow in `.github/workflows` keeps (spec #276, decisions 25 and 27): nothing but a
-// published release can reach the registry, and no action runs from a tag that can be moved.
+// Rules every workflow in `.github/workflows` keeps (spec #276, decisions 25 and 27; spec #369):
+// nothing but a published release can reach the registry or change a release, and no action runs
+// from a tag that can be moved.
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -39,6 +40,9 @@ const ON_A_RELEASE_ALONE = "github.event_name == 'release'";
 /** A command or an action, in a job's JSON, that logs in to a registry, pushes an image or writes a tag. */
 const REACHES_A_REGISTRY =
 	/docker login|docker push|login-action|build-push-action|push=true|"push":"?true|--push\b|type=registry|imagetools create/;
+/** A command or an action, in a job's JSON, that changes a GitHub release or its files. */
+const CHANGES_A_RELEASE =
+	/gh release (upload|create|edit|delete)|action-gh-release|upload-release-asset/;
 
 describe("the workflows", () => {
 	test("pin every action to a commit, with its version in a comment", () => {
@@ -77,6 +81,20 @@ describe("the workflows", () => {
 		for (const { job, if: condition } of reaching) {
 			expect({ job, condition }).toEqual({ job, condition: ON_A_RELEASE_ALONE });
 		}
+	});
+
+	test("let only desktop.yml's release job write contents, and change a release", () => {
+		const writers = jobs.filter((job) => job.permissions?.contents === "write");
+		const changing = jobs.filter((job) => CHANGES_A_RELEASE.test(JSON.stringify(job)));
+		expect(writers.length).toBeGreaterThan(0);
+		for (const { job, file, if: condition } of [...writers, ...changing]) {
+			expect({ job, file, condition }).toEqual({
+				job,
+				file: "desktop.yml",
+				condition: ON_A_RELEASE_ALONE,
+			});
+		}
+		expect(changing.map(({ job }) => job)).toEqual(writers.map(({ job }) => job));
 	});
 
 	test("treat a release as published once, when it is published", () => {
