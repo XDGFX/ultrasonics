@@ -15,7 +15,7 @@ Then **save** the applet. **remove schedule** takes it off. An applet has at mos
 
 The schedule shows in the column and the applet's sentence as `every day at 07:00`, or as `every 2 weeks from 01 nov at 07:00` for anything else.
 
-A schedule takes your browser's time zone when you add or change it. The panel's **time zone:** shows your browser's zone now, which a saved schedule takes only when you change it. A schedule keeps to its zone's clock whatever zone the server is in.
+A schedule takes your browser's time zone when you add or change it. The panel's **time zone:** shows the zone the schedule keeps to. When that isn't your browser's, such as a schedule imported from v1, the sentence names it (`every day at 07:30 UTC`) and the panel says that changing the schedule moves it to your browser's zone. Opening the panel without changing anything leaves the zone alone. A schedule keeps to its zone's clock whatever zone the server is in.
 
 ### when it runs
 

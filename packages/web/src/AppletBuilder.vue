@@ -16,7 +16,8 @@ import { defaultsOf, isEmptyForm } from "./form-model.ts";
 import QueuedNote from "./QueuedNote.vue";
 import { useRunNow } from "./run-now.ts";
 import { summarise } from "./slot-summary.ts";
-import { scheduleForm, scheduleFormValue, scheduleOf, browserTimeZone, newSchedule } from "./schedule-form.ts";
+import { browserTimeZone } from "./clock.ts";
+import { scheduleForm, scheduleFormValue, scheduleOf, newSchedule } from "./schedule-form.ts";
 import { describeSchedule, sentence } from "./sentence.ts";
 import SettingsForm from "./SettingsForm.vue";
 import { useUnsavedChanges } from "./unsaved-changes.ts";
@@ -458,7 +459,13 @@ const { runNow, queued } = useRunNow();
 					:submit-label="null"
 					@change="editSchedule"
 				/>
-				<p class="muted" data-time-zone>time zone: {{ browserTimeZone() }}</p>
+				<!-- Any edit takes the browser's zone (ADR-0018 §1), so a schedule kept to another one says so. -->
+				<p class="muted" data-time-zone>
+					time zone: {{ schedule.timeZone
+					}}<span v-if="schedule.timeZone !== browserTimeZone()" data-rezone
+						>. changing the schedule moves it to {{ browserTimeZone() }}.</span
+					>
+				</p>
 				<button type="button" class="btn" @click="removeSchedule">remove schedule</button>
 			</template>
 

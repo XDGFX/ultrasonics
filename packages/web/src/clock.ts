@@ -15,6 +15,8 @@ export const months = [
 
 export const pad = (value: number) => String(value).padStart(2, "0");
 
+export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** A time as "today 07:00", "yesterday 07:00", "tomorrow 07:00" or "01 nov 07:00", in local time. */
 export function formatWhen(at: number, now: number = Date.now()): string {
 	const date = new Date(at);
