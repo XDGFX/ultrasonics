@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Applet, PluginInfo, Schedule } from "./api-client.ts";
-import { sentence, sentenceText } from "./sentence.ts";
+import { browserTimeZone } from "./clock.ts";
+import { describeSchedule, sentence, sentenceText } from "./sentence.ts";
 
 const plugin = (name: string, service?: PluginInfo["service"]): PluginInfo => ({
 	name,
@@ -36,12 +37,37 @@ const applet = (overrides: Partial<Applet> = {}): Applet => ({
 	...overrides,
 });
 
-const every = (unit: Schedule["unit"], count: number, anchor: string): Schedule => ({
-	kind: "interval",
-	unit,
-	count,
-	anchor,
-	timeZone: "Australia/Sydney",
+const every = (
+	unit: Schedule["unit"],
+	count: number,
+	anchor: string,
+	timeZone = browserTimeZone(),
+): Schedule => ({ kind: "interval", unit, count, anchor, timeZone });
+
+describe("a schedule's time zone", () => {
+	const here = "Australia/Sydney";
+
+	test("is left out when it is the browser's", () => {
+		expect(describeSchedule(every("day", 1, "2026-11-01T07:30:00", here), here)).toBe(
+			"every day at 07:30",
+		);
+	});
+
+	test("is named after the time when it isn't the browser's", () => {
+		expect(describeSchedule(every("day", 1, "2026-11-01T07:30:00", "UTC"), here)).toBe(
+			"every day at 07:30 UTC",
+		);
+		expect(describeSchedule(every("hour", 2, "2026-12-09T10:48:00", "Europe/London"), here)).toBe(
+			"every 2 hours from 09 dec at 10:48 Europe/London",
+		);
+	});
+
+	test("is compared with the browser's own zone when none is given", () => {
+		const elsewhere = browserTimeZone() === "UTC" ? "Asia/Tokyo" : "UTC";
+		expect(describeSchedule(every("day", 1, "2026-11-01T07:30:00", elsewhere))).toEndWith(
+			` ${elsewhere}`,
+		);
+	});
 });
 
 describe("the sentence", () => {

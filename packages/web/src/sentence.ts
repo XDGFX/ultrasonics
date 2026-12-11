@@ -1,5 +1,5 @@
 import type { Applet, PluginInfo, Schedule } from "./api-client.ts";
-import { months } from "./clock.ts";
+import { browserTimeZone, months } from "./clock.ts";
 
 /** Plugins are coloured teal and triggers magenta wherever the sentence is shown. */
 export interface SentencePart {
@@ -7,10 +7,14 @@ export interface SentencePart {
 	text: string;
 }
 
-export function describeSchedule({ unit, count, anchor }: Schedule): string {
+/** The schedule as "every day at 07:30", naming its zone when that isn't `localZone`. */
+export function describeSchedule(
+	{ unit, count, anchor, timeZone }: Schedule,
+	localZone = browserTimeZone(),
+): string {
 	const [date = "", time = ""] = anchor.split("T");
 	const [, month = "1", day = "1"] = date.split("-");
-	const clock = time.slice(0, 5);
+	const clock = timeZone === localZone ? time.slice(0, 5) : `${time.slice(0, 5)} ${timeZone}`;
 	if (unit === "day" && count === 1) return `every day at ${clock}`;
 	const every = count === 1 ? `every ${unit}` : `every ${count} ${unit}s`;
 	return `${every} from ${day} ${months[Number(month) - 1]} at ${clock}`;

@@ -2,7 +2,7 @@ import { issuesOf, toFormSchema, withMeta } from "@ultrasonics/plugin-sdk";
 import { checkScheduleCount } from "@ultrasonics/server/api";
 import { z } from "zod";
 import type { SaveResult, Schedule } from "./api-client.ts";
-import { pad } from "./clock.ts";
+import { browserTimeZone, pad } from "./clock.ts";
 
 const fields = z.object({
 	unit: withMeta(z.enum(["hour", "day", "week"]).default("day"), { title: "every" }),
@@ -23,8 +23,6 @@ const checked = fields.superRefine(checkScheduleCount);
 const converted = toFormSchema(fields);
 if (!converted.ok) throw new Error("The schedule form is not renderable");
 export const scheduleForm = converted.jsonSchema;
-
-export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** A new schedule: every day at 07:00 from today. */
 export function newSchedule(now = new Date()): Schedule {

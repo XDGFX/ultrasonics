@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import type { Component } from "@ultrasonics/plugin-sdk";
 import { MAX_SCHEDULE_COUNT } from "@ultrasonics/server/api";
 import { mountApp, settle } from "../test/mount-app.ts";
@@ -268,6 +268,46 @@ describe("the builder", () => {
 			const [created] = await api.applets.list();
 			expect(router.currentRoute.value.path).toBe(`/applets/${created?.id}`);
 			expect(wrapper.find(".panel [data-time-zone]").exists()).toBe(true);
+		});
+
+		describe("kept to another zone", () => {
+			const elsewhere = zone === "UTC" ? "Asia/Tokyo" : "UTC";
+			const imported = () =>
+				open({
+					applets: [
+						{
+							...applet,
+							schedule: {
+								kind: "interval",
+								unit: "day",
+								count: 1,
+								anchor: "2026-11-01T07:30:00",
+								timeZone: elsewhere,
+							},
+						},
+					],
+				});
+
+			test("shows its own zone, and that a change moves it to the browser's", async () => {
+				const { wrapper } = await imported();
+				await click(wrapper, '[data-column="when"] [data-trigger="schedule"] .select');
+				expect(wrapper.get(".panel [data-time-zone]").text()).toContain(elsewhere);
+				expect(wrapper.get(".panel [data-rezone]").text()).toContain(zone);
+
+				await wrapper.get('.panel input[name="time"]').setValue("08:00");
+				expect(wrapper.get(".panel [data-time-zone]").text()).toContain(zone);
+				expect(wrapper.find(".panel [data-rezone]").exists()).toBe(false);
+			});
+
+			test("keeps its zone when opened and left unchanged", async () => {
+				const { wrapper, api } = await imported();
+				const setSchedule = spyOn(api.triggers, "setSchedule");
+				await click(wrapper, '[data-column="when"] [data-trigger="schedule"] .select');
+				expect(wrapper.get(".run-now").attributes("disabled")).toBeUndefined();
+				await save(wrapper);
+				expect(setSchedule).not.toHaveBeenCalled();
+				expect((await api.applets.get("a1")).schedule?.timeZone).toBe(elsewhere);
+			});
 		});
 
 		test("can be removed", async () => {

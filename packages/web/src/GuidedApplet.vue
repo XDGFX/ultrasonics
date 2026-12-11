@@ -15,7 +15,8 @@ import {
 import CopyValue from "./CopyValue.vue";
 import { defaultsOf, isEmptyForm } from "./form-model.ts";
 import { queuedMessage, useRunNow } from "./run-now.ts";
-import { browserTimeZone, newSchedule, scheduleForm, scheduleFormValue, scheduleOf } from "./schedule-form.ts";
+import { browserTimeZone } from "./clock.ts";
+import { newSchedule, scheduleForm, scheduleFormValue, scheduleOf } from "./schedule-form.ts";
 import { type SentencePart, sentence } from "./sentence.ts";
 import SettingsForm from "./SettingsForm.vue";
 import { useUnsavedChanges } from "./unsaved-changes.ts";
