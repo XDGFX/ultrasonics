@@ -443,6 +443,24 @@ function sendQuitEvent() {
 		],
 		{ stderr: "pipe" },
 	);
+	if (quit.exitCode !== 0) {
+		for (const command of [
+			["lsappinfo", "list"],
+			["mdfind", `kMDItemCFBundleIdentifier == '${BUNDLE_ID}'`],
+			["osascript", "-e", `POSIX path of (path to application id "${BUNDLE_ID}")`],
+			["ps", "-axo", "pid,ppid,command"],
+			[
+				"sh",
+				"-c",
+				`/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -dump | grep -B3 -A3 '${BUNDLE_ID}' | grep -E 'path:|identifier:|flags:'`,
+			],
+		]) {
+			const out = Bun.spawnSync(command, { stderr: "pipe" });
+			console.log(
+				`[DEBUG-q7c1] ${command.join(" ").slice(0, 80)}\n${out.stdout.toString()}${out.stderr.toString()}`,
+			);
+		}
+	}
 	expectThat(quit.exitCode === 0, `the quit Apple event failed: ${quit.stderr.toString()}`);
 }
 
@@ -499,7 +517,7 @@ if (app)
 				await eventually("a reopen to open the browser again", 5, openedTimes(2));
 
 				const runId = await startsARun(server);
-				sendQuitEvent();
+				console.log("[DEBUG-q7c1] first quit"); sendQuitEvent();
 				await eventually("the app to exit", 15, async () => (isRunning(pid) ? undefined : true));
 				expectThat(!existsSync(lockFile), "the lock file is still there after the quit");
 				const log = readFileSync(logFile, "utf8");
@@ -512,7 +530,7 @@ if (app)
 				const restarted = await start(copy);
 				const status = await runEnds(restarted, runId);
 				expectThat(status === "succeeded", `after the restart the run is ${status}`);
-				sendQuitEvent();
+				console.log("[DEBUG-q7c1] second quit"); sendQuitEvent();
 				const exited = await Promise.race([
 					restarted.child.exited,
 					Bun.sleep(15_000).then(() => "hung"),
