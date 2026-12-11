@@ -429,21 +429,33 @@ function isRunning(pid: number): boolean {
 	}
 }
 
-/** Sends the app the quit Apple event, which logout sends too, and checks it was answered. */
-function sendQuitEvent() {
-	const quit = Bun.spawnSync(
-		[
-			"osascript",
-			"-e",
-			"with timeout of 20 seconds",
-			"-e",
-			`tell application id "${BUNDLE_ID}" to quit`,
-			"-e",
-			"end timeout",
-		],
-		{ stderr: "pipe" },
-	);
-	expectThat(quit.exitCode === 0, `the quit Apple event failed: ${quit.stderr.toString()}`);
+/**
+ * Sends the app the quit Apple event, which logout sends too, and checks it was answered. An app
+ * started as a plain child checks in with LaunchServices a moment after it serves, and until then
+ * the event finds it not running (-600), so that is retried.
+ */
+async function sendQuitEvent() {
+	let stderr = "";
+	await eventually("the app to answer the quit Apple event", 10, async () => {
+		const quit = Bun.spawnSync(
+			[
+				"osascript",
+				"-e",
+				"with timeout of 20 seconds",
+				"-e",
+				`tell application id "${BUNDLE_ID}" to quit`,
+				"-e",
+				"end timeout",
+			],
+			{ stderr: "pipe" },
+		);
+		stderr = quit.stderr.toString();
+		if (quit.exitCode === 0) return true;
+		expectThat(stderr.includes("(-600)"), `the quit Apple event failed: ${stderr}`);
+		return undefined;
+	}).catch((error: unknown) => {
+		throw new CheckFailed(`${error instanceof Error ? error.message : error}: ${stderr}`);
+	});
 }
 
 /** Launches the app through LaunchServices, as a double-click in Finder does. */
@@ -499,7 +511,7 @@ if (app)
 				await eventually("a reopen to open the browser again", 5, openedTimes(2));
 
 				const runId = await startsARun(server);
-				sendQuitEvent();
+				await sendQuitEvent();
 				await eventually("the app to exit", 15, async () => (isRunning(pid) ? undefined : true));
 				expectThat(!existsSync(lockFile), "the lock file is still there after the quit");
 				const log = readFileSync(logFile, "utf8");
@@ -512,7 +524,7 @@ if (app)
 				const restarted = await start(copy);
 				const status = await runEnds(restarted, runId);
 				expectThat(status === "succeeded", `after the restart the run is ${status}`);
-				sendQuitEvent();
+				await sendQuitEvent();
 				const exited = await Promise.race([
 					restarted.child.exited,
 					Bun.sleep(15_000).then(() => "hung"),

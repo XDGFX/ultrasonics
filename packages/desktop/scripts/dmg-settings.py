@@ -15,8 +15,8 @@ icon_locations = {
 	".fseventsd": (250, 540),
 	".background.tiff": (410, 540),
 }
-# "ultrasonics", as the picture says, even where Finder shows every extension.
-hide_extensions = ["ultrasonics.app"]
+# No hide_extensions: hiding it sets Finder information on the bundle, which `codesign --strict`
+# rejects. Finder hides `.app` anyway unless someone has it show every extension.
 background = defines["background"]  # noqa: F821
 # The picture's 400 pt plus macOS 26's 32 pt title bar, which Finder counts in the window's size.
 window_rect = ((200, 120), (660, 432))
