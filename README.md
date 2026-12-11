@@ -8,6 +8,14 @@
 ultrasonics syncs music playlists between services by chaining plugins into an applet, which runs on
 a schedule, on an inbound webhook or as a manual run.
 
+On your own Windows PC, Mac or Linux computer, download the app from the newest 2.x release on the
+[releases page](https://github.com/XDGFX/ultrasonics/releases) and open it. It opens ultrasonics in
+your browser. [Install](https://xdgfx.github.io/ultrasonics/install#as-an-app) says which file to
+pick and how to open it the first time, since the app isn't signed. Its schedules run while the app
+is running, with or without its browser tab, but not while your computer is asleep or off.
+
+To keep them running on a home server that's always on, use Docker Compose:
+
 ```yaml
 services:
   ultrasonics:
@@ -22,8 +30,6 @@ services:
 
 Save that as `compose.yaml`, run `docker compose up -d`, and open `http://<your server>:5200`.
 There's no login, so keep port 5200 on a network you trust.
-Or run it as an app on your own Windows PC, Mac or Linux computer: [install](https://xdgfx.github.io/ultrasonics/install)
-covers both.
 Everything else is in the docs: **https://xdgfx.github.io/ultrasonics/**
 
 > [!IMPORTANT]

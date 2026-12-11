@@ -4,15 +4,15 @@ Find what you're seeing below. Each entry quotes the message or status as ultras
 
 ## where the logs are
 
-ultrasonics writes its log to the container's output. With the example compose file:
+The app writes its log to `logs/ultrasonics.log` in [its data folder](/install#where-it-keeps-your-data).
+
+In Docker, ultrasonics writes its log to the container's output. With the example compose file:
 
 ```sh
 docker compose logs ultrasonics
 ```
 
 Add `-f` to follow it. For more detail, set `LOG_LEVEL: debug` under `environment:` in the compose file, removing the `#` and the space after it from `environment:` if it has one.
-
-The app writes its log to `logs/ultrasonics.log` in [its data folder](/install#where-it-keeps-your-data).
 
 Each run also keeps its own log, at the foot of the run's page: see [the log](/applets#the-log).
 
