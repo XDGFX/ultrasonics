@@ -3,8 +3,9 @@
 Reads and writes playlists as `.m3u` and `.m3u8` files in a folder, the kind most music players
 and servers can open. Each file lists paths to your own music files.
 
-Both folders are paths inside the container. Mount your playlists and your music, then give their
-container paths, such as `/playlists` and `/music`, as [the install page](/install) shows.
+In the app, give each folder's full path on your computer. With Docker, mount your playlists and
+your music, then give their container paths, such as `/playlists` and `/music`, as
+[the install page](/install) shows.
 
 ## Input
 
@@ -37,22 +38,25 @@ the file held.
   - an empty playlist, or one with no song that has a file;
   - one whose name leaves nothing a file name can hold;
   - the second of two playlists in one run that would go to the same file.
-- When two existing files both fit a playlist, such as `Mix.m3u` and `mix.m3u`, neither is
-  written, so you can choose which to keep.
+- A file named exactly as the playlist is always the one written. When two existing files fit a
+  playlist and neither is named exactly as it, such as `Mix.m3u` and `mix.m3u` for `MIX`, neither
+  is written, so you can choose which to keep.
 - A read-only playlist file isn't replaced, and that playlist fails.
 - The output writes only to the top level of its folder.
 
 ## Paths your player sees
 
-If your player sees your music at a different path from ultrasonics, such as `D:/Music` on a
-Windows computer against `/music` in the container, set both folders in this plugin's settings:
+When the app runs on the same computer as your player, the paths usually match and you can leave
+this alone. If your player sees your music at a different path from ultrasonics, such as
+`D:\Music` on a Windows computer against `/music` in the container, set both folders in this
+plugin's settings:
 
 - **music folder in your playlists**: where your playlists say the music is, as your player wrote
   it;
-- **music folder for ultrasonics**: the same folder as the container sees it.
+- **music folder for ultrasonics**: the same folder as ultrasonics sees it.
 
-The input then reads `D:/Music/Album/Song.flac` as `/music/Album/Song.flac`, and the output writes
-it back as `D:/Music/Album/Song.flac`. Fill in both or neither. A path outside the folder is left as
+The input then reads `D:\Music\Album\Song.flac` as `/music/Album/Song.flac`, and the output writes
+it back as `D:\Music\Album\Song.flac`. Fill in both or neither. A path outside the folder is left as
 it is.
 
 ## Coming from v1
@@ -63,6 +67,8 @@ reads subfolders. Its backup retention becomes **backups to keep**.
 - **v1's filter** was a regular expression. It's converted to a name filter where possible.
   Otherwise it's kept as written and listed in the import report for you to edit.
 - **v1's two path prefixes** become the two music folders. They're paths inside v1's container, and
-  the import report reminds you of this. If only one was filled in, neither is imported.
+  the import report reminds you of this. If only one was filled in, neither is imported. In the
+  app, change the **playlists folder** and **music folder for ultrasonics** to full paths on your
+  computer.
 - **An output that searched subfolders** for existing playlists now writes only to the top level of
   its folder. The report says so.

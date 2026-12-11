@@ -5,9 +5,9 @@ list, a CSV for a spreadsheet, or a list of Spotify IDs for another tool.
 
 ## Output
 
-**folder** is a path inside the container, and it must already exist. Mount a folder of your own
-into the container and give its container path, as [the install page](/install) shows for
-`/playlists`.
+**folder** must already exist. In the app, give its full path on your computer. With Docker, mount
+a folder of your own into the container and give its container path, as
+[the install page](/install) shows for `/playlists`.
 
 **file name** decides which file each playlist goes into:
 
@@ -54,4 +54,5 @@ counted as unmatched, so `{isrc}` writes only the songs that have one.
 An applet that used v1's `custom file` output is imported with its folder, file name, pattern and
 existing-files choice. v1's playlist name setting becomes the file name. A value v2 refuses, such
 as a file name that doesn't end in one of the extensions above, is kept as you wrote it and flagged
-in the import report, so you can fix it in the form.
+in the import report, so you can fix it in the form. The folder is a path inside v1's container, so
+in the app, change it to the folder's full path on your computer.

@@ -16,8 +16,9 @@ First export your library as an XML file:
   library in your iTunes folder, so each run reads your current playlists without another export.
   Export with iTunes, not the newer Apple Music app for Windows.
 
-Put the file in a folder ultrasonics mounts, as [the install page](/install) shows for `/music`:
-for example `- /path/to/itunes:/itunes`. Then give the file's container path, such as
+In the app, give the file's full path on your computer as the **library file**. With Docker, put
+the file in a folder ultrasonics mounts, as [the install page](/install) shows for `/music`: for
+example `- /path/to/itunes:/itunes`. Then give the file's container path, such as
 `/itunes/Library.xml`, as the **library file**. The file must be readable by the user ultrasonics
 runs as, which `PUID` and `PGID` set.
 
@@ -43,8 +44,9 @@ Web radio stations and streams in a playlist are skipped, and the log counts the
 
 ## Music on another machine
 
-The library names each song's file as the Mac or PC that made it saw it. When ultrasonics sees your
-music somewhere else, give the two music folders in this plugin's settings, and it rewrites each
+The library names each song's file as the Mac or PC that made it saw it. With the app on that same
+Mac or PC, ultrasonics sees the same paths, so leave both music folders blank. When ultrasonics sees
+your music somewhere else, such as in a Docker container, give the two music folders in this plugin's settings, and it rewrites each
 path from one to the other:
 
 - **music folder in your playlists:** the music folder as the library names it;
@@ -59,8 +61,8 @@ library says your music was, so you can check the first folder against it.
 
 ## Moving playlists to a phone
 
-1. Copy your music folder to the machine ultrasonics runs on, and mount it as `/music`.
-2. Export your library and mount it, as under [Input](#input).
+1. Copy your music folder to the machine ultrasonics runs on. With Docker, mount it as `/music`.
+2. Export your library and give its path, as under [Input](#input).
 3. Make an applet that takes this input, then the
    [local music database](/plugins/local-music-database), so every song finds its file.
 4. Add an output:

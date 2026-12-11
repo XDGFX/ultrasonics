@@ -5,9 +5,10 @@ you can copy the folders onto a USB stick or an SD card for a car stereo or a po
 
 ## Output
 
-Mount the folder to export into once, when you install ultrasonics, as
-[the install page](/install) shows for `/music`: for example `- /path/to/export:/export`. Then give
-its container path, such as `/export`, as the **export folder**. It must already exist.
+In the app, give the full path on your computer of the folder to export into as the **export
+folder**. With Docker, mount it once, when you install ultrasonics, as [the install page](/install)
+shows for `/music`: for example `- /path/to/export:/export`. Then give its container path, such as
+`/export`, as the **export folder**. Either way, it must already exist.
 
 Each run, every playlist the output receives becomes a folder of the playlist's name in the export
 folder, holding:
@@ -42,7 +43,8 @@ removes nothing, so a broken input never empties the export.
 It never touches a file it didn't put there, so your own files in the same folders are safe.
 
 Before copying anything, the output checks the export folder has room for what the run copies,
-counting what the removals free. If it hasn't, it copies nothing: each playlist that needs a copy
+counting the space freed by removing the folders of playlists the applet stopped sending, but not
+by removing songs that left a playlist. If it hasn't, it copies nothing: each playlist that needs a copy
 fails, saying how much space the run needs, and the rest are still brought up to date. The run's
 last line gives how many playlists and songs the export folder holds, and their size.
 
@@ -59,7 +61,7 @@ last line gives how many playlists and songs the export folder holds, and their 
   - one whose folder is already in the export folder but wasn't made by this output, such as a
     folder you made or one another applet exports to.
 - Folder and file names are shortened, so they fit a car's display, and characters a USB stick
-  can't hold, such as `/`, `:` and `?`, are removed, as are emoji.
+  can't hold, such as `/`, `:` and `?`, are removed, as are most emoji.
 - If the export folder still runs out of space while copying a playlist, that playlist fails and its
   playlist file keeps the songs it had. Later playlists that need a copy fail too.
 - If the export folder is missing, nothing is written and the run fails.

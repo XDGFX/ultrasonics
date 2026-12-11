@@ -18,7 +18,7 @@ In ultrasonics, open **settings**, choose `subsonic` under **services:**, fill i
 
 - **Server URL**: the server's address, with its port and any path it's served under, such as
   `http://192.168.1.10:4533` for Navidrome's usual port, or `https://example.net/music` behind a
-  reverse proxy. It must be reachable from the ultrasonics container. If the server answers with a
+  reverse proxy. It must be reachable from wherever ultrasonics runs. If the server answers with a
   redirect, the connection is refused: enter the address it answers on directly.
 - **Verify the TLS certificate**: turn this off if the server uses a self-signed certificate over
   `https`.
@@ -32,12 +32,14 @@ To sign in, use an API key, or a username and password:
 
 The key or password is stored encrypted and never shown again.
 
-**A refused key or password** stops the run at once, and isn't tried again: Navidrome locks out every
-sign-in, even a correct one, after five failures in 20 seconds from one address. Check what you
-entered, then press **test and save** again.
+**A refused key or password** stops the run at once, and isn't tried again within it: Navidrome
+locks out every sign-in, even a correct one, after five failures in 20 seconds from one address. A
+scheduled or webhook-started run that wrote nothing is retried once, 5 minutes later, well outside
+that window. Check what you entered, then press **test and save** again.
 
 Prefer `https` for a server you reach over a network you don't trust. Over plain `http`, a server
-without OpenSubsonic's form posts receives the sign-in token in the address of every request.
+without OpenSubsonic's form posts receives, in the address of every request, the API key itself or,
+with a password, a sign-in token made from it.
 
 ## Input
 
@@ -89,9 +91,10 @@ empties a playlist.
 
 - **Large libraries.** Reading the library takes one request per 500 songs, every run. The output
   refuses a library of more than 250,000 songs and writes nothing. Two outputs reading libraries
-  near that size at once can still pass the container's memory limit, which restarts it.
-- **Long playlists** are written in parts. If a later part fails, the playlist keeps the first part
-  and is reported as failed. The next run finishes it.
+  near that size at once can still pass a Docker container's memory limit, which restarts it. That
+  limit doesn't apply to the app.
+- **Long playlists** are written in parts. If a later part fails, the playlist keeps the parts
+  already written and is reported as failed. The next run finishes it.
 - **One failure per playlist.** If the server refuses a playlist, only that playlist fails and the
   output moves on.
 - **Changing the server's address** (its host, port or path) means playlists are found by name

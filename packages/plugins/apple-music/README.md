@@ -33,4 +33,4 @@ Playlists are read in the order you list them. These are skipped, with a warning
   and nothing can be written to Apple Music.
 - **Apple can change its page.** If it does, runs fail until the plugin is updated.
 - **Apple's website terms** don't allow its pages to be read automatically. The plugin reads one
-  page per playlist per run, one at a time, but Apple could still block your server's address.
+  page per playlist per run, one at a time, but Apple could still block your server's address, or, with the app, your home connection's.

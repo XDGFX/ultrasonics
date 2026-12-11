@@ -6,7 +6,7 @@ applet would send before you point it at a real output.
 ## Output
 
 For each playlist, the log shows its name and how many songs it holds, then one line per song: its
-position, artists and title, then its album, its ID on each service, its ISRC and its file path,
+position, artists and title, then its album, its ID on each service, its ISRC and its file location,
 where the song has them.
 
 Use it as a dry run: build the applet with this output, run it by hand, and read the run's log.

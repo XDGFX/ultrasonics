@@ -12,7 +12,7 @@ export const outputSettings = z.object({
 			.refine(isAbsolutePath, "Expected an absolute path, such as /playlists"),
 		{
 			title: "playlists folder",
-			description: "The folder to write .m3u8 files to, as ultrasonics sees it.",
+			description: "The folder to write .m3u and .m3u8 files to, as ultrasonics sees it.",
 			placeholder: "/playlists",
 		},
 	),

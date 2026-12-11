@@ -6,9 +6,9 @@ written as a playlist file that points at your files.
 
 ## Modifier
 
-Set **music folder** once, in this plugin's settings. It serves every applet. It's a path inside
-the container: mount your music and give its container path, such as `/music`, as
-[the install page](/install) shows. The **check** button says whether ultrasonics can see and list
+Set **music folder** once, in this plugin's settings. It serves every applet. In the app, give the
+folder's full path on your computer. With Docker, mount your music and give its container path,
+such as `/music`, as [the install page](/install) shows. The **check** button says whether ultrasonics can see and list
 it.
 
 Each run, the modifier brings its index of your music folder up to date, then looks for a file for
@@ -27,7 +27,8 @@ every song that doesn't have one yet:
 ## Limits
 
 - If the folder holds no music files but the index does, the run fails and the index is kept.
-  This usually means the folder isn't mounted.
+  This usually means the folder isn't mounted, or, in the app, that its drive isn't connected or
+  the folder has moved.
 - The index is kept in the config directory. Deleting it is safe: the next run rebuilds it.
 - A damaged index is kept as `library.db.damaged` beside the new one, replacing any older damaged
   copy, and the index is rebuilt.
@@ -35,5 +36,5 @@ every song that doesn't have one yet:
 ## Coming from v1
 
 v1's music folder setting is imported. It's the path inside v1's container, so if v2's container
-mounts your music somewhere else, change it in this plugin's settings. The import report reminds
-you. v1's fuzzy ratio is dropped, since v2 has no match thresholds.
+mounts your music somewhere else, change it in this plugin's settings. In the app, change it to the
+folder's full path on your computer. The import report reminds you. v1's fuzzy ratio is dropped, since v2 has no match thresholds.

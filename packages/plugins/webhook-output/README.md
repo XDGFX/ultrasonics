@@ -1,7 +1,7 @@
 # Webhook output
 
 Sends each run's playlists to an address you choose, as signed JSON, so another program can act on
-them: a tool with an HTTP API, or a small listener on your host that runs a command.
+them: a tool with an HTTP API, or a small listener on your computer or server that runs a command.
 
 This is not the applet's webhook. That one starts a run; this one sends what a run produced.
 
@@ -11,7 +11,7 @@ Every request is signed with a secret that only ultrasonics and your receiver kn
 can refuse requests from anyone else.
 
 In ultrasonics, open **settings**, choose `webhook-output` under **services:**, enter a
-**signing secret** and save it.
+**signing secret** and choose **test and save**.
 
 - Use any long random text, at least 16 characters, such as one your password manager makes.
 - Give your receiver the same text.
@@ -26,7 +26,8 @@ One secret signs the requests of every webhook output you add.
 `http://192.168.1.10:9000/hooks/ultrasonics`.
 
 - It must start `http://` or `https://`, and can't hold a username or password.
-- It must be reachable from the ultrasonics container. An address on your own network is fine.
+- It must be reachable from wherever ultrasonics runs: your computer for the app, the container
+  with Docker. An address on your own network is fine.
 - Its path and query are never written to the run's log, so a token in them stays out of it.
 
 ### what is sent
@@ -119,7 +120,11 @@ or old, and the run shows it.
 - An empty playlist isn't sent. If every playlist is empty, no request is made.
 - A redirect isn't followed. Enter the address it redirects to.
 - A request is at most 16 MiB. Past that, nothing is sent and the run says so.
-  The run's log gives each request's size, so you can raise your receiver's limit if it needs it.
-- A failed run is retried once, so the same playlists can arrive twice. Each request is the whole
-  of each playlist, not a change to it.
-- `location` is the file's path inside the ultrasonics container, not on your host.
+  The run's log gives a request's size when it's sent and when it's too large, so you can raise
+  your receiver's limit if it needs it. When your receiver refuses a request, the log gives only
+  its answer, such as `http://192.168.1.10:9000 answered 413.`
+- A scheduled or webhook-started run that wrote nothing, after a failure that may pass, is retried
+  once, 5 minutes later. So the same playlists can arrive twice. Each request is the whole of each
+  playlist, not a change to it.
+- `location` is the file's real path in the app. With Docker, it's the path inside the container,
+  not on your host.
