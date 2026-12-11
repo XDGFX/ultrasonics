@@ -50,7 +50,7 @@ your music somewhere else, such as in a Docker container, give the two music fol
 path from one to the other:
 
 - **music folder in your playlists:** the music folder as the library names it;
-- **music folder for ultrasonics:** the same folder as ultrasonics sees it, such as `/music`.
+- **music folder for ultrasonics:** the same folder, by its full path on the computer running ultrasonics, or inside the container in Docker, such as `/music`.
 
 For Music on a Mac, the first is usually `/Users/<you>/Music/Music/Media.localized/Music`. For iTunes
 on Windows, it is usually `C:/Users/<you>/Music/iTunes/iTunes Media/Music`. A folder on a network

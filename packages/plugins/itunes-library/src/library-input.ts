@@ -230,7 +230,7 @@ class PlaylistReader {
 		let line = `"${name}": ${unlocated} of ${total} songs have no music file ultrasonics can see, so they carry no location. Put the local music database after this input to find them by their tags.`;
 		if (unlocated === total) {
 			line +=
-				" If your music is somewhere else on the computer running ultrasonics, or in Docker inside the container, check the music folders in this plugin's settings.";
+				" If your music is somewhere else on the computer running ultrasonics, or inside the container in Docker, check the music folders in this plugin's settings.";
 			if (this.#musicFolder) line += ` The library says its music was in ${this.#musicFolder}.`;
 		}
 		this.log.warn(line);

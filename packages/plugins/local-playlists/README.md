@@ -53,7 +53,7 @@ plugin's settings:
 
 - **music folder in your playlists**: where your playlists say the music is, as your player wrote
   it;
-- **music folder for ultrasonics**: the same folder as ultrasonics sees it.
+- **music folder for ultrasonics**: the same folder, by its full path on the computer running ultrasonics, or inside the container in Docker.
 
 The input then reads `D:\Music\Album\Song.flac` as `/music/Album/Song.flac`, and the output writes
 it back as `D:\Music\Album\Song.flac`. Fill in both or neither. A path outside the folder is left as
