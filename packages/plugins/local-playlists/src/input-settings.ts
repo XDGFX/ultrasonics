@@ -12,7 +12,8 @@ export const inputSettings = z.object({
 			.refine(isAbsolutePath, "Expected an absolute path, such as /playlists"),
 		{
 			title: "playlists folder",
-			description: "The folder holding your .m3u and .m3u8 files, as ultrasonics sees it.",
+			description:
+				"The folder holding your .m3u and .m3u8 files: its full path on the computer running ultrasonics, or inside the container in Docker.",
 			placeholder: "/playlists",
 		},
 	),

@@ -143,7 +143,7 @@ export async function scanMusicFolder(
 	// deleted whole, so the index is kept and the run fails.
 	if (listed === 0 && unlisted.length === 0 && known.size > 0) {
 		throw new Error(
-			`The ${MUSIC_FOLDER} ${musicDir} holds no music files, though ${known.size} were indexed on an earlier run. If it is a mount, check that it is mounted; if your music has moved, choose its folder in this plugin's settings.`,
+			`The ${MUSIC_FOLDER} ${musicDir} holds no music files, though ${known.size} were indexed on an earlier run. If it is on a drive or a Docker mount, check that it is connected; if your music has moved, choose its folder in this plugin's settings.`,
 		);
 	}
 	for (const { folder, error } of unlisted) {

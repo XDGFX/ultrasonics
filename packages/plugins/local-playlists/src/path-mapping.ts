@@ -36,7 +36,8 @@ export const pathMapping = z
 		}),
 		localRoot: withMeta(root, {
 			title: "music folder for ultrasonics",
-			description: "The same folder, as ultrasonics sees it.",
+			description:
+				"The same folder: its full path on the computer running ultrasonics, or inside the container in Docker.",
 			placeholder: "/music",
 		}),
 	})

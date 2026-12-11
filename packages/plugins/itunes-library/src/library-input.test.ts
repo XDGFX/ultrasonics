@@ -231,7 +231,7 @@ describe("songs", () => {
 		const { songs, logs } = await readInputs({ file, filter: "road trip south" });
 		expect(songs.playlists[0]?.songs.every((song) => song.location === undefined)).toBe(true);
 		expect(lines(logs, "warn")).toEqual([
-			`"Road Trip South": 2 of 2 songs have no music file ultrasonics can see, so they carry no location. Put the local music database after this input to find them by their tags. If your music is mounted, check the music folders in this plugin's settings. The library says its music was in /Users/sam/Music/Music/Media.localized/.`,
+			`"Road Trip South": 2 of 2 songs have no music file ultrasonics can see, so they carry no location. Put the local music database after this input to find them by their tags. If your music is somewhere else on the computer running ultrasonics, or in Docker inside the container, check the music folders in this plugin's settings. The library says its music was in /Users/sam/Music/Music/Media.localized/.`,
 		]);
 		expect(lines(logs, "debug")).toEqual([
 			`"Road Trip South": looked for ${macMusicFolder}/${macFiles.minorBlues}, ${macMusicFolder}/${macFiles.sunMoon}`,
@@ -243,7 +243,7 @@ describe("songs", () => {
 		const file = scratch.fixture("itunes-windows.xml");
 		const { logs } = await readInputs({ file, filter: "weekend" }, mapping);
 		expect(lines(logs, "warn")).toEqual([
-			`"Weekend": 1 of 1 songs have no music file ultrasonics can see, so they carry no location. Put the local music database after this input to find them by their tags. If your music is mounted, check the music folders in this plugin's settings.`,
+			`"Weekend": 1 of 1 songs have no music file ultrasonics can see, so they carry no location. Put the local music database after this input to find them by their tags. If your music is somewhere else on the computer running ultrasonics, or in Docker inside the container, check the music folders in this plugin's settings.`,
 		]);
 	});
 

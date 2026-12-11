@@ -3,7 +3,7 @@ import type { InstanceMapping, Mapping } from "../mapping.ts";
 import { convertV1Filter } from "../v1-filter.ts";
 
 export const LOCAL_ROOT_NOTE =
-	"local playlists: the music folder for ultrasonics is the path inside v1's container. Mount your music at the same place in v2's container, or change it in the plugin's settings.";
+	"local playlists: the music folder for ultrasonics is the path inside v1's container. If ultrasonics sees your music somewhere else, change it in the plugin's settings to the path on this computer, or inside the container in Docker.";
 
 export const ONE_ROOT_NOTE =
 	"local playlists: v1 had only one of its two prepends filled in, so neither was imported. Set both music folders in the plugin's settings if your playlists need them.";

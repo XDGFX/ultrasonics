@@ -31,7 +31,8 @@ export const outputSettings = z.object({
 			.refine(isAbsolute, "The folder must be an absolute path, such as /playlists"),
 		{
 			title: "folder",
-			description: "The folder the files are written into. It must already exist.",
+			description:
+				"The folder the files are written into: its full path on the computer running ultrasonics, or inside the container in Docker. It must already exist.",
 			placeholder: "/playlists",
 		},
 	),
