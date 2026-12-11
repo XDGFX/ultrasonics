@@ -13,4 +13,5 @@ The Mac disk image's background, `dmg-background.png` and `dmg-background@2x.png
 `dmg-background.html` at 1x and 2x: its comment says how. `app-bundle.ts` joins them into one TIFF,
 and `scripts/dmg-settings.py` puts the two icons where the picture expects them. Over a background,
 Finder draws the icons' names in black whatever the appearance, so on this dark picture they all but
-vanish: the picture's own line, "drag ultrasonics onto Applications", names both instead.
+vanish: the picture's own line, "drag ultrasonics onto Applications", names both instead. The layout
+has no setting for that colour, and its stored background colour doesn't change it (tried `#111`).
