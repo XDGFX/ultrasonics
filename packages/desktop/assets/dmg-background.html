@@ -2,7 +2,9 @@
 <!--
 	The disk image's background: open in a browser and screenshot #stage at 660 x 400, once at 1x
 	as dmg-background.png and once at 2x as dmg-background@2x.png. Finder puts the two icons
-	centred at (170, 215) and (490, 215), as app-bundle.ts's DMG_ICONS says; move both together.
+	centred at (170, 195) and (490, 195), as scripts/dmg-settings.py says; move both together. Finder
+	draws each name in black about 83 pt below its icon's centre, over the tags here, whatever the
+	appearance. Keep what matters above 340 pt: a path bar, if someone shows one, covers the rest.
 -->
 <html lang="en-GB">
 <head>
@@ -15,12 +17,15 @@ html, body { margin: 0; }
 .stage { position: relative; width: 660px; height: 400px; overflow: hidden; background: #111111 url(../../web/public/static.png); font-family: "Roboto Mono", monospace; color: #f2f2f2; }
 
 /* The lockup, as LogoLockup.vue draws it. */
-.lockup { position: absolute; top: 34px; left: 0; right: 0; margin: auto; width: max-content; display: grid; line-height: 1; font-size: 40px; }
+.lockup { position: absolute; top: 26px; left: 0; right: 0; margin: auto; width: max-content; display: grid; line-height: 1; font-size: 40px; }
 .name { font-family: "Montserrat Alternates", sans-serif; font-weight: 700; color: #fff; text-shadow: -0.04em 0.03em 0 #1ce5b5, 0.04em -0.03em 0 #e234ce; }
 .kana { display: flex; justify-content: space-between; margin-top: 0.16em; padding: 0 0.1em; font-family: "Noto Sans JP", sans-serif; font-weight: 700; font-size: 0.34em; color: #e234ce; }
 
-.arrow { position: absolute; left: 262px; top: 197px; }
-.hint { position: absolute; left: 0; right: 0; top: 330px; text-align: center; font-size: 13px; color: #8a8a8a; }
+.arrow { position: absolute; left: 262px; top: 177px; }
+/* The white tags Finder's black names sit on, centred under each icon. */
+.tag { position: absolute; top: 268px; width: 128px; height: 20px; margin-left: -64px; border-radius: 10px; background: #f2f2f2; }
+.tag.app { left: 170px; } .tag.apps { left: 490px; }
+.hint { position: absolute; left: 0; right: 0; top: 300px; text-align: center; font-size: 13px; color: #8a8a8a; }
 .hint b { color: #1ce5b5; font-weight: 400; }
 .hint small { display: block; margin-top: 8px; font-size: 11px; color: #5c5c5c; }
 </style>
@@ -40,6 +45,7 @@ html, body { margin: 0; }
 		<use href="#arrow" fill="#e234ce" transform="translate(0.5 -0.5)"/>
 		<use href="#arrow" fill="#1ce5b5"/>
 	</svg>
+	<div class="tag app"></div><div class="tag apps"></div>
 	<p class="hint">drag <b>ultrasonics</b> onto <b>Applications</b><small>open it from there, and it keeps itself up to date.</small></p>
 </div>
 </body>

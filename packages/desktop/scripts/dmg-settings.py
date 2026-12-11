@@ -5,11 +5,12 @@ app = defines["app"]  # noqa: F821, dmgbuild supplies `defines`
 format = "UDRW"
 files = [app]
 symlinks = {"Applications": "/Applications"}
-icon_locations = {"ultrasonics.app": (170, 215), "Applications": (490, 215)}
+icon_locations = {"ultrasonics.app": (170, 195), "Applications": (490, 195)}
 # "ultrasonics", as the picture says, even where Finder shows every extension.
 hide_extensions = ["ultrasonics.app"]
 background = defines["background"]  # noqa: F821
-window_rect = ((200, 120), (660, 400))
+# The picture's 400 pt plus macOS 26's 32 pt title bar, which Finder counts in the window's size.
+window_rect = ((200, 120), (660, 432))
 default_view = "icon-view"
 icon_size = 128
 text_size = 12
