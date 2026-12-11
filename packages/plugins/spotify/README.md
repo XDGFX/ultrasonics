@@ -35,16 +35,17 @@ So the wizard picks the redirect URI from the address you opened ultrasonics at:
   `/services/spotify`. Spotify sends you straight back when you approve.
 - **Any other address**, such as `http://192.168.1.50:5200`: the redirect URI is
   `http://127.0.0.1:5200/services/spotify` instead. When you approve, Spotify sends your browser
-  there and the page won't load. That's expected. Copy the address from the address bar, paste it
-  into **paste the address you landed on:** in the wizard, and press **finish connecting**.
+  there and the page may not load. That's expected either way: copy the address from the address
+  bar, paste it into **paste the address you landed on:** in the wizard, and press
+  **finish connecting**.
 
 The redirect URI on your Spotify app must match the one the wizard shows. If you later open
 ultrasonics at a different kind of address, add the new redirect URI to your app too.
 
 ### Connect
 
-Press **connect** in the wizard's second step, sign in to Spotify if asked, and approve. The wizard
-then says **connected**.
+Once the app is saved, the wizard's step is **connect**. Press **connect**, sign in to Spotify if
+asked, and approve. The wizard then says **connected**.
 
 ### Development mode
 
@@ -79,8 +80,9 @@ Choose what to read under **source**:
 - **liked songs**: your Liked Songs as one playlist, called whatever you put in **playlist name**,
   newest first.
 
-Each playlist keeps its name, description and Spotify ID. Each song carries its title, artists,
-album, release date, length, whether it's explicit, its ISRC and its Spotify ID.
+Each playlist keeps its name, description and Spotify ID; liked songs has only its name. Each song
+carries its title, artists, album, release date, length, whether it's explicit, its ISRC and its
+Spotify ID.
 
 These are skipped with a warning:
 
@@ -110,8 +112,11 @@ The description is only set when the output creates a playlist, so your edits on
 
 **Matching.** A song read from Spotify is written as the same track. Any other song is searched for
 by its ISRC, then by its title and first artist, then by its title cut before any bracket, dash or
-colon. ultrasonics' matcher picks the best result, if any. Songs with no match are listed as
-unmatched in the run. A playlist with no matches is skipped, and nothing is created for it.
+colon. The first search that finds anything decides: ultrasonics' matcher picks the best of its
+results, if any, and the later searches aren't tried. A search Spotify rejects ends the song's
+searching. Songs with no match are listed as unmatched in the run. A track the playlist repeats is
+written once, and the repeats are listed as unmatched. A playlist with no matches is skipped, and
+nothing is created for it.
 
 ## Limits
 
@@ -120,7 +125,7 @@ unmatched in the run. A playlist with no matches is skipped, and nothing is crea
   waiting passes two minutes in one run of the input, or 15 minutes of the output, the run fails.
   Running it again later usually works.
 - **One failure per playlist.** If Spotify refuses a write, only that playlist fails and the output
-  moves on.
+  moves on. A refused connection or a rate limit is different: it stops the whole output.
 
 ## Coming from v1
 

@@ -42,15 +42,17 @@ The wizard picks the redirect URI from the address you opened ultrasonics at:
   `/services/tidal`. Tidal sends you straight back when you approve.
 - **Any other address**, such as `http://192.168.1.50:5200`: the redirect URI is
   `http://127.0.0.1:5200/services/tidal` instead. When you approve, Tidal sends your browser there
-  and the page won't load. That's expected. Copy the address from the address bar, paste it into
-  **paste the address you landed on:** in the wizard, and press **finish connecting**.
+  and the page may not load. That's expected either way: copy the address from the address bar,
+  paste it into **paste the address you landed on:** in the wizard, and press
+  **finish connecting**.
 
 The redirect URI on your Tidal app must match the one the wizard shows.
 
 ### Connect
 
-Press **connect** in the wizard's second step, sign in to Tidal if asked, and approve. The wizard
-then says **connected**. ultrasonics keeps the sign-in renewed for you.
+Once the app is saved, the wizard's step is **connect**. Press **connect**, sign in to Tidal if
+asked, and approve. The wizard then says **connected**. ultrasonics keeps the sign-in renewed for
+you.
 
 ### When it asks you to reconnect
 
@@ -58,7 +60,8 @@ A run fails and offers to reconnect when Tidal stops accepting the connection, s
 remove ultrasonics' access from your Tidal account. Reconnecting takes you back to the wizard. Your
 app stays registered.
 
-If **test** says Tidal refused the app, check the scopes ticked on it.
+Connecting checks the connection. If the wizard says **✗ couldn't connect** because Tidal refused
+the app, check the scopes ticked on it.
 
 ## Input
 
@@ -71,9 +74,9 @@ Choose what to read under **source**:
 - **favourite tracks**: your favourite tracks as one playlist, called whatever you put in
   **playlist name**, newest first.
 
-Each playlist keeps its name, description and Tidal ID. Each song carries its title, artists, album,
-release date, length, whether it's explicit, its ISRC and its Tidal ID. A track's version, such as
-"Remastered" or "Live", is kept in brackets in its title.
+Each playlist keeps its name, description and Tidal ID; favourite tracks has only its name. Each
+song carries its title, artists, album, release date, length, whether it's explicit, its ISRC and
+its Tidal ID. A track's version, such as "Remastered" or "Live", is kept in brackets in its title.
 
 These are skipped with a warning:
 
@@ -104,18 +107,21 @@ The description and visibility are only set when the output creates a playlist, 
 on Tidal stay.
 
 **Matching.** A song read from Tidal is written as the same track. A song from elsewhere is looked
-up by its ISRC, if it has one and Tidal lets your app do so. Otherwise it's searched for by its
-title and first artist, then by its title without anything in brackets or after a dash or colon.
-ultrasonics' matcher checks what was found. Songs with no match, and tracks Tidal no longer offers,
-are listed as unmatched in the run. A playlist with no matches is skipped, and nothing is created
-for it.
+up by its ISRC, if it has one and Tidal lets your app do so. If that finds tracks, ultrasonics'
+matcher picks from them and nothing is searched for. Otherwise it's searched for by its title and
+first artist, then by its title cut at the first bracket, dash or colon, until the matcher accepts
+a result. A search Tidal rejects ends the song's searching. Songs with no match, and tracks Tidal no
+longer offers, are listed as unmatched in the run. A track the playlist repeats is written once,
+and the repeats are listed as unmatched. A playlist with no matches is skipped, and nothing is
+created for it.
 
 ## Limits
 
-- **Rate limits.** When Tidal asks ultrasonics to slow down, it waits and tries again. After 15
-  minutes of waiting in one run, the run fails. Running it again later usually works.
+- **Rate limits.** When Tidal asks ultrasonics to slow down, it waits and tries again, at most three
+  times for each request. If a request is still refused, or the waiting passes 15 minutes in one
+  run of the input or of the output, the run fails. Running it again later usually works.
 - **Large playlists are slow to read.** Tidal returns about 20 items per request.
 - **Looking up by ISRC** may not be allowed for your app. If Tidal refuses, the log says so once
   and songs are found by search instead, which makes a large first sync slower.
 - **One failure per playlist.** If Tidal refuses a write, only that playlist fails and the output
-  moves on.
+  moves on. A refused connection or a rate limit is different: it stops the whole output.

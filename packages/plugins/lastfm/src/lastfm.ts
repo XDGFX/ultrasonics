@@ -32,7 +32,7 @@ export function createLastfmPlugin(options: LastfmPluginOptions) {
 	return definePlugin({
 		name: "lastfm",
 		description:
-			"Reads your listening history from Last.fm, and finds songs similar to a playlist's. Powered by AudioScrobbler.",
+			"Reads anyone's public listening history from Last.fm, and finds songs similar to a playlist's. Powered by AudioScrobbler.",
 		version: pluginVersion,
 		mode: ["songs", "playlists"],
 		auth: defineAuth({ service: "lastfm", flow: "token", fields: grantFields }),

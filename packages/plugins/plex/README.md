@@ -10,8 +10,10 @@ ultrasonics, open **settings**, choose `plex` under **services:**, fill in the f
 **test and save**. ultrasonics checks them with your server before saving.
 
 - **Server URL**: the server's address and port (`32400` unless you changed it), such as
-  `http://192.168.1.10:32400`. It must be reachable from the ultrasonics container. If the server
-  answers with a redirect, the connection is refused: enter the address it answers on directly.
+  `http://192.168.1.10:32400`. It must be reachable from the machine running ultrasonics. In the
+  app, a Plex server on the same computer is `http://127.0.0.1:32400`. In Docker, `localhost` is
+  the container, not your computer. If the server answers with a redirect, the connection is
+  refused: enter the address it answers on directly.
 - **Plex token**: Plex's help page,
   [Finding an authentication token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/),
   shows how to find it. In short: sign in to Plex Web, open **Get Info** on any item in your
@@ -53,8 +55,9 @@ the output:
 
 1. writes to the Plex playlist this applet wrote it to last time, even if you've renamed either
    since;
-2. otherwise, writes to the Plex playlist with the same name (if there's more than one, the
-   playlist is skipped);
+2. otherwise, writes to the Plex playlist with exactly the same name, matching case (if there's
+   more than one, the playlist is skipped). A Plex playlist already linked to another playlist, or
+   written to earlier in the run, isn't taken;
 3. otherwise, creates a new one.
 
 **Existing playlists**:
@@ -62,15 +65,17 @@ the output:
 - **append** (the default) adds the matched tracks the playlist doesn't already have, at the end.
 - **update** makes the playlist hold exactly the matched tracks, in the source's order.
 
-**Matching.** A song read from this Plex server is written as the same track. Any other song is
-searched for in the library by its title, and ultrasonics' matcher picks the best result, if any.
+**Matching.** A song read from this Plex server is written as the same track if that track is in
+the chosen library. Any other song is searched for in the library by its title, and ultrasonics' matcher picks the best result, if any.
 Songs with no match are listed as unmatched in the run. A playlist with no matches is skipped, and
 nothing is created for it.
 
 ## Limits
 
 - **One failure per playlist.** If Plex refuses a playlist, only that playlist fails and the output
-  moves on. An unreachable server or a refused token fails the whole run.
+  moves on. A refused token fails the whole run, as does a server that can't be reached when the
+  output starts. If the server stops answering part-way, each playlist it fails on fails, and the
+  output moves on.
 - **Playlists with no ID**, such as those read from a local playlist file, are found by name every
   run. Two of these with the same name each get a Plex playlist on the first run, then are skipped
   until you rename or delete one of the two Plex playlists.

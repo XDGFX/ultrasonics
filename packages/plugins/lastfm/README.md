@@ -51,10 +51,12 @@ similar.
   `* (similar)` makes `Gym (similar)` from `Gym`.
 - Only the new playlists go on to the rest of the applet. Turn on **keep the playlist's own songs**
   to put the source playlist's songs first in the new one.
-- A playlist the modifier made itself, such as `Gym (similar)`, is left out, so running it twice
-  doesn't make `Gym (similar) (similar)`.
-- No playlist is made when no song has an artist, or Last.fm knows none of the songs asked about.
-  The log says why.
+- A playlist whose name **playlist name** could have given, such as `Gym (similar)`, is left out,
+  so running it twice doesn't make `Gym (similar) (similar)`. Only the name is checked, ignoring
+  case, so a playlist of your own called `Gym (similar)` is left out too.
+- No playlist is made when no song has an artist, Last.fm knows none of the songs asked about,
+  every similar song is already in the playlist, or the run used up its 250 requests before asking
+  about any song. The log says why.
 
 Last.fm's answers are kept for seven days, for up to 5,000 songs, so running the modifier again over
 the same playlists makes few requests.

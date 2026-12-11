@@ -34,12 +34,12 @@ beyond YouTube.
 Google then sends you to `127.0.0.1` on the machine you're using:
 
 - If you opened ultrasonics at `http://127.0.0.1`, you land back in the wizard, connected.
-- From any other address, such as `http://192.168.1.50:5200` or an HTTPS address, the page won't
-  load. That's expected. Copy the address from the address bar, paste it into **paste the address
-  you landed on:** in the wizard, and press **finish connecting**.
+- From any other address, such as `http://192.168.1.50:5200` or an HTTPS address, the page may not
+  load. That's expected either way: copy the address from the address bar, paste it into **paste
+  the address you landed on:** in the wizard, and press **finish connecting**.
 
-If Google says it doesn't recognise the client, choose **use a different app** and enter the client
-ID and secret again.
+If Google doesn't recognise the client, the wizard says `That client ID and secret weren't
+recognised. Choose "use a different app" and enter them again`. Do that.
 
 ### When it asks you to reconnect
 
@@ -49,8 +49,8 @@ A run fails and offers to reconnect when Google ends the connection:
 - after six months unused;
 - when you remove ultrasonics' access from your Google account.
 
-**test** also tells you if the API isn't enabled in your project, or if your Google account has no
-YouTube channel yet.
+Connecting checks the connection too. If the API isn't enabled in your project, or your Google
+account has no YouTube channel yet, the wizard says **✗ couldn't connect** and why.
 
 If you connected before ultrasonics could write to YouTube, runs ask you to connect again once, so
 you can allow it to change your playlists.
@@ -74,6 +74,7 @@ Choose what to read under **source**:
 - **all** keeps every video.
 
 Each playlist keeps its name, description and YouTube ID, and its videos stay in YouTube's order.
+Liked videos has only its name.
 
 YouTube knows a video's title, channel and length, but not its artist or album, so ultrasonics
 works them out:
@@ -88,7 +89,7 @@ works them out:
 
 These are skipped with a warning:
 
-- a playlist you chose that YouTube won't return or can't read;
+- a playlist YouTube won't return or can't read;
 - deleted and private videos, videos that aren't music, and videos left with no title.
 
 ## Output
@@ -119,9 +120,10 @@ a live version, a cover or a ten-hour loop isn't chosen for a studio track. Expe
 than on other services. A song with no artist isn't searched for.
 
 Every search result is remembered, match or no match, so a later run doesn't search for that song
-again, whichever of your applets looked it up. YouTube only lets ultrasonics keep its answers for 30 days, so each one is checked again
-before then. A video YouTube has since removed is
-listed as unmatched and searched for again on the next run.
+again, whichever of your applets looked it up. YouTube only lets ultrasonics keep its answers for
+30 days, so a match is checked again after 25 days, and a "no match" is dropped after 30 days and
+searched for again. A video YouTube has since removed is listed as unmatched and searched for again
+on the next run.
 
 **A day at a time.** YouTube's daily quota limits how much the output does:
 
@@ -138,7 +140,8 @@ A playlist with nothing to write is skipped, and nothing is created for it.
 ## Limits
 
 - **Your project's quota** is 10,000 units a day, shared by everything that uses the project.
-  Reading costs a unit per 50 videos, plus one per playlist, so reading alone won't use it up. If
-  the quota runs out while reading, the input's run fails rather than read half a playlist.
-- **Rate limits.** When YouTube slows requests down, the input waits up to two minutes in a run
-  before it gives up.
+  Reading costs about two units per 50 videos, plus one per playlist, so reading alone won't use it
+  up. If the quota runs out while reading, the input's run fails rather than read half a playlist.
+- **Rate limits.** When YouTube slows requests down, ultrasonics waits and tries again, at most
+  three times for each request. If a request is still refused, or the waiting passes two minutes in
+  one run of the input or of the output, the run fails.
