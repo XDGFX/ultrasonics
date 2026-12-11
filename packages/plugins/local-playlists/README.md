@@ -56,8 +56,9 @@ plugin's settings:
 - **music folder for ultrasonics**: the same folder as ultrasonics sees it.
 
 The input then reads `D:\Music\Album\Song.flac` as `/music/Album/Song.flac`, and the output writes
-it back as `D:\Music\Album\Song.flac`. Fill in both or neither. A path outside the folder is left as
-it is.
+it back as `D:\Music\Album\Song.flac`. The output uses whichever separator you write the folder
+with, so `D:/Music` gives `D:/Music/Album/Song.flac`. Fill in both or neither. A path outside the
+folder is left as it is.
 
 ## Coming from v1
 

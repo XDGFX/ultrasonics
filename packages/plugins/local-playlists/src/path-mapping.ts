@@ -63,7 +63,7 @@ function trimSeparators(path: string, windows: boolean): string {
 /**
  * `path` with the root `from` swapped for `to`, matched on whole segments at the start only; a
  * path outside `from` comes back as written. Separators convert when exactly one root is
- * Windows-shaped.
+ * Windows-shaped; into Windows, to the separator `to` is written with.
  */
 export function mapPath(path: string, from: string, to: string): string {
 	const windows = isWindowsShaped(from);
@@ -79,6 +79,6 @@ export function mapPath(path: string, from: string, to: string): string {
 	const toWindows = isWindowsShaped(to);
 	let converted = rest;
 	if (windows && !toWindows) converted = rest.replace(/[\\/]/g, "/");
-	if (!windows && toWindows) converted = rest.replaceAll("/", "\\");
+	if (!windows && toWindows && to.includes("\\")) converted = rest.replaceAll("/", "\\");
 	return trimSeparators(to, toWindows) + converted;
 }
