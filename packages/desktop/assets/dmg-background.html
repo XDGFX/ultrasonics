@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-	The disk image's background: open in a browser and screenshot #stage at 660 x 900, once at 1x
+	The disk image's background: open in a browser and screenshot #stage at 660 x 700, once at 1x
 	as dmg-background.png and once at 2x as dmg-background@2x.png. Finder puts the two icons
 	centred at (170, 195) and (490, 195), as scripts/dmg-settings.py says; move both together. Finder
 	draws each name in black about 83 pt below its icon's centre, over the tags here, whatever the
@@ -16,7 +16,7 @@
 @font-face { font-family: "Noto Sans JP"; font-weight: 700; src: url(../../web/node_modules/@fontsource/noto-sans-jp/files/noto-sans-jp-119-700-normal.woff2); }
 @font-face { font-family: "Roboto Mono"; font-weight: 400; src: url(../../web/node_modules/@fontsource/roboto-mono/files/roboto-mono-latin-400-normal.woff2); }
 html, body { margin: 0; }
-.stage { position: relative; width: 660px; height: 900px; overflow: hidden; background: #111111 url(../../web/public/static.png); font-family: "Roboto Mono", monospace; color: #f2f2f2; }
+.stage { position: relative; width: 660px; height: 700px; overflow: hidden; background: #111111 url(../../web/public/static.png); font-family: "Roboto Mono", monospace; color: #f2f2f2; }
 
 /* The lockup, as LogoLockup.vue draws it. */
 .lockup { position: absolute; top: 26px; left: 0; right: 0; margin: auto; width: max-content; display: grid; line-height: 1; font-size: 40px; }
@@ -36,8 +36,8 @@ html, body { margin: 0; }
 .hint small { display: block; margin-top: 8px; font-size: 11px; color: #5c5c5c; }
 
 /* Below the window, where only someone showing hidden files scrolls, past the silence: above the
-   picture file, which dmg-settings.py centres at (330, 690). */
-.hidden-track { position: absolute; left: 0; right: 0; top: 570px; text-align: center; font-size: 11px; color: #4a4a4a; }
+   two hidden items, which dmg-settings.py centres at y 540. */
+.hidden-track { position: absolute; left: 0; right: 0; top: 432px; text-align: center; font-size: 11px; color: #4a4a4a; }
 .hidden-track b { color: #e234ce; font-weight: 400; }
 .hidden-track small { display: block; margin-top: 6px; color: #333; }
 </style>
