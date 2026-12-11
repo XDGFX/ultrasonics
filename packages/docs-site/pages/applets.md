@@ -57,7 +57,7 @@ Each plugin works on whole **playlists**, on a flat list of **songs**, or on bot
 
 A run opens at its own address and updates as it goes. You can leave and come back, or open it later from the applets list: the glyph beside each applet opens its last run.
 
-The heading is the run's id and what it wrote, such as `120 songs written to plex` or `nothing written`. Under it:
+The heading is the run's id and what it wrote, such as `run <id> · 120 songs written to plex` or `run <id> · nothing written`. Under it:
 
 - **status:** where the run is, or how it ended (see [how a run ends](#how-a-run-ends)).
 - **by:** what started it: `manual`, `schedule` or `webhook`.
@@ -106,9 +106,9 @@ ultrasonics keeps the last 100 runs of each applet.
 | failed | ✗ | Nothing was written, and something went wrong. |
 | interrupted | ↯ | ultrasonics stopped while the run was going. |
 
-The applets list shows the glyph of each applet's last run, or `·` if it has never run.
+The applets list shows `⟳` while an applet is running and `⋯` while it's queued. Otherwise it shows the glyph of the applet's last run, or `·` if it has never run.
 
-**Interrupted** means the container stopped or restarted mid-run, for example when it reached its memory limit. The run keeps what it recorded so far, and isn't run again by itself.
+**Interrupted** means ultrasonics stopped mid-run: you quit the app, or the container stopped or restarted, for example when it reached its memory limit. The run keeps what it recorded so far, and isn't run again by itself.
 
 **A failed run is tried once more**, about five minutes later, when a schedule or webhook started it and the failure may pass: a plugin threw an error, or an output couldn't write a playlist. The run's log then ends with:
 

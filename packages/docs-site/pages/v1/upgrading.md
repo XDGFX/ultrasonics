@@ -1,6 +1,6 @@
 # upgrading from v1
 
-Version 2 runs on version 1's config directory. The first time it starts, it imports your version 1 applets from `ultrasonics.db`. It only reads that file and never changes it, so you can go back to version 1 at any time.
+Version 2 runs on version 1's config directory. The first time it starts, it imports your version 1 applets from `ultrasonics.db`. It only reads that file and never changes what's in it, so you can go back to version 1 at any time.
 
 This page is for version 1 in Docker. If you ran it outside Docker, start at [a v1 install outside Docker](#a-v1-install-outside-docker).
 
@@ -23,6 +23,7 @@ Every applet is imported under its version 1 name, **disabled**, so nothing runs
 | playlist merger | imported. [More](/plugins/playlist-merger#coming-from-v1) |
 | Deezer | applet skipped, with the reason. [More](/plugins/deezer#coming-from-v1) |
 | spotify mixer, system command | applet skipped, with the reason. [More](/v1/dropped) |
+| rickroll, skeleton | applet skipped: they were samples. [More](/v1/dropped#rickroll-and-skeleton) |
 | a filter written as a regular expression | converted to a [name filter](/plugins/#name-filter) where it can be, or listed for you to edit |
 
 A skipped applet isn't imported at all. The report shows its version 1 settings, so you can build it again.
@@ -169,11 +170,11 @@ For each applet:
 
 1. Open it with **✎** beside it on **applets**. An input or output whose service isn't connected yet shows `⚠` and the service's name, such as `⚠ spotify not connected`: connect it first.
 2. Choose **▶ run now**, and read the run as it happens. [Reading a run](/applets#reading-a-run) says what each part means.
-3. If it did what you expected, turn **enabled** on, beside the name, and choose **save**. Its schedule and webhook now run it.
+3. If it did what you expected, turn **enabled** on, beside the name, and choose **save**. Its schedule and webhook now run it. Until you enable it, the applets list shows `manual` or `on webhook` under **next**. After that, an applet with a schedule shows its next run there.
 
 ## going back to v1
 
-`ultrasonics.db` is never changed by version 2, so version 1 starts with your applets as you left them.
+Version 2 never changes what's in `ultrasonics.db`, so version 1 starts with your applets as you left them.
 
 1. `docker compose down`.
 2. In the compose file, change `image:` to `ghcr.io/xdgfx/ultrasonics:1`. If you had third-party plugins, put back the `/plugins` line under `volumes:`.

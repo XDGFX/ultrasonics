@@ -15,7 +15,7 @@ Then **save** the applet. **remove schedule** takes it off. An applet has at mos
 
 The schedule shows in the column and the applet's sentence as `every day at 07:00`, or as `every 2 weeks from 01 nov at 07:00` for anything else.
 
-A schedule takes your browser's time zone when you add or change it, and the panel shows it as **time zone:**. It keeps to that zone's clock whatever zone the server is in.
+A schedule takes your browser's time zone when you add or change it. The panel's **time zone:** shows your browser's zone now, which a saved schedule takes only when you change it. A schedule keeps to its zone's clock whatever zone the server is in.
 
 ### when it runs
 
@@ -24,7 +24,7 @@ A schedule takes your browser's time zone when you add or change it, and the pan
 - A run starts up to a minute late. Its **at:** shows when it actually started.
 - If your time zone has daylight saving, daily and weekly schedules keep their time of day when it starts or ends. Hourly ones move by an hour.
 - If ultrasonics was down when a run was due, the applet runs once when it starts again, however many runs it missed.
-- While the applet is disabled, its schedule doesn't run it, and enabling it again doesn't catch up. **next** still shows a time for a disabled applet, but it won't run then.
+- While the applet is disabled, its schedule doesn't run it, and enabling it again doesn't catch up. **next** may still show a time for a disabled applet, but it won't run then. An applet imported from version 1 shows `manual` or `on webhook` under **next** until you enable it.
 - If the applet is still running when its next run is due, that run waits and the applet shows **queued**. See [what queued means](/applets#what-queued-means).
 - A scheduled run that failed in a way that may pass is tried once more, about five minutes later, and **next** shows that time. [How a run ends](/applets#how-a-run-ends) says which failures count.
 
@@ -47,6 +47,8 @@ followed by the address and a copy button, and:
 Copy it now: ultrasonics can't show you the address again. If you lose it, regenerate it.
 
 The address is built from the one you opened ultrasonics at, such as `http://192.168.1.50:5200/api/hooks/<token>`. Whatever calls it must be able to reach that address.
+
+The app shows an address such as `http://127.0.0.1:5200/api/hooks/<token>`, which only the same computer can call. To call it from anywhere else, first [open it to your network](/install#opening-it-to-your-network), then use your computer's network address in its place.
 
 ### regenerating and removing it
 
