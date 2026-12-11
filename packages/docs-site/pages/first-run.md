@@ -10,13 +10,13 @@ Once you've saved an applet, ultrasonics opens on **applets**, the list of your 
 
 ## why there is no login
 
-ultrasonics starts with no login. This means whoever can reach port 5200 is the owner of this install, and nobody is asked to log in. An install has one account, created the first time it starts.
+ultrasonics starts with no login. This means whoever can reach it is the owner of this install, and nobody is asked to log in. The app can only be reached from your own computer until you open **network access** in settings. With Docker Compose, anyone who can reach the port you published can reach it. An install has one account, created the first time it starts.
 
 That's fine on a network you trust, such as your home network. If anyone you don't trust can reach the port, put a reverse proxy with a login in front of ultrasonics and switch the auth source to `proxy` in settings: see [behind a reverse proxy](/reverse-proxy). Your applets and connections are kept when you switch.
 
 ## the exposure banner
 
-While the auth source is `bootstrapped`, a request from a public address is still let in, but ultrasonics writes a warning to the container's log and shows a banner on every screen until you press **dismiss**:
+While the auth source is `bootstrapped`, a request from a public address is still let in, but ultrasonics writes a warning to its log and shows a banner on every screen until you press **dismiss**:
 
 > ⚠ this instance was reached from the public address `203.0.113.7` at today 09:14, while it asked nobody to log in. anyone who could reach it could use it.
 
@@ -31,11 +31,12 @@ The banner is a warning, not a block, and it can be wrong both ways:
 
 A service is something a plugin signs in to, such as Spotify or your Plex server. You connect each one once, and every applet that uses it shares the connection.
 
-The builder asks when you need to: a plugin whose service isn't connected shows **⚠ not connected**, and its panel has a **connect** link. Once connected, the wizard offers **back to** your applet, which comes back as you left it, unsaved changes included.
+The builder asks when you need to: a plugin whose service isn't connected shows a warning such as **⚠ spotify not connected**, and its panel has a link such as **connect spotify**. Once connected, the wizard offers **back to** your applet, which comes back as you left it, unsaved changes included.
 
 You can also connect ahead of time. Open **settings**. **services:** lists each service, whether it's connected, and which plugins use it. Choose **connect** beside one to open its wizard:
 
 - **Spotify** needs an app you register with Spotify yourself. The wizard shows the redirect URI to give that app and asks for its client ID, then sends you to Spotify to approve. [Spotify's page](/plugins/spotify#connecting) has every step.
+- **Tidal and YouTube** also need an app you register yourself: a Tidal app, or a Google Cloud project for YouTube. The wizard says what to register and asks for its details. [Tidal's page](/plugins/tidal#connecting) and [YouTube's page](/plugins/youtube#connecting) have every step.
 - **Plex, Last.fm and Subsonic** need details you type in, such as a server address and a token or key. **test and save** tries them against the service, and keeps nothing if they don't work. Each plugin's page says where to find them: [Plex](/plugins/plex#connecting), [Last.fm](/plugins/lastfm#connecting), [Subsonic](/plugins/subsonic#connecting).
 
 When it works, the wizard says **✓ connected.** When it doesn't, it gives the service's reason. Some plugins, such as Deezer's input and the local plugins, need no service at all.

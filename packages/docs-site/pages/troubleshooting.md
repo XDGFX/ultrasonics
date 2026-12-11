@@ -18,7 +18,7 @@ Each run also keeps its own log, at the foot of the run's page: see [the log](/a
 
 ## the container exits, naming a setting
 
-The container stops straight away, and its log says:
+ultrasonics exits as soon as it starts, Docker restarts it, and the log repeats:
 
 ```
 ultrasonics cannot start until these are fixed:

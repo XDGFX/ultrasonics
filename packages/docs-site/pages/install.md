@@ -98,7 +98,7 @@ While `HOST` is set, **settings** shows **network access** as `set by HOST`.
 
 ### updating it
 
-When a newer version is out, a notice at the top of every screen says so. Choose **update and restart**: ultrasonics downloads the new version, checks it against the release's checksums, lets any running applet finish, and restarts on it. The page reloads by itself once it's back. Your data stays in its folder, and an update made this way doesn't show the warning from [open it the first time](#open-it-the-first-time).
+When a newer version is out, a notice at the top of every screen says so. Choose **update and restart**: ultrasonics downloads the new version, checks it against the release's checksums, gives any running applet a few seconds to finish, and restarts on it. A run still going after that shows as interrupted. The page reloads by itself once it's back. Your data stays in its folder, and an update made this way doesn't show the warning from [open it the first time](#open-it-the-first-time).
 
 If the update can't be made, the notice says why and nothing changes. You can still update by hand:
 
@@ -147,7 +147,7 @@ docker compose logs ultrasonics
 ```
 
 - **`ultrasonics is listening on http://localhost:5000/ (auth source bootstrapped)`** means it started. That's the address inside the container: open your machine's address and port, as in step 5.
-- **`ultrasonics cannot start until these are fixed:`** means the container stopped. The lines after it say which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting).
+- **`ultrasonics cannot start until these are fixed:`** means it exited without starting. Docker keeps restarting it, so the same lines repeat in the log until you fix them. The lines after it say which setting to fix: see [the container exits, naming a setting](/troubleshooting#the-container-exits-naming-a-setting).
 
 Whenever you change `compose.yaml`, run `docker compose up -d` again for the change to take effect.
 
@@ -294,5 +294,5 @@ Set these under `environment:` in `compose.yaml`, removing the `#` and the space
 | `TZ` | The time zone schedules imported from version 1 keep to, such as `Europe/London`. Schedules you add take your browser's time zone. | `UTC` |
 | `V1_DATABASE` | Where version 1's database is, to import it. See [upgrading from v1](/v1/upgrading#a-v1-install-outside-docker). | `/config/ultrasonics.db` |
 | `DATA_DIR` | Where ultrasonics keeps its data inside the container. Leave it as it is. | `/config` |
-| `PORT` | The port ultrasonics listens on inside the container. To change the port you open, change `ports:` instead. | `5000` |
+| `PORT` | The port ultrasonics listens on inside the container. To change the port you open, change `ports:` instead. | `5000` in the image, so v1's `5200:5000` still works (the app uses `5200`) |
 | `HOST` | The IP address ultrasonics listens on inside the container. Leave it unset. | every address |

@@ -19,7 +19,7 @@ To keep them running on a home server that's always on, use Docker Compose:
 ```yaml
 services:
   ultrasonics:
-    image: ghcr.io/xdgfx/ultrasonics:2
+    image: ghcr.io/xdgfx/ultrasonics:beta
     restart: unless-stopped
     mem_limit: 1g
     ports:
@@ -33,9 +33,10 @@ There's no login, so keep port 5200 on a network you trust.
 Everything else is in the docs: **https://xdgfx.github.io/ultrasonics/**
 
 > [!IMPORTANT]
-> **Running v1?** `latest` is now 2.0. Changing the tag alone works: 2.0 starts, imports your applets
-> disabled, and leaves v1's database unchanged. Read [upgrading from v1](https://xdgfx.github.io/ultrasonics/v1/upgrading)
-> before you pull. To stay on v1, pin `ghcr.io/xdgfx/ultrasonics:1`. v1's code is
+> **Running v1?** 2.0 is in beta, under the `beta` tag. `latest` stays v1 until 2.0.0 is
+> released. Changing the tag alone works: 2.0 starts, imports your applets disabled, and leaves
+> v1's database unchanged. Read [upgrading from v1](https://xdgfx.github.io/ultrasonics/v1/upgrading)
+> before you pull. To stay on v1, keep the tag you run now. v1's code is
 > on the [`v1` branch](https://github.com/XDGFX/ultrasonics/tree/v1) and gets no further fixes,
 > security fixes included.
 
@@ -69,11 +70,14 @@ that shows every stage, what each output wrote, its unmatched songs, and the log
 | [plex](https://xdgfx.github.io/ultrasonics/plugins/plex) | Playlists on a Plex Media Server | | Playlists on a Plex Media Server |
 | [spotify](https://xdgfx.github.io/ultrasonics/plugins/spotify) | Your playlists, playlists you link, or your Liked Songs | | Playlists on your account |
 | [subsonic](https://xdgfx.github.io/ultrasonics/plugins/subsonic) | Playlists on a Subsonic-compatible server, such as Navidrome | | Playlists on that server |
+| [tidal](https://xdgfx.github.io/ultrasonics/plugins/tidal) | Your playlists, playlists you link, or your favourite tracks | | Playlists on your account |
+| [webhook-output](https://xdgfx.github.io/ultrasonics/plugins/webhook-output) | | | Each run's playlists, as signed JSON sent to an address you choose |
+| [youtube](https://xdgfx.github.io/ultrasonics/plugins/youtube) | Your playlists, playlists you link, or your Liked videos | | Playlists on your account |
 
 ## Upgrading from v1
 
 Keep your v1 `/config` volume and change the image tag. On first start 2.0 imports your
-applets once, disabled, and never changes v1's database, so going back to `:1` is a tag change.
+applets once, disabled, and never changes v1's database, so going back to v1 is a tag change.
 Spotify now needs your own Spotify app, and Last.fm your own API key.
 The [migration guide](https://xdgfx.github.io/ultrasonics/v1/upgrading) has every step.
 
