@@ -1,10 +1,12 @@
 <!doctype html>
 <!--
-	The disk image's background: open in a browser and screenshot #stage at 660 x 400, once at 1x
+	The disk image's background: open in a browser and screenshot #stage at 660 x 900, once at 1x
 	as dmg-background.png and once at 2x as dmg-background@2x.png. Finder puts the two icons
 	centred at (170, 195) and (490, 195), as scripts/dmg-settings.py says; move both together. Finder
 	draws each name in black about 83 pt below its icon's centre, over the tags here, whatever the
 	appearance. Keep what matters above 340 pt: a path bar, if someone shows one, covers the rest.
+	The window shows the top 400 pt; the rest is there so scrolling to the hidden picture file, with
+	hidden files shown, finds the same dark background, and the hidden track.
 -->
 <html lang="en-GB">
 <head>
@@ -14,7 +16,7 @@
 @font-face { font-family: "Noto Sans JP"; font-weight: 700; src: url(../../web/node_modules/@fontsource/noto-sans-jp/files/noto-sans-jp-119-700-normal.woff2); }
 @font-face { font-family: "Roboto Mono"; font-weight: 400; src: url(../../web/node_modules/@fontsource/roboto-mono/files/roboto-mono-latin-400-normal.woff2); }
 html, body { margin: 0; }
-.stage { position: relative; width: 660px; height: 400px; overflow: hidden; background: #111111 url(../../web/public/static.png); font-family: "Roboto Mono", monospace; color: #f2f2f2; }
+.stage { position: relative; width: 660px; height: 900px; overflow: hidden; background: #111111 url(../../web/public/static.png); font-family: "Roboto Mono", monospace; color: #f2f2f2; }
 
 /* The lockup, as LogoLockup.vue draws it. */
 .lockup { position: absolute; top: 26px; left: 0; right: 0; margin: auto; width: max-content; display: grid; line-height: 1; font-size: 40px; }
@@ -32,6 +34,11 @@ html, body { margin: 0; }
 .hint { position: absolute; left: 0; right: 0; top: 300px; text-align: center; font-size: 13px; color: #8a8a8a; }
 .hint b { color: #1ce5b5; font-weight: 400; }
 .hint small { display: block; margin-top: 8px; font-size: 11px; color: #5c5c5c; }
+
+/* Below the window, where only someone showing hidden files scrolls, past the silence. */
+.hidden-track { position: absolute; left: 0; right: 0; top: 760px; text-align: center; font-size: 11px; color: #4a4a4a; }
+.hidden-track b { color: #e234ce; font-weight: 400; }
+.hidden-track small { display: block; margin-top: 6px; color: #333; }
 </style>
 </head>
 <body>
@@ -51,6 +58,7 @@ html, body { margin: 0; }
 	</svg>
 	<div class="tag app"></div><div class="tag apps"></div>
 	<p class="hint">drag <b>ultrasonics</b> onto <b>Applications</b><small>open it from there, and it keeps itself up to date.</small></p>
+	<p class="hidden-track"><b>♪ track 00 · hidden track</b><small>you sat through the silence. thanks for listening all the way to the end.</small></p>
 </div>
 </body>
 </html>
