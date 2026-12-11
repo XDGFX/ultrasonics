@@ -13,7 +13,7 @@ export const inputSettings = z.object({
 		{
 			title: "library file",
 			description:
-				"The library or playlist you exported from Music or iTunes as XML, as ultrasonics sees it.",
+				"The library or playlist you exported from Music or iTunes as XML: its full path on the computer running ultrasonics, or inside the container in Docker.",
 			placeholder: "/itunes/Library.xml",
 		},
 	),

@@ -16,7 +16,8 @@ export const musicSettings = z.object({
 			.refine(isAbsolute, "Expected an absolute path, such as /music"),
 		{
 			title: MUSIC_FOLDER,
-			description: "The folder holding your music files, as ultrasonics sees it.",
+			description:
+				"The folder holding your music files: its full path on the computer running ultrasonics, or inside the container in Docker.",
 			placeholder: "/music",
 		},
 	),
