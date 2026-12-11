@@ -22,8 +22,12 @@ html, body { margin: 0; }
 .kana { display: flex; justify-content: space-between; margin-top: 0.16em; padding: 0 0.1em; font-family: "Noto Sans JP", sans-serif; font-weight: 700; font-size: 0.34em; color: #e234ce; }
 
 .arrow { position: absolute; left: 262px; top: 177px; }
-/* The white tags Finder's black names sit on, centred under each icon. */
-.tag { position: absolute; top: 268px; width: 128px; height: 20px; margin-left: -64px; border-radius: 10px; background: #f2f2f2; }
+/* The tags Finder's black names sit on, centred under each icon: the app's teal tag, with the
+   mark's pixel-notched corners. */
+.tag {
+	position: absolute; top: 268px; width: 128px; height: 20px; margin-left: -64px; background: #1ce5b5;
+	clip-path: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+}
 .tag.app { left: 170px; } .tag.apps { left: 490px; }
 .hint { position: absolute; left: 0; right: 0; top: 300px; text-align: center; font-size: 13px; color: #8a8a8a; }
 .hint b { color: #1ce5b5; font-weight: 400; }
