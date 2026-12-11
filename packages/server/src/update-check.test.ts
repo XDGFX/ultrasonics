@@ -9,6 +9,7 @@ import {
 	UpdateCheckResult,
 	UpdateCheckSetting,
 	UpdateInstallResult,
+	UpdateProgress,
 } from "./api.ts";
 import { AuthSource } from "./configuration.ts";
 import { operatorSettings, type UpdateCheckRecord } from "./operator-settings.ts";
@@ -308,6 +309,7 @@ describe("the update check", () => {
 				calls.push(release);
 				return { ok: true };
 			},
+			progress: () => ({ received: 512, total: 2048 }),
 		};
 		beforeEach(() => {
 			calls.length = 0;
@@ -324,6 +326,13 @@ describe("the update check", () => {
 		test("isn't offered by a build that can't replace itself", async () => {
 			const app = await install("2.0.0");
 			expect((await installRequest(app, "2.0.1")).status).toBe(404);
+			expect((await app.call("GET", "/api/instance/update/progress")).status).toBe(404);
+		});
+
+		test("reports how far the download has got", async () => {
+			const app = await install("2.0.0", { selfUpdater });
+			const response = await app.call("GET", "/api/instance/update/progress");
+			expect(await bodyOf(response, UpdateProgress)).toEqual({ received: 512, total: 2048 });
 		});
 
 		test("installs the release the check stored, by its tag", async () => {

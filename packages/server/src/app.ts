@@ -15,6 +15,7 @@ import {
 	UpdateDismissal,
 	UpdateInstallRequest,
 	type UpdateInstallResult,
+	type UpdateProgress,
 	type V1ImportReport,
 } from "./api.ts";
 import type { AppEnv, ClientAddress } from "./app-env.ts";
@@ -189,6 +190,11 @@ export async function createApp(deps: AppDeps) {
 						: outcome;
 			return c.json(result);
 		})
+		.get("/instance/update/progress", (c) =>
+			checksForUpdates && deps.selfUpdater
+				? c.json(deps.selfUpdater.progress() satisfies UpdateProgress)
+				: notFound("Updating in the app"),
+		)
 		.post(
 			"/instance/update/install",
 			// Before the body is read: only a build that can replace itself, and that checks, installs.

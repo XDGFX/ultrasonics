@@ -380,8 +380,11 @@ describe("updating in the app (ADR-0047)", () => {
 		});
 		await run(fake);
 		const updater = fake.booted[0]?.selfUpdater;
+		expect(updater?.progress()).toBeNull();
 		expect(await updater?.install({ version: "2.0.0-beta.6", tag })).toEqual({ ok: true });
 		expect(readFileSync(executable, "utf8")).toBe(newRelease);
+		// Full while it restarts: the release file's bytes, not the checksums'.
+		expect(updater?.progress()?.received).toBe(newRelease.length);
 
 		await eventually(() => expect(fake.exits).toEqual([0]));
 		expect(fake.events.slice(-2)).toEqual([
@@ -405,6 +408,7 @@ describe("updating in the app (ADR-0047)", () => {
 		await run(fake);
 		const result = await fake.booted[0]?.selfUpdater?.install({ version: "2.0.0-beta.6", tag });
 		expect(result?.ok).toBe(false);
+		expect(fake.booted[0]?.selfUpdater?.progress()).toBeNull();
 		expect(readFileSync(executable, "utf8")).toBe("old release");
 		await Bun.sleep(600);
 		expect(fake.exits).toEqual([]);

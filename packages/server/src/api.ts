@@ -119,6 +119,15 @@ export type UpdateCheckResult = z.infer<typeof UpdateCheckResult>;
 export const UpdateInstallRequest = z.object({ version: ReleaseVersion });
 export type UpdateInstallRequest = z.infer<typeof UpdateInstallRequest>;
 
+/**
+ * `GET /api/instance/update/progress`: how far the release's download has got, while an install
+ * runs, or `null` when none does. `total` is `null` when the server didn't say how big it is.
+ */
+export const UpdateProgress = z
+	.object({ received: z.int().nonnegative(), total: z.int().positive().nullable() })
+	.nullable();
+export type UpdateProgress = z.infer<typeof UpdateProgress>;
+
 /** Its answer: the app is restarting into the release, or why it couldn't, with nothing changed. */
 export const UpdateInstallResult = z.discriminatedUnion("ok", [
 	z.object({ ok: z.literal(true) }),

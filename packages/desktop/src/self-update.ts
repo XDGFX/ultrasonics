@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { chmod, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import type { InstallableRelease, SelfUpdater } from "@ultrasonics/server";
+import type { InstallableRelease, SelfUpdater, UpdateProgress } from "@ultrasonics/server";
 
 /** Where every release's files are published (ADR-0047 §2): never an address from the browser. */
 export const RELEASE_DOWNLOADS = "https://github.com/XDGFX/ultrasonics/releases/download";
@@ -134,16 +134,30 @@ const cantWriteThere = (error: unknown) =>
 /** The desktop app's updater: download, check, swap, restart (ADR-0047). */
 export function desktopSelfUpdater(system: SelfUpdateSystem): SelfUpdater {
 	let busy = false;
-	const download = async (url: string) => {
+	let progress: UpdateProgress = null;
+	/** Reads `url`; with `track`, counts the bytes into `progress` as they arrive. */
+	const download = async (url: string, track = false) => {
 		const response = await system.fetch(url, {
 			headers: { "User-Agent": DOWNLOAD_USER_AGENT },
 			signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
 		});
 		if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-		return new Uint8Array(await response.arrayBuffer());
+		if (!track || !response.body) return new Uint8Array(await response.arrayBuffer());
+		const length = Number(response.headers.get("content-length"));
+		const total = Number.isInteger(length) && length > 0 ? length : null;
+		const chunks: Uint8Array[] = [];
+		let received = 0;
+		progress = { received, total };
+		for await (const chunk of response.body) {
+			chunks.push(chunk);
+			received += chunk.byteLength;
+			progress = { received, total };
+		}
+		return Buffer.concat(chunks);
 	};
 
 	return {
+		progress: () => progress,
 		async install(release: InstallableRelease) {
 			const file = releaseFileName(system.platform, system.arch);
 			if (file === undefined)
@@ -157,7 +171,7 @@ export function desktopSelfUpdater(system: SelfUpdateSystem): SelfUpdater {
 				let bytes: Uint8Array;
 				try {
 					sums = new TextDecoder().decode(await download(`${base}/${CHECKSUMS_FILE}`));
-					bytes = await download(`${base}/${file}`);
+					bytes = await download(`${base}/${file}`, true);
 				} catch (error) {
 					system.logger.warn(
 						`The update to ${release.version} couldn't be downloaded: ${String(error)}`,
@@ -195,7 +209,11 @@ export function desktopSelfUpdater(system: SelfUpdateSystem): SelfUpdater {
 				return { ok: true as const };
 			} finally {
 				// Once restarting, it stays busy: the app is on its way out.
-				if (!restarting) busy = false;
+				// A failure clears the bar; a restart leaves it full until the app stops.
+				if (!restarting) {
+					busy = false;
+					progress = null;
+				}
 			}
 		},
 	};

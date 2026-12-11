@@ -1,3 +1,4 @@
+export type { UpdateProgress } from "./api.ts";
 export { type App, type AppDeps, createApp } from "./app.ts";
 export type { AppEnv, ClientAddress, Session } from "./app-env.ts";
 export { type BootOptions, type BootResult, boot } from "./boot.ts";

@@ -1,4 +1,4 @@
-import type { UpdateInstallResult } from "./api.ts";
+import type { UpdateInstallResult, UpdateProgress } from "./api.ts";
 
 /** A release the update check found, by the tag its files are published under. */
 export interface InstallableRelease {
@@ -13,4 +13,6 @@ export interface InstallableRelease {
  */
 export interface SelfUpdater {
 	install(release: InstallableRelease): Promise<UpdateInstallResult>;
+	/** How far the running install's download has got, or `null` when none is running. */
+	progress(): UpdateProgress;
 }

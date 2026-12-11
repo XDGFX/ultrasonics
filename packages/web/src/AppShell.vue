@@ -2,7 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { type RouteLocationRaw, useRoute } from "vue-router";
 import { type InstanceInfo, useApi } from "./api-client.ts";
-import { DOCKER_PULL, INSTANCE_REFRESH_MS, type UpdateState, useAppUpdate } from "./app-update.ts";
+import {
+	DOCKER_PULL,
+	downloaded,
+	downloadedLabel,
+	INSTANCE_REFRESH_MS,
+	type UpdateState,
+	useAppUpdate,
+} from "./app-update.ts";
 import { formatWhen } from "./clock.ts";
 import CopyValue from "./CopyValue.vue";
 import { MARK } from "./logo-assets.ts";
@@ -51,6 +58,19 @@ async function dismissUpdate(version: string) {
 const section = computed(() => route.meta.section);
 
 const { state: updating, install } = useAppUpdate(api);
+
+/** The bar under the notice while updating: how full, `undefined` for a size not known, and what it says. */
+const bar = computed((): { fill: number | undefined; text: string } | undefined => {
+	const state = updating.value;
+	if (state.kind === "restarting") return { fill: 1, text: "restarting on the new version…" };
+	if (state.kind !== "installing") return undefined;
+	const { progress } = state;
+	if (!progress) return { fill: 0, text: "starting the download…" };
+	if (progress.total && progress.received >= progress.total) {
+		return { fill: 1, text: "checking it, and putting it in place…" };
+	}
+	return { fill: downloaded(progress), text: `downloading: ${downloadedLabel(progress)}` };
+});
 const updateLabel: Record<UpdateState["kind"], string> = {
 	idle: "update and restart",
 	installing: "downloading…",
@@ -121,6 +141,19 @@ const updateLabel: Record<UpdateState["kind"], string> = {
 					<div v-if="instance.updates === 'docker'" class="pull" data-update="docker">
 						<span class="muted">to update:</span> <CopyValue :value="DOCKER_PULL" />
 					</div>
+					<div v-if="bar" class="progress" data-update="progress">
+						<div
+							class="track"
+							role="progressbar"
+							aria-label="updating"
+							aria-valuemin="0"
+							aria-valuemax="100"
+							:aria-valuenow="bar.fill === undefined ? undefined : Math.round(bar.fill * 100)"
+						>
+							<div class="fill" :class="{ unknown: bar.fill === undefined }" :style="{ width: `${(bar.fill ?? 1) * 100}%` }" />
+						</div>
+						<span class="muted" data-update="progress-text">{{ bar.text }}</span>
+					</div>
 					<p v-if="updating.kind === 'failed'" class="failed" role="alert" data-update="failed">✗ {{ updating.message }}</p>
 					<p v-else-if="updating.kind === 'slow'" class="failed" role="alert" data-update="slow">
 						ultrasonics hasn't come back yet. reload the page in a moment; if it still doesn't answer, open it again.
@@ -168,6 +201,19 @@ const updateLabel: Record<UpdateState["kind"], string> = {
 .notice .btn { white-space: nowrap; }
 .notice .pull { flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
 .notice .failed { flex-basis: 100%; margin: 0; color: var(--bad); }
+/* Square, in blocks, as the mark and the disk image's arrow are drawn. */
+.notice .progress { flex-basis: 100%; display: flex; align-items: center; gap: 12px; }
+.progress .track { flex: 0 1 320px; height: 10px; padding: 2px; border: 1px solid var(--line); background: var(--bg); }
+.progress .fill {
+	height: 100%; max-width: 100%; transition: width 0.4s steps(8);
+	background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px);
+}
+.progress .fill.unknown { animation: blocks 1s steps(4) infinite; }
+@keyframes blocks { to { background-position: 8px 0; } }
+@media (prefers-reduced-motion: reduce) {
+	.progress .fill { transition: none; }
+	.progress .fill.unknown { animation: none; }
+}
 .bar { grid-row: 2; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: rgb(17 17 17 / 0.85); }
 .crumbs { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
 .crumbs li + li::before { content: "›"; margin-right: 8px; }

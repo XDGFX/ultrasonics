@@ -113,6 +113,36 @@ describe("the update notice", () => {
 			expect(reload).toHaveBeenCalledTimes(1);
 		});
 
+		test.each([
+			["how much has come", { received: 12_300_000, total: 31_200_000 }, 0.39, "12.3 of 31.2 MB"],
+			[
+				"how much, when the size isn't known",
+				{ received: 5_000_000, total: null },
+				undefined,
+				"5.0 MB",
+			],
+			["that it's checking once it's all there", { received: 10, total: 10 }, 1, "checking it"],
+			["that it's starting, before the first bytes", null, 0, "starting the download"],
+		] as const)("while it downloads, the bar shows %s", async (_, installProgress, fill, text) => {
+			let finish = () => {};
+			const { wrapper } = await mountApp("/", {
+				...behind,
+				updates: "in-app",
+				installWaitsFor: new Promise<void>((done) => {
+					finish = done;
+				}),
+				installProgress,
+			});
+			await wrapper.get(`${NOTICE} [data-action="install-update"]`).trigger("click");
+			await settle();
+			const bar = wrapper.get('[data-update="progress"]');
+			expect(bar.get('[data-update="progress-text"]').text()).toContain(text);
+			const now = bar.get('[role="progressbar"]').attributes("aria-valuenow");
+			expect(now).toBe(fill === undefined ? undefined : String(Math.round(fill * 100)));
+			finish();
+			await settle();
+		});
+
 		test("says why an update failed, and doesn't reload", async () => {
 			const message = "The download didn't match the release's checksum.";
 			const { wrapper } = await mountApp("/", {

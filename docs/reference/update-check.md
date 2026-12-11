@@ -133,3 +133,9 @@ to Applications first. Otherwise it renames the new file into place,
 answers `{ ok: true }`, stops as quit does, and starts the new release, which waits for the old
 process to exit, opens no browser tab, and removes the copy set aside. The page polls
 `GET /api/instance` until the version changes, then reloads.
+
+While the install request is open, the page reads `GET /api/instance/update/progress` every half
+second and draws a bar under the notice: `{ received, total }` in bytes for the release file
+(`total` is `null` when GitHub sent no length), or `null` before the download starts and after a
+failure. It stays full while the app restarts. Like install, it answers `404` outside the desktop
+app.

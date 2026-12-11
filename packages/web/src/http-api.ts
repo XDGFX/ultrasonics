@@ -24,6 +24,7 @@ import {
 	type UpdateDismissal,
 	type UpdateInstallRequest,
 	UpdateInstallResult,
+	UpdateProgress,
 	V1ImportReport,
 	WebhookUrl,
 } from "@ultrasonics/server/api";
@@ -203,6 +204,7 @@ export function createHttpApi(options: HttpApiOptions): ApiClient {
 			read(UpdateInstallResult, "POST", "/instance/update/install", {
 				version,
 			} satisfies UpdateInstallRequest),
+		updateProgress: () => read(UpdateProgress, "GET", "/instance/update/progress"),
 		v1Import: {
 			get: () => read(V1ImportReport.nullable(), "GET", "/instance/v1-import"),
 			dismiss: () => act("POST", "/instance/v1-import/dismiss"),

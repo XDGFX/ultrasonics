@@ -32,6 +32,7 @@ import {
 	type UpdateCheckSetting,
 	type UpdateInstallResult,
 	type UpdateNotice,
+	type UpdateProgress,
 	type V1ImportReport,
 } from "./api-client.ts";
 import { type RunScript, type ScriptedRun, scriptedRun } from "./scripted-run.ts";
@@ -78,6 +79,9 @@ export interface FakeSeed {
 	updates?: "in-app" | "docker";
 	/** What installing the update answers; it succeeds, and the fake restarts on the new version, when absent. */
 	installResult?: UpdateInstallResult;
+	/** Installing answers once this settles, and reports `installProgress` until then. */
+	installWaitsFor?: Promise<unknown>;
+	installProgress?: UpdateProgress;
 	/** The v1 import's report; no import ran when absent. */
 	v1Import?: V1ImportReport;
 	/** The auth source in effect; the server's no-row default when absent. */
@@ -221,6 +225,7 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 		fixed: false,
 	};
 	let running = seed.version ?? "0.0.0-dev";
+	let installing = false;
 	const v1Import = seed.v1Import && { ...seed.v1Import };
 	let authSource: AuthSourceSettings = structuredClone(seed.authSource) ?? {
 		source: "bootstrapped",
@@ -362,6 +367,9 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 				throw new ApiError(404, "Updating in the app was not found");
 			if (update?.version !== version)
 				return { ok: false, message: "That release is no longer the one on offer." };
+			installing = true;
+			await seed.installWaitsFor;
+			installing = false;
 			const result = seed.installResult ?? { ok: true };
 			if (result.ok) {
 				running = update.version;
@@ -369,6 +377,7 @@ export function createFakeApi(seed: FakeSeed): ApiClient & { scripts: ScriptCont
 			}
 			return result;
 		},
+		updateProgress: async () => (installing ? (seed.installProgress ?? null) : null),
 		v1Import: {
 			get: async () => (v1Import ? { ...v1Import } : null),
 			dismiss: async () => {

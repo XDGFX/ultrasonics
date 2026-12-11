@@ -31,6 +31,7 @@ import type {
 	UpdateCheckSetting,
 	UpdateInstallResult,
 	UpdateNotice,
+	UpdateProgress,
 	V1ImportReport,
 	ValidationIssue,
 	WebhookUrl,
@@ -67,6 +68,7 @@ export type {
 	UpdateCheckSetting,
 	UpdateInstallResult,
 	UpdateNotice,
+	UpdateProgress,
 	V1ImportReport,
 };
 
@@ -103,6 +105,8 @@ export interface ApiClient {
 	dismissUpdate(version: string): Promise<void>;
 	/** Asks the desktop app to update to `version`, the one the notice names, and restart (ADR-0047). */
 	installUpdate(version: string): Promise<UpdateInstallResult>;
+	/** How far that install's download has got, or `null` when none is running. */
+	updateProgress(): Promise<UpdateProgress>;
 	v1Import: {
 		/** The v1 import's report, dismissed or not; `null` when no import ran. */
 		get(): Promise<V1ImportReport | null>;
