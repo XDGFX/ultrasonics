@@ -5,7 +5,14 @@ app = defines["app"]  # noqa: F821, dmgbuild supplies `defines`
 format = "UDRW"
 files = [app]
 symlinks = {"Applications": "/Applications"}
-icon_locations = {"ultrasonics.app": (170, 195), "Applications": (490, 195)}
+icon_locations = {
+	"ultrasonics.app": (170, 195),
+	"Applications": (490, 195),
+	# Shown only with hidden files on, and placed in the window's empty top corners: anywhere outside
+	# it, Finder would scroll to them, past the picture's edge.
+	".background.tiff": (70, 75),
+	".fseventsd": (590, 75),
+}
 # "ultrasonics", as the picture says, even where Finder shows every extension.
 hide_extensions = ["ultrasonics.app"]
 background = defines["background"]  # noqa: F821
