@@ -5,10 +5,14 @@ app = defines["app"]  # noqa: F821, dmgbuild supplies `defines`
 format = "UDRW"
 files = [app]
 symlinks = {"Applications": "/Applications"}
-# The hidden picture and .fseventsd are left where Finder puts them, outside the window: only
-# someone showing hidden files sees them, by scrolling. Placed inside, they push the window wider
-# than the picture and every icon off its mark (tried).
-icon_locations = {"ultrasonics.app": (170, 195), "Applications": (490, 195)}
+icon_locations = {
+	"ultrasonics.app": (170, 195),
+	"Applications": (490, 195),
+	# The hidden picture file, which only someone showing hidden files sees, below the window and
+	# under the picture's hidden track. Centred: nearer an edge, its name widens the window and
+	# pushes every icon off its mark (tried).
+	".background.tiff": (330, 690),
+}
 # "ultrasonics", as the picture says, even where Finder shows every extension.
 hide_extensions = ["ultrasonics.app"]
 background = defines["background"]  # noqa: F821
