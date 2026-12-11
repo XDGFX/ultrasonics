@@ -175,7 +175,7 @@ jobs:
 
       # The file as it will be attached: the smoke test unzips the app and sets the execute bit.
       - name: Smoke test
-        run: bun scripts/desktop-smoke.ts "$RUNNER_TEMP/desktop/$FILE" "$VERSION"
+        run: rm -f "$RUNNER_TEMP"/desktop/*.dmg && bun scripts/desktop-smoke.ts "$RUNNER_TEMP/desktop/$FILE" "$VERSION"
 
       # The disk image holds the same bundle, signature intact, beside a link to Applications, with
       # Finder's layout and its background.
