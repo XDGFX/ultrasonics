@@ -180,7 +180,7 @@ it is deferred**: it is the natural fallback if the Spotify platform-access wall
 
 ### 8. What `Proxy` reserves
 
-Phase 5, named seam only, no implementation. Three reservations make "additive" mean something:
+Phase 6, named seam only, no implementation. Three reservations make "additive" mean something:
 
 1. **Which provider is active is deployment configuration** — never a per-plugin or per-applet
    choice. Nothing in `defineAuth` may name a provider.

@@ -26,7 +26,7 @@ the hosted catalogue excludes it until Tidal approves in writing.**
   field, before anything is entered. The notice is the form's own copy (ADR-0019 §2), so the wizard
   shell is unchanged (ADR-0025 §6).
 - The exclusion is written down where the filesystem plugins' is: the **Requirement** paragraph
-  under Phase 5 in `docs/plans/roadmap.md`. No flag, catalogue filter or tier check is built, since
+  under Phase 6 in `docs/plans/roadmap.md`. No flag, catalogue filter or tier check is built, since
   no hosted deployment can run yet.
 
 ## Considered options
@@ -35,7 +35,7 @@ the hosted catalogue excludes it until Tidal approves in writing.**
   commercial and would run on one shared app, which the terms forbid outright, not a risk to manage
   after the fact.
 - **A catalogue filter or tier flag now.** Rejected: it is hosted-tier machinery for a tier that
-  cannot boot, built before Phase 5 designs the catalogue.
+  cannot boot, built before Phase 6 designs the catalogue.
 - **Don't ship Tidal.** Rejected: self-hosters have asked for it since v1, and each can carry Tidal's
   terms for their own personal, non-commercial use.
 - **An acceptance checkbox in the wizard.** Rejected: the user accepts Tidal's terms at Tidal when

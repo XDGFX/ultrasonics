@@ -120,7 +120,7 @@ Per ADR-0009, unchanged by this freeze:
 - **BYO** (default) — the self-hoster registers their own developer app and supplies the client ID
   (and secret only where a service leaves no alternative). No network dependency on ultrasonics.
 - **PKCE** — no client secret stored at all; preferred wherever the service supports it.
-- **Proxy** — credentials brokered by a hosted service. Phase 5, **seam only**.
+- **Proxy** — credentials brokered by a hosted service. Phase 6, **seam only**.
 
 Which provider is active is deployment configuration. The plugin cannot tell the difference.
 
@@ -142,7 +142,7 @@ Zod form generator or its own renderer is **not decided here**.
 
 ## Out of scope
 
-- The `Proxy` implementation and hosted app registrations (ADR-0002, roadmap Phase 5).
+- The `Proxy` implementation and hosted app registrations (ADR-0002, roadmap Phase 6).
 - User accounts, sessions, and login — a different thing that shares the word "auth"
   (`GLOSSARY.md`, "Auth"); settled by ADR-0007 and ADR-0008.
 - Per-plugin auth logic; plugins declare, they do not implement.

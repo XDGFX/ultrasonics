@@ -1,6 +1,7 @@
 # ADR-0002 — Open-core with a hosted SaaS revenue tier
 
-**Status:** Accepted
+**Status:** Accepted; the paragraph on product AI is superseded by
+[ADR-0049](0049-ai-is-an-opt-in-provider-setting-and-curation-works-without-it.md)
 **Date:** 2026-07-28
 
 ## Context
@@ -31,7 +32,7 @@ Adopt **open-core** with a **hosted SaaS** revenue tier:
    feature flag so a service can be disabled by config, not a redeploy.
 5. **Pricing** — subscription with a freemium tier, via Stripe. The free hosted tier is the
    conversion funnel. Exact tier limits are a launch-time detail.
-6. **Sequencing** — hosted is a later phase (roadmap Phase 5), foundation-first: a reliable
+6. **Sequencing** — hosted is a later phase (roadmap Phase 6), foundation-first: a reliable
    multi-tenant self-host product at v1 parity comes first. Only the commercial-API applications
    (Spotify extended quota, Apple Developer) start early in parallel, for lead time.
 

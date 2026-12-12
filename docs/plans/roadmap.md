@@ -1,6 +1,6 @@
 # Roadmap
 
-Living plan. Five phases, each with a hard **exit gate**; a phase isn't done until its gate is
+Living plan. Seven phases, each with a hard **exit gate**; a phase isn't done until its gate is
 green. Sequential where correctness demands it, parallel where work is independent. Every phase
 boundary is a checkpoint for Cal (AGENTS.md). Update the **Status** lines as work lands.
 
@@ -238,7 +238,39 @@ user to reconnect), and a 2.0 announcement to re-engage the 275 stargazers and o
 **Exit gate:** Docker image published · docs site live · migration guide tested against a real v1
 install · release notes out.
 
-## Phase 5 — Hosted tier (revenue)
+## Phase 5 — Curation (local music worth putting on)
+**Status:** not started; opens after the 2.0 release (Cal, 2026-12-12) · **Owner mix:** agents
+build; Cal signs off the SDK contract and the schema
+
+Make a self-hoster's own library something they reach for instead of a streaming service's
+algorithmic playlists. Two problems: a library that went stale once discovery moved to streaming,
+and nothing curated waiting when the player opens. The core learns from **signals** (plays, skips,
+ratings, loves) and a **music graph** fed by **contributors**, and the **curator** writes **mixes**
+to Plex (and Spotify). Wanted songs reach the library through an **acquisition backend** the user
+runs; songs fetched for a mix are **on loan** until kept (ADR-0048, ADR-0049, ADR-0050).
+
+Specs, in order (A first; then D and B in parallel; then C; then E):
+
+- **A. Recordings and signals.** Canonical recording identity; the signal store; the contributor role
+  and its host method; a full Last.fm scrobble import; a one-off Spotify streaming-history import;
+  the Plex webhook for live plays, skips and ratings.
+- **B. The music graph.** Edges from co-listening, Last.fm similar songs and Plex sonic analysis; a
+  basic cluster view, which is also how the curator is judged.
+- **C. The curator and the Mixes input.** Weekly mixes and a daylist-style playlist through the day,
+  named by an LLM when a provider is set; outcomes recorded from the start.
+- **D. Wanted and slskd.** Wanted songs with their state and reason; the slskd backend and how it
+  ranks results; placing files, the media server scan and landing; Spotify Liked Songs into the
+  library.
+- **E. On loan.** Openness above zero; the keep-or-toss playlist; expiry and the expired cache;
+  thumbs-down and skips as signals.
+
+**Exit gate:** on Cal's home server, a weekly mix and the daylist-style playlist appear in Plexamp
+from real listening history, a Spotify Liked Song lands in the library through slskd with no
+manual step, and a song on loan is kept by rating it and expires when no mix holds it.
+
+---
+
+## Phase 6 — Hosted tier (revenue)
 **Status:** not started · **Owner mix:** agents build; Cal owns the business surface
 **Early parallel track — start immediately, not when this phase opens:** file the Spotify
 extended-quota and Apple Developer applications (ADR-0002). Approval lead time is measured in weeks
@@ -270,7 +302,7 @@ freemium gate live · kill-switch verified · commercial-API approvals in hand f
 Open decisions are wayfinder tickets, not entries here. This list is what sits beyond the Phase 0
 map's destination, deliberately out of scope until a later phase makes it live.
 
-- Exact freemium tier limits (Phase 5 launch detail).
+- Exact freemium tier limits (Phase 6 launch detail).
 - Hosting/infra choice for the hosted tier.
 - A2 home-agent dispatch protocol (NAT traversal, auth).
 - Third-party plugin distribution/install story under explicit registration (ADR-0004) — revisit

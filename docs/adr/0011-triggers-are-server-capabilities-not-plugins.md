@@ -92,7 +92,7 @@ server capabilities under this decision, so neither needs a contract frozen now.
 - **Run frequency has a real per-account cost.** A no-op sync is cheap in *writes* but not in
   *reads* — "nothing changed" is only knowable after fetching from both services. Accepted: Cal's
   position is that a run costs fractions of a penny, with free-tier rate limits and a cap on active
-  applets available as levers (Phase 5 freemium detail, not decided here).
+  applets available as levers (Phase 6 freemium detail, not decided here).
 - **A third-party trigger plugin is foreclosed.** Accepted: none exists, third-party install is
   already out of scope, and a future event-source plugin type could be added without breaking a
   contract we never froze.

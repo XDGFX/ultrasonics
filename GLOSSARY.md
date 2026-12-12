@@ -160,6 +160,49 @@ its candidates in a store keys them by it (ADR-0034).
 `"llm"`. v2 has none: there is one matcher, and any future alternative replaces or sits behind
 its interface.
 
+## Curation
+
+**Recording** — One piece of recorded music, the same however many services carry it. Every
+service's ID for it hangs off the one recording (ADR-0048).
+_Avoid_: "track" when the cross-service identity is meant.
+
+**Signal** — Something the user did with a recording, when, and on which service: played, skipped,
+rated, loved, kept or expired. **Loved** is a state, not a count: loved on any service means loved
+(ADR-0048).
+_Avoid_: "scrobble", "listen" for the general idea; a scrobble is one service's played signal.
+
+**Music graph** — Recordings, artists, albums and tags, joined by typed, weighted edges, each from a
+source: co-listened, sonically close, similar, shares a tag, same artist. It holds recordings the
+user does not own (ADR-0048).
+
+**Contributor** — A plugin component that writes signals or edges into the core. It runs in the
+background for a connected account, not inside an applet, and never reads the graph (ADR-0048).
+
+**Curator** — The core's judgement of what to play: it reads signals and the music graph and picks
+recordings for mixes. Not a plugin (ADR-0048).
+
+**Mix** — A playlist the curator makes and keeps fresh, named for what binds it. The **Mixes** input
+is how an applet asks the curator for them.
+
+**Openness** — How freely an applet's mixes reach for recordings the user does not own, from only
+what they own to anything (ADR-0050).
+
+**Wanted** — A song an output could not place on its target, kept with a state and a reason until it
+lands or is given up. A song **lands** when the target has it (ADR-0050).
+_Avoid_: "missing", "unmatched list" for the lasting record.
+
+**Acquisition backend** — A downloader the user runs, which ultrasonics asks to fetch a wanted song
+for a library target. ultrasonics contains no downloader (ADR-0050).
+_Avoid_: "downloader plugin".
+
+**On loan** — A song downloaded for a mix and not yet kept. It sits in the library, marked as on loan,
+until it is **kept** (rated or loved anywhere) or **expires** (no mix holds it, or a thumbs-down)
+(ADR-0050).
+_Avoid_: "trial", "temporary", "discovery".
+
+**Expired cache** — Where expired songs go, outside the library, so a song wanted again is restored
+rather than downloaded again. Cleared by size or age (ADR-0050).
+
 ## Auth
 
 Two different things share the word "auth" and must never be conflated:

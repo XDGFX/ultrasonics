@@ -17,7 +17,7 @@ export const DATABASE_FILE = "ultrasonics-v2.db";
 /** Where v1 keeps its database, which the importer reads and never changes (ADR-0017 §1). */
 export const V1_DATABASE_FILE = "ultrasonics.db";
 
-// Phase 5 must lock down `PUT /api/services/:service/client` before lifting this refusal: under
+// Phase 6 must lock down `PUT /api/services/:service/client` before lifting this refusal: under
 // `oauth`, any hosted account could replace the operator's client for everyone.
 export const HOSTED_LOGIN_REFUSAL =
 	"AUTH_SOURCE=oauth is not available yet: hosted login arrives with the hosted tier. Use bootstrapped or proxy.";
