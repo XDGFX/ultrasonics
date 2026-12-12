@@ -5,6 +5,9 @@
 **Refines:** ADR-0004 (which committed to a typed SDK and named `plugin-sdk-v2.md` as the place the
 exact surface would be specified — this is that specification, and it diverges from ADR-0004's
 sketch in five places)
+**Amended by:** [ADR-0048](0048-recordings-signals-and-the-music-graph-are-core-and-plugins-contribute-to-them.md)
+— `contributors` joins the components, outside the applet's slots, and its context has
+`contribute()` (spec #411)
 **Amended by:** [ADR-0020](0020-outputs-return-a-result.md) — outputs return an `OutputResult`, not `void`
 **Constrained by:** [ADR-0010](0010-plugin-isolation-worker-shaped-boundary-in-process-phase-1.md)
 (the nine boundary constraints and the `RunPayload`/`RunContext` split),

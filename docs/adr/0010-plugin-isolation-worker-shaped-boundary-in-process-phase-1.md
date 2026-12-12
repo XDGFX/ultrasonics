@@ -3,6 +3,8 @@
 **Status:** Accepted. Its warm-pool consequence is superseded by
 [ADR-0031](0031-plugins-run-in-workers-reused-only-within-one-account.md).
 **Date:** 2026-08-03
+**Amended by:** [ADR-0048](0048-recordings-signals-and-the-music-graph-are-core-and-plugins-contribute-to-them.md)
+— the host port gains `contribute()` for contributors (spec #411)
 **Refines:** ADR-0001 (which wanted isolation but did not choose a mechanism), ADR-0004 (the SDK
 contract this constrains)
 **Evidence:** [`docs/reference/plugin-isolation-research.md`](../reference/plugin-isolation-research.md)

@@ -49,8 +49,8 @@ validation, the TypeScript type, and the auto-generated settings form at once. T
 types are *not* declared — they are derived from the keys of `run` (ADR-0012), so the list exists
 in one place rather than three.
 
-**Component** — Which slot a plugin occupies in an applet: **Input**, **Modifier**, or **Output** —
-three, not four. A single plugin may support several (e.g. Spotify is both input and output), and in
+**Component** — A role a plugin fills: one of an applet's three slots, **Input**, **Modifier** or
+**Output**, or the **Contributor** role, which runs outside applets (ADR-0048). A single plugin may support several (e.g. Spotify is both input and output), and in
 v2 it does so by supplying one `run` handler and one `instanceSettings` schema per component
 (ADR-0012), not by branching on a component argument as v1 did.
 **Trigger is not a component** (ADR-0011); earlier docs list four.
